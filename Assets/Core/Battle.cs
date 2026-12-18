@@ -1,0 +1,202 @@
+using System;
+using System.Collections.Generic;
+
+namespace MiniKingdom.Core
+{
+    public enum BattleState { Preparing, Fighting, Intermission, Won, Lost }
+
+    /// <summary>한 판의 전투 규칙. Tick으로만 시간이 흐른다.</summary>
+    public class Battle
+    {
+        public const float IntermissionSeconds = 12f;
+        const float SpawnEpsilon = 1e-5f;
+
+        readonly BattleConfig _config;
+        readonly List<Enemy> _enemies = new List<Enemy>();
+        readonly List<BattleEvent> _events = new List<BattleEvent>();
+        int[] _spawned = new int[0]; // 현재 웨이브의 묶음별로 내보낸 수
+        float _waveTime;
+        int _nextEnemyId = 1;
+
+        public Battle(BattleConfig config)
+        {
+            _config = config;
+            Gold = config.StartGold;
+            Lives = config.StartLives;
+            State = BattleState.Preparing;
+        }
+
+        public BattleState State { get; private set; }
+        public int Gold { get; private set; }
+        public int Lives { get; private set; }
+        public int WavesStarted { get; private set; }
+        public float Countdown { get; private set; }
+
+        /// <summary>적 목록. 죽거나 통과한 적은 같은 Tick 안에서 빠진다. Damage로 죽인 적도 목록은 Tick에서만 바뀌므로 순회 중 호출해도 안전하며, 순회할 때 Alive를 확인한다.</summary>
+        public IReadOnlyList<Enemy> Enemies => _enemies;
+
+        public bool StartNextWave()
+        {
+            if (State == BattleState.Preparing)
+            {
+                BeginWave();
+                return true;
+            }
+            if (State == BattleState.Intermission)
+            {
+                Gold += (int)Math.Ceiling(Countdown);
+                BeginWave();
+                return true;
+            }
+            return false;
+        }
+
+        public void Tick(float dt)
+        {
+            if (State == BattleState.Won || State == BattleState.Lost) return;
+            if (State == BattleState.Intermission) CountDownIntermission(dt);
+            if (State == BattleState.Fighting)
+            {
+                _waveTime += dt;
+                MoveEnemies(dt);
+                SpawnDueEnemies();
+                RemoveDeadEnemies();
+                CheckLost();
+                CheckWaveCleared();
+            }
+        }
+
+        public void DrainEvents(List<BattleEvent> into)
+        {
+            into.AddRange(_events);
+            _events.Clear();
+        }
+
+        /// <summary>적에게 피해를 준다. 목록은 건드리지 않으므로 Enemies를 순회하며 불러도 안전하다(죽은 적은 다음 정리 단계에서 빠진다).</summary>
+        public void Damage(Enemy e, float amount)
+        {
+            if (e == null || !e.Alive) return;
+            Vec2 pos = PositionOf(e);
+            e.Hp -= amount;
+            Raise(BattleEventType.EnemyHit, e.Id, pos, amount);
+            if (e.Hp > 0f) return;
+
+            e.Alive = false;
+            Gold += e.Def.Reward;
+            Raise(BattleEventType.EnemyDied, e.Id, pos, e.Def.Reward);
+        }
+
+        // ---- Tick 단계 ----
+
+        void CountDownIntermission(float dt)
+        {
+            Countdown -= dt;
+            if (Countdown <= 0f) BeginWave();
+        }
+
+        void MoveEnemies(float dt)
+        {
+            float length = _config.Map.Path.Length;
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                Enemy e = _enemies[i];
+                if (!e.Alive) continue;
+
+                float moving = dt;
+                if (e.StunLeft > 0f)
+                {
+                    float stunned = Math.Min(e.StunLeft, dt);
+                    e.StunLeft -= stunned;
+                    moving -= stunned;
+                }
+                e.Distance += e.Def.Speed * moving;
+                if (e.Distance >= length) Leak(e);
+            }
+        }
+
+        void SpawnDueEnemies()
+        {
+            WaveDef wave = _config.Waves[WavesStarted - 1];
+            for (int g = 0; g < wave.Groups.Count; g++)
+            {
+                SpawnGroup group = wave.Groups[g];
+                while (_spawned[g] < group.Count && group.TimeOf(_spawned[g]) <= _waveTime + SpawnEpsilon)
+                {
+                    float late = Math.Max(0f, _waveTime - group.TimeOf(_spawned[g]));
+                    _spawned[g]++;
+                    Spawn(group.Kind, late);
+                }
+            }
+        }
+
+        void RemoveDeadEnemies() => _enemies.RemoveAll(e => !e.Alive);
+
+        void CheckLost()
+        {
+            if (Lives > 0) return;
+            State = BattleState.Lost;
+            Raise(BattleEventType.Lost, 0, default, 0f);
+        }
+
+        void CheckWaveCleared()
+        {
+            if (State != BattleState.Fighting || _enemies.Count > 0 || !AllSpawned()) return;
+
+            int bonus = 40 + 10 * WavesStarted;
+            Gold += bonus;
+            Raise(BattleEventType.WaveCleared, WavesStarted, default, bonus);
+
+            if (WavesStarted >= _config.Waves.Count)
+            {
+                State = BattleState.Won;
+                Raise(BattleEventType.Won, 0, default, 0f);
+            }
+            else
+            {
+                State = BattleState.Intermission;
+                Countdown = IntermissionSeconds;
+            }
+        }
+
+        // ---- 도우미 ----
+
+        void BeginWave()
+        {
+            WavesStarted++;
+            _waveTime = 0f;
+            _spawned = new int[_config.Waves[WavesStarted - 1].Groups.Count];
+            State = BattleState.Fighting;
+            Countdown = 0f;
+            Raise(BattleEventType.WaveStarted, WavesStarted, default, 0f);
+        }
+
+        // late: 이번 Tick 안에서 나올 시각보다 늦은 만큼. 그만큼 이미 걸은 것으로 친다.
+        void Spawn(EnemyKind kind, float late)
+        {
+            EnemyDef def = _config.Enemies[kind];
+            var e = new Enemy(_nextEnemyId++, def) { Distance = def.Speed * late };
+            _enemies.Add(e);
+            Raise(BattleEventType.EnemySpawned, e.Id, PositionOf(e), 0f);
+        }
+
+        void Leak(Enemy e)
+        {
+            e.Alive = false;
+            Lives = Math.Max(0, Lives - e.Def.LeakDamage);
+            Raise(BattleEventType.EnemyLeaked, e.Id, _config.Map.Path.PointAt(e.Distance), e.Def.LeakDamage);
+        }
+
+        bool AllSpawned()
+        {
+            WaveDef wave = _config.Waves[WavesStarted - 1];
+            for (int g = 0; g < wave.Groups.Count; g++)
+                if (_spawned[g] < wave.Groups[g].Count) return false;
+            return true;
+        }
+
+        Vec2 PositionOf(Enemy e) => _config.Map.Path.PointAt(e.Distance);
+
+        void Raise(BattleEventType type, int id, Vec2 position, float amount) =>
+            _events.Add(new BattleEvent(type, id, position, amount));
+    }
+}

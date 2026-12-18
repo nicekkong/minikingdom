@@ -1,0 +1,50 @@
+using System.Collections.Generic;
+
+namespace MiniKingdom.Core.Tests
+{
+    /// <summary>테스트용 전투 도우미: 길이 10인 직선 길, 병사(체력 30, 속도 1, 보상 6, 피해 1).</summary>
+    public static class TestBattles
+    {
+        public const int StartGold = 100;
+
+        public static SpawnGroup Minions(int count, float interval = 1f, float startDelay = 0f) =>
+            new SpawnGroup(EnemyKind.Minion, count, interval, startDelay);
+
+        public static Battle Make(WaveDef[] waves, int lives = 20)
+        {
+            var path = new MapPath(new[] { new Vec2(0, 0), new Vec2(10, 0) });
+            var map = new MapDef("test", path, 1f, new Vec2(-5, -5), new Vec2(15, 5), new List<Circle>());
+            var enemies = new Dictionary<EnemyKind, EnemyDef>
+            {
+                { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, 30f, 1f, 6, 1) },
+                { EnemyKind.Rogue, new EnemyDef(EnemyKind.Rogue, 20f, 2f, 8, 1) },
+            };
+            return new Battle(new BattleConfig(map, waves, enemies, StartGold, lives));
+        }
+
+        public static Battle Make(int waveCount = 2, int minionsPerWave = 1, int lives = 20)
+        {
+            var waves = new WaveDef[waveCount];
+            for (int i = 0; i < waveCount; i++) waves[i] = new WaveDef(Minions(minionsPerWave));
+            return Make(waves, lives);
+        }
+
+        /// <summary>1/60초 단위로 seconds만큼 진행하고, 그 사이 사건을 events에 모은다.</summary>
+        public static void Run(Battle b, float seconds, List<BattleEvent> events = null)
+        {
+            int steps = (int)(seconds * 60f + 0.5f);
+            for (int i = 0; i < steps; i++)
+            {
+                b.Tick(1f / 60f);
+                if (events != null) b.DrainEvents(events);
+            }
+        }
+
+        public static int Count(List<BattleEvent> events, BattleEventType type)
+        {
+            int n = 0;
+            foreach (var e in events) if (e.Type == type) n++;
+            return n;
+        }
+    }
+}
