@@ -80,7 +80,8 @@ namespace MiniKingdom.Core
             }
             else if (State == BattleState.Intermission)
             {
-                // 남은 돌과 불은 웨이브 사이에도 끝까지 간다.
+                // 타워 쿨다운과 남은 돌, 불은 웨이브 사이에도 계속 간다.
+                UpdateTowers(dt);
                 UpdateProjectiles(dt);
                 UpdateFires(dt);
             }
@@ -356,8 +357,6 @@ namespace MiniKingdom.Core
 
         void UpdateFires(float dt)
         {
-            if (_fires.Count == 0) return;
-
             for (int i = 0; i < _enemies.Count; i++)
             {
                 Enemy e = _enemies[i];
@@ -372,21 +371,16 @@ namespace MiniKingdom.Core
                     burn = Math.Max(burn, f.Dps * Math.Min(dt, f.TimeLeft));
                 }
 
-                if (burn > 0f)
-                {
-                    Hit(e, burn, false);
-                    if (!e.Alive) continue;
-                    e.BurnClock += dt;
-                    if (e.BurnClock >= BurnReportSeconds - RangeEpsilon) FlushBurn(e);
-                }
-                else if (e.BurnAccum > 0f)
-                {
-                    FlushBurn(e);
-                }
+                if (burn > 0f) Hit(e, burn, false);
+                if (!e.Alive || e.BurnAccum <= 0f) continue;
+
+                // 불을 벗어나도 마지막 알림 뒤 0.5초가 찰 때까지 모아 둔다.
+                e.BurnClock += dt;
+                if (e.BurnClock >= BurnReportSeconds - RangeEpsilon) FlushBurn(e);
             }
 
             foreach (FirePatch f in _fires) f.TimeLeft -= dt;
-            _fires.RemoveAll(f => f.TimeLeft <= 0f);
+            _fires.RemoveAll(f => f.TimeLeft <= RangeEpsilon);
         }
 
         void FlushBurn(Enemy e)

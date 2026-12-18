@@ -190,6 +190,71 @@ namespace MiniKingdom.Core.Tests
         }
 
         [Test]
+        public void Burn_reports_keep_half_second_spacing_after_leaving_the_fire()
+        {
+            var b = OneWave(1, 1f);
+            Place(b, TowerKind.Catapult, Beside5, Tier.BranchB);
+            var ev = new List<BattleEvent>();
+            RunUntil(b, ev, () => Has(ev, BattleEventType.FireStarted));
+            // 불은 떨어진 바로 그 Tick부터 탄다. 그 피해(아직 알리지 않은 몫)도 합에 든다.
+            float hpBefore = b.Enemies[0].Hp + b.Enemies[0].BurnAccum;
+
+            // 불 시작 뒤 2초(다음 돌이 떨어지기 전). 적은 1.2초 만에 반지름 1.2의 불을 벗어난다.
+            var times = new List<float>();
+            var amounts = new List<float>();
+            for (int i = 1; i <= 120; i++)
+            {
+                b.Tick(1f / 60f);
+                ev.Clear();
+                b.DrainEvents(ev);
+                foreach (var e in ev)
+                {
+                    if (e.Type != BattleEventType.EnemyHit) continue;
+                    times.Add(i / 60f);
+                    amounts.Add(e.Amount);
+                }
+            }
+
+            Assert.GreaterOrEqual(times.Count, 3);
+            for (int i = 1; i < times.Count; i++)
+                Assert.GreaterOrEqual(times[i] - times[i - 1], 0.5f - 0.01f, "알림 간격 " + i);
+            float sum = 0f;
+            foreach (float a in amounts)
+            {
+                Assert.Greater(a, 0.01f, "거의 0인 알림");
+                sum += a;
+            }
+            Assert.AreEqual(hpBefore - b.Enemies[0].Hp, sum, 1e-3f);
+        }
+
+        [Test]
+        public void Towers_keep_cooling_and_clear_target_between_waves()
+        {
+            var b = Make(new[] { new WaveDef(Minions(1)), new WaveDef(Minions(1)) }, 20, 30f, 1000);
+            b.StartNextWave();
+            Place(b, TowerKind.Archer, Beside5);
+            var ev = new List<BattleEvent>();
+            RunUntil(b, ev, () => b.State == BattleState.Intermission);
+            Run(b, 1f / 60f);
+            Assert.IsNull(b.Towers[0].TargetId);
+
+            RunUntil(b, ev, () => b.State == BattleState.Fighting && b.Enemies.Count > 0);
+            ev.Clear();
+            for (int i = 0; i < 600 && !Has(ev, BattleEventType.TowerFired); i++)
+            {
+                float before = b.Enemies[0].Distance;
+                b.Tick(1f / 60f);
+                b.DrainEvents(ev);
+                if (!Has(ev, BattleEventType.TowerFired)) continue;
+                // 사거리 경계(x = 5 - sqrt(3.5^2 - 2^2))를 넘은 바로 그 Tick이어야 한다.
+                float edge = 5f - (float)System.Math.Sqrt(3.5 * 3.5 - 4.0);
+                Assert.Less(before, edge);
+                Assert.GreaterOrEqual(b.Enemies[0].Distance, edge - 1e-3f);
+            }
+            Assert.IsTrue(Has(ev, BattleEventType.TowerFired));
+        }
+
+        [Test]
         public void Arrow_to_dead_target_disappears()
         {
             var b = OneWave(1, 1f, 30f);
