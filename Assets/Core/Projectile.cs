@@ -1,0 +1,33 @@
+namespace MiniKingdom.Core
+{
+    /// <summary>날아가는 화살이나 돌. 쏜 순간의 능력치를 모두 들고 있어서 타워가 팔려도 끝까지 날아간다.</summary>
+    public class Projectile
+    {
+        public int Id { get; }
+        public TowerKind Kind { get; }
+        /// <summary>현재 구간의 시작과 끝. 화살은 목표를 따라가므로 매 Tick 새 구간이 된다.</summary>
+        public Vec2 From { get; internal set; }
+        public Vec2 To { get; internal set; }
+        /// <summary>현재 구간에서 간 비율 0~1.</summary>
+        public float Progress { get; internal set; }
+        /// <summary>From과 To 사이 Progress 지점. 화면은 이 값을 쓴다.</summary>
+        public Vec2 Position => From + (To - From) * Progress;
+
+        // 쏜 순간의 능력치
+        internal Enemy Target; // 화살만. 돌은 떨어질 곳(To)만 정해져 있다.
+        internal float Damage;
+        internal float Splash;
+        internal float Stun;
+        internal float FireDps;
+        internal float FireTime;
+        internal float Elapsed; // 돌이 난 시간
+
+        internal Projectile(int id, TowerKind kind, Vec2 from, Vec2 to)
+        {
+            Id = id;
+            Kind = kind;
+            From = from;
+            To = to;
+        }
+    }
+}

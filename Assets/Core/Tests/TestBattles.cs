@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace MiniKingdom.Core.Tests
 {
-    /// <summary>테스트용 전투 도우미: 길이 10인 직선 길, 병사(체력 30, 속도 1, 보상 6, 피해 1).</summary>
+    /// <summary>테스트용 전투 도우미: 길이 10인 직선 길, 병사(체력 minionHp=30, 속도 1, 보상 6, 피해 1), 도적(체력 20, 속도 2).</summary>
     public static class TestBattles
     {
         public const int StartGold = 100;
@@ -10,16 +10,16 @@ namespace MiniKingdom.Core.Tests
         public static SpawnGroup Minions(int count, float interval = 1f, float startDelay = 0f) =>
             new SpawnGroup(EnemyKind.Minion, count, interval, startDelay);
 
-        public static Battle Make(WaveDef[] waves, int lives = 20)
+        public static Battle Make(WaveDef[] waves, int lives = 20, float minionHp = 30f, int startGold = StartGold)
         {
             var path = new MapPath(new[] { new Vec2(0, 0), new Vec2(10, 0) });
             var map = new MapDef("test", path, 1f, new Vec2(-5, -5), new Vec2(15, 5), new List<Circle>());
             var enemies = new Dictionary<EnemyKind, EnemyDef>
             {
-                { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, 30f, 1f, 6, 1) },
+                { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, minionHp, 1f, 6, 1) },
                 { EnemyKind.Rogue, new EnemyDef(EnemyKind.Rogue, 20f, 2f, 8, 1) },
             };
-            return new Battle(new BattleConfig(map, waves, enemies, StartGold, lives));
+            return new Battle(new BattleConfig(map, waves, enemies, startGold, lives));
         }
 
         public static Battle Make(int waveCount = 2, int minionsPerWave = 1, int lives = 20)

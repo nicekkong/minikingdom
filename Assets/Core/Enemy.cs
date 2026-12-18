@@ -32,6 +32,9 @@ namespace MiniKingdom.Core
         public float StunLeft { get; internal set; }
         public bool Alive { get; internal set; }
 
+        internal float BurnAccum; // 아직 EnemyHit로 알리지 않은 불 피해
+        internal float BurnClock; // 마지막 알림 뒤 불에 탄 시간
+
         internal Enemy(int id, EnemyDef def)
         {
             Id = id;
