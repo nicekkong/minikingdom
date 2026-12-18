@@ -12,3 +12,6 @@
 *.aab
 *.keystore
 *.jks
+!tools/**/*.csproj
+tools/**/bin/
+tools/**/obj/

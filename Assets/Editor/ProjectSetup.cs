@@ -1,0 +1,113 @@
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace MiniKingdom.EditorTools
+{
+    /// <summary>프로젝트 설정을 한 번에 적용한다. 여러 번 실행해도 결과가 같다.</summary>
+    public static class ProjectSetup
+    {
+        const string SettingsDir = "Assets/Settings";
+        const string PostProcessDataPath = "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset";
+        const string TemporaryAppId = "com.example.minikingdom.dev";
+
+        [MenuItem("MiniKingdom/Apply Project Setup")]
+        public static void Apply()
+        {
+            ApplyPlayerSettings();
+            ApplyInputSystem();
+            var high = EnsureUrpAsset("URP_High", msaa: 4, shadowResolution: 2048, shadowDistance: 40f, renderScale: 1f);
+            var low = EnsureUrpAsset("URP_Low", msaa: 1, shadowResolution: 1024, shadowDistance: 20f, renderScale: 0.75f);
+            AssignPipelines(high, low);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("[MK] ProjectSetup.Apply 완료");
+        }
+
+        static void ApplyPlayerSettings()
+        {
+            var android = NamedBuildTarget.Android;
+
+            PlayerSettings.productName = "Mini Kingdom";
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+            PlayerSettings.SetApplicationIdentifier(android, TemporaryAppId);
+            PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel29;
+            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel36;
+            PlayerSettings.Android.forceInternetPermission = false;
+
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+        }
+
+        // 새 입력 방식(Input System)만 사용한다. 값 1 = Input System Package (New).
+        static void ApplyInputSystem()
+        {
+            var assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
+            if (assets == null || assets.Length == 0) return;
+            var so = new SerializedObject(assets[0]);
+            var prop = so.FindProperty("activeInputHandler");
+            if (prop == null) { Debug.LogError("[MK] activeInputHandler 속성을 찾지 못했다."); return; }
+            if (prop.intValue != 1)
+            {
+                prop.intValue = 1;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
+        static UniversalRenderPipelineAsset EnsureUrpAsset(string name, int msaa, int shadowResolution, float shadowDistance, float renderScale)
+        {
+            if (!AssetDatabase.IsValidFolder(SettingsDir)) AssetDatabase.CreateFolder("Assets", "Settings");
+
+            string rendererPath = $"{SettingsDir}/{name}_Renderer.asset";
+            string assetPath = $"{SettingsDir}/{name}.asset";
+
+            var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(rendererPath);
+            if (renderer == null)
+            {
+                renderer = ScriptableObject.CreateInstance<UniversalRendererData>();
+                AssetDatabase.CreateAsset(renderer, rendererPath);
+            }
+            // Unity의 가짜 null 때문에 ?? 를 쓰지 않고 명시적으로 확인한다.
+            var postProcess = AssetDatabase.LoadAssetAtPath<PostProcessData>(PostProcessDataPath);
+            if (postProcess == null) Debug.LogError("[MK] PostProcessData를 찾지 못했다: " + PostProcessDataPath);
+            renderer.postProcessData = postProcess;
+            EditorUtility.SetDirty(renderer);
+
+            var asset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(assetPath);
+            if (asset == null)
+            {
+                asset = UniversalRenderPipelineAsset.Create(renderer);
+                AssetDatabase.CreateAsset(asset, assetPath);
+            }
+            asset.msaaSampleCount = msaa;
+            asset.mainLightShadowmapResolution = shadowResolution;
+            asset.shadowDistance = shadowDistance;
+            asset.renderScale = renderScale;
+            EditorUtility.SetDirty(asset);
+            AssetDatabase.SaveAssetIfDirty(renderer);
+            AssetDatabase.SaveAssetIfDirty(asset);
+            return asset;
+        }
+
+        // 가장 낮은 품질 단계만 Low, 나머지는 High를 쓴다.
+        static void AssignPipelines(RenderPipelineAsset high, RenderPipelineAsset low)
+        {
+            GraphicsSettings.defaultRenderPipeline = high;
+            int current = QualitySettings.GetQualityLevel();
+            for (int i = 0; i < QualitySettings.count; i++)
+            {
+                QualitySettings.SetQualityLevel(i, false);
+                QualitySettings.renderPipeline = i == 0 ? low : high;
+            }
+            QualitySettings.SetQualityLevel(current, false);
+        }
+    }
+}
