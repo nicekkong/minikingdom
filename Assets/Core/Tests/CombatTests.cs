@@ -79,6 +79,115 @@ namespace MiniKingdom.Core.Tests
         }
 
         [Test]
+        public void First_priority_picks_furthest_even_when_not_first_in_list()
+        {
+            // 병사가 먼저 나오고 도적이 늦게 나와 병사를 앞지른다. 목록 순서는 병사, 도적이다.
+            var b = Make(new[] { new WaveDef(Minions(1), new SpawnGroup(EnemyKind.Rogue, 1, 1f, 2f)) }, 20, 1000f, 1000);
+            b.StartNextWave();
+            Run(b, 6f); // 병사 x=6, 도적 x=8
+            Tower t = Place(b, TowerKind.Archer, new Vec2(7, 2));
+            Run(b, 1f / 60f);
+
+            Assert.AreEqual(EnemyKind.Minion, b.Enemies[0].Def.Kind);
+            Assert.AreEqual(EnemyKind.Rogue, b.Enemies[1].Def.Kind);
+            Assert.Greater(b.Enemies[1].Distance, b.Enemies[0].Distance);
+            Assert.AreEqual(b.Enemies[1].Id, t.TargetId);
+        }
+
+        [Test]
+        public void Burst_repicks_target_when_the_first_dies()
+        {
+            var b = OneWave(2, 0.5f);
+            Run(b, 4f); // 선두 x=4, 둘째 x=3.5
+            Tower t = Place(b, TowerKind.Archer, new Vec2(3, 2), Tier.FinalA);
+            var ev = new List<BattleEvent>();
+            RunUntil(b, ev, () => Has(ev, BattleEventType.TowerFired));
+            Enemy first = b.Enemies[0];
+            Enemy second = b.Enemies[1];
+            Assert.AreEqual(first.Id, t.TargetId);
+
+            b.Damage(first, 5000f);
+            ev.Clear();
+            Run(b, 0.6f, ev);
+
+            Assert.AreEqual(4, Count(ev, BattleEventType.TowerFired)); // 연발 5발 중 남은 4발
+            Assert.AreEqual(second.Id, t.TargetId);
+            Assert.AreEqual(4, ev.FindAll(e => e.Type == BattleEventType.EnemyHit && e.Id == second.Id).Count);
+        }
+
+        [Test]
+        public void Burst_drops_remaining_arrows_when_nothing_is_in_range()
+        {
+            var b = Make(new[] { new WaveDef(Minions(1)), new WaveDef(Minions(1)) }, 20, 1000f, 1000);
+            b.StartNextWave();
+            Tower t = Place(b, TowerKind.Archer, Beside5, Tier.FinalA);
+            var ev = new List<BattleEvent>();
+            RunUntil(b, ev, () => Has(ev, BattleEventType.TowerFired));
+
+            b.Damage(b.Enemies[0], 5000f);
+            ev.Clear();
+            Run(b, 0.6f, ev); // 웨이브 사이: 사거리 안에 아무도 없다
+
+            Assert.AreEqual(BattleState.Intermission, b.State);
+            Assert.AreEqual(0, Count(ev, BattleEventType.TowerFired));
+            Assert.AreEqual(0, t.BurstLeft);
+        }
+
+        [Test]
+        public void Catapult_ignores_enemies_inside_min_range()
+        {
+            // 길 반폭을 줄여 타워를 길 가까이(0.7)에 놓을 수 있게 한다. 최소 사거리는 1.0.
+            var b = Make(new[] { new WaveDef(Minions(1)) }, 20, 1000f, 1000, 0.1f);
+            b.StartNextWave();
+            Run(b, 5f); // 병사 x=5
+            Tower t = Place(b, TowerKind.Catapult, new Vec2(5, 0.7f));
+            var ev = new List<BattleEvent>();
+            Run(b, 0.2f, ev);
+
+            Assert.AreEqual(0, Count(ev, BattleEventType.TowerFired));
+            Assert.IsNull(t.TargetId);
+
+            RunUntil(b, ev, () => Has(ev, BattleEventType.TowerFired)); // 병사가 최소 사거리를 벗어나면 쏜다
+            Assert.IsNotNull(t.TargetId);
+        }
+
+        [Test]
+        public void Damage_and_place_do_nothing_after_won()
+        {
+            var b = OneWave(1, 1f, 30f);
+            Run(b, 0.1f);
+            b.Damage(b.Enemies[0], 5000f);
+            Run(b, 0.1f);
+            Assert.AreEqual(BattleState.Won, b.State);
+
+            int gold = b.Gold;
+            var stranger = new Enemy(99, new EnemyDef(EnemyKind.Minion, 30f, 1f, 6, 1));
+            b.Damage(stranger, 10f);
+            Assert.AreEqual(30f, stranger.Hp);
+            Assert.IsFalse(b.TryPlace(TowerKind.Archer, Beside5, out Tower t));
+            Assert.IsNull(t);
+            Assert.AreEqual(gold, b.Gold);
+            Assert.AreEqual(0, b.Towers.Count);
+        }
+
+        [Test]
+        public void Damage_and_place_do_nothing_after_lost()
+        {
+            var b = Make(new[] { new WaveDef(Minions(2, 2f)) }, 1, 1000f, 1000);
+            b.StartNextWave();
+            RunUntil(b, new List<BattleEvent>(), () => b.State == BattleState.Lost);
+
+            int gold = b.Gold;
+            Enemy alive = b.Enemies[0]; // 둘째 병사는 아직 길 위에 있다
+            Assert.IsTrue(alive.Alive);
+            b.Damage(alive, 5000f);
+            Assert.AreEqual(1000f, alive.Hp);
+            Assert.IsFalse(b.TryPlace(TowerKind.Archer, Beside5, out _));
+            Assert.AreEqual(gold, b.Gold);
+            Assert.AreEqual(0, b.Towers.Count);
+        }
+
+        [Test]
         public void Strongest_priority_picks_highest_hp()
         {
             var b = TwoInRange(out Tower t);

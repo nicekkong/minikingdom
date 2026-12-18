@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace MiniKingdom.Core
 {
@@ -108,6 +109,54 @@ namespace MiniKingdom.Core
             _towers.Add(tower);
             Raise(BattleEventType.TowerPlaced, tower.Id, pos, cost);
             return true;
+        }
+
+        /// <summary>
+        /// 타워를 한 단계 올린다. from은 화면이 보고 있던 단계라서 실제와 다르면 거절한다(빠른 두 번 누름 방지).
+        /// 끝난 전투, 모르는 타워, 이어지지 않는 단계, 금화 부족이면 false이고 아무것도 바뀌지 않는다.
+        /// 올리면 능력치는 바로 바뀌고, 남은 쿨다운은 새 간격 안으로 줄이며, 하던 연발은 멈춘다.
+        /// </summary>
+        public bool TryUpgrade(int towerId, Tier from, Tier to)
+        {
+            if (State == BattleState.Won || State == BattleState.Lost) return false;
+            Tower t = FindTower(towerId);
+            if (t == null || t.Tier != from) return false;
+            if (!TowerCatalog.NextTiers(from).Contains(to)) return false;
+            int cost = TowerCatalog.Cost(t.Kind, to);
+            if (Gold < cost) return false;
+
+            Gold -= cost;
+            t.Invested += cost;
+            t.Tier = to;
+            t.Cooldown = Math.Min(t.Cooldown, t.Stats.Interval);
+            t.BurstLeft = 0;
+            Raise(BattleEventType.TowerUpgraded, t.Id, t.Position, (int)to);
+            return true;
+        }
+
+        /// <summary>타워를 팔고 환급을 받는다. 끝난 전투이거나 모르는 타워이면 false이고 refund는 0이다.</summary>
+        public bool TrySell(int towerId, out int refund)
+        {
+            refund = 0;
+            if (State == BattleState.Won || State == BattleState.Lost) return false;
+            Tower t = FindTower(towerId);
+            if (t == null) return false;
+
+            refund = RefundFor(t);
+            Gold += refund;
+            _towers.Remove(t);
+            Raise(BattleEventType.TowerSold, t.Id, t.Position, refund);
+            return true;
+        }
+
+        /// <summary>판매 환급: 들인 금화의 70%, 소수점 아래는 버린다.</summary>
+        public int RefundFor(Tower t) => t.Invested * 70 / 100;
+
+        /// <summary>겨눌 적의 우선순위를 바꾼다. 모르는 타워면 아무 일도 없다.</summary>
+        public void SetPriority(int towerId, TargetPriority priority)
+        {
+            Tower t = FindTower(towerId);
+            if (t != null) t.Priority = priority;
         }
 
         public void DrainEvents(List<BattleEvent> into)
@@ -245,6 +294,13 @@ namespace MiniKingdom.Core
             for (int g = 0; g < wave.Groups.Count; g++)
                 if (_spawned[g] < wave.Groups[g].Count) return false;
             return true;
+        }
+
+        Tower FindTower(int id)
+        {
+            foreach (Tower t in _towers)
+                if (t.Id == id) return t;
+            return null;
         }
 
         Vec2 PositionOf(Enemy e) => _config.Map.Path.PointAt(e.Distance);

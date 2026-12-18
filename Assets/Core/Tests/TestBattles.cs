@@ -10,10 +10,11 @@ namespace MiniKingdom.Core.Tests
         public static SpawnGroup Minions(int count, float interval = 1f, float startDelay = 0f) =>
             new SpawnGroup(EnemyKind.Minion, count, interval, startDelay);
 
-        public static Battle Make(WaveDef[] waves, int lives = 20, float minionHp = 30f, int startGold = StartGold)
+        public static Battle Make(WaveDef[] waves, int lives = 20, float minionHp = 30f, int startGold = StartGold,
+            float pathWidth = 1f)
         {
             var path = new MapPath(new[] { new Vec2(0, 0), new Vec2(10, 0) });
-            var map = new MapDef("test", path, 1f, new Vec2(-5, -5), new Vec2(15, 5), new List<Circle>());
+            var map = new MapDef("test", path, pathWidth, new Vec2(-5, -5), new Vec2(15, 5), new List<Circle>());
             var enemies = new Dictionary<EnemyKind, EnemyDef>
             {
                 { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, minionHp, 1f, 6, 1) },

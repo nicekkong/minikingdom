@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace MiniKingdom.Core
 {
@@ -74,6 +75,25 @@ namespace MiniKingdom.Core
 
         public static int Cost(TowerKind kind, Tier tier) =>
             (kind == TowerKind.Archer ? ArcherCost : CatapultCost)[Index(tier)];
+
+        static readonly Tier[] None = new Tier[0];
+        static readonly Tier[] ToReinforced = { Tier.Reinforced };
+        static readonly Tier[] ToBranches = { Tier.BranchA, Tier.BranchB };
+        static readonly Tier[] ToFinalA = { Tier.FinalA };
+        static readonly Tier[] ToFinalB = { Tier.FinalB };
+
+        /// <summary>한 단계에서 바로 올라갈 수 있는 다음 단계들. 끝 단계는 비어 있다.</summary>
+        public static IReadOnlyList<Tier> NextTiers(Tier tier)
+        {
+            switch (tier)
+            {
+                case Tier.Base: return ToReinforced;
+                case Tier.Reinforced: return ToBranches;
+                case Tier.BranchA: return ToFinalA;
+                case Tier.BranchB: return ToFinalB;
+                default: return None;
+            }
+        }
 
         static TowerStats[] Table(TowerKind kind) => kind == TowerKind.Archer ? Archer : Catapult;
 
