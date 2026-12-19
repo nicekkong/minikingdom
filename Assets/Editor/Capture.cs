@@ -7,6 +7,7 @@ using MiniKingdom.Game;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using Object = UnityEngine.Object;
 
 namespace MiniKingdom.EditorTools
@@ -169,6 +170,281 @@ namespace MiniKingdom.EditorTools
             Transform camera = Camera.main.transform;
             camera.position = centre - camera.forward * distance;
             Render(name, size);
+        }
+
+        // ---- HUD ----
+
+        /// <summary>
+        /// 시작 전, 전투 중, 배치 중, 타워 메뉴를 세 가지 비율로 저장한다.
+        /// 기기에서 UI는 화면 효과가 끝난 그림 위에 바로 그려지는데 그런 UI는 파일로 찍히지 않는다.
+        /// 그래서 UI만 다른 카메라로 투명하게 찍어 효과가 끝난 게임 화면 위에 겹친다. 2400x1080에는 왼쪽 노치 90픽셀을 흉내 낸다.
+        /// </summary>
+        [MenuItem("MiniKingdom/Capture HUD")]
+        public static void HudShots()
+        {
+            foreach (Vector2Int size in Sizes)
+            {
+                string at = $"{size.x}x{size.y}";
+                using (var ui = new HudStage(size))
+                {
+                    ui.Save("hud_start_" + at);
+
+                    ui.Point(new Vec2(-2.6f, 1.75f), TowerKind.Archer);
+                    ui.Save("hud_place_valid_" + at);
+                    ui.Point(new Vec2(1.6f, -0.3f), TowerKind.Catapult);
+                    ui.Save("hud_place_invalid_" + at);
+                    ui.Placement.Cancel();
+
+                    ui.Build(TowerKind.Archer, new Vec2(-0.5f, 1.6f), Tier.Base);
+                    ui.Build(TowerKind.Catapult, new Vec2(2.2f, -1.0f), Tier.Base);
+                    ui.Runner.Battle.StartNextWave();
+                    ui.Run(11f);
+                    ui.Save("hud_battle_" + at);
+                    ui.Menu.Open(ui.Runner.Battle.Towers[0]);
+                    ui.Save("hud_menu_" + at);
+                    ui.Menu.Close();
+                    while (ui.Runner.Battle.State != BattleState.Intermission) ui.Run(0.1f);
+                    ui.Run(4f);
+                    ui.Runner.Speed = 2;
+                    ui.Save("hud_intermission_" + at);
+                }
+                using (var ui = new HudStage(size, gold: 1080))
+                {
+                    ui.Build(TowerKind.Archer, new Vec2(-7.3f, 0.2f), Tier.Reinforced);
+                    ui.Build(TowerKind.Catapult, new Vec2(5.4f, -3.85f), Tier.Reinforced);
+                    ui.Menu.Open(ui.Runner.Battle.Towers[0]);
+                    ui.Save("hud_branch_left_" + at);
+                    ui.Menu.Open(ui.Runner.Battle.Towers[1]);
+                    ui.Save("hud_branch_corner_" + at);
+                }
+                if (size != Sizes[0]) continue;
+                using (var ui = new HudStage(size, gold: 2000))
+                {
+                    ui.Build(TowerKind.Archer, new Vec2(0.6f, 1.6f), Tier.FinalB);
+                    ui.Menu.Open(ui.Runner.Battle.Towers[0]);
+                    ui.Save("hud_menu_max_" + at);
+                }
+            }
+            Debug.Log("[MK] Capture.HudShots 완료");
+        }
+
+        /// <summary>장면을 열어 전투를 공개 API로 진행하고, 게임 화면과 UI를 겹쳐 저장한다.</summary>
+        sealed class HudStage : IDisposable
+        {
+            public readonly BattleRunner Runner;
+            public readonly PlacementController Placement;
+            public readonly TowerMenu Menu;
+            readonly BattleViews _views;
+            readonly Hud _hud;
+            readonly Camera _world, _ui;
+            readonly Vector2Int _size;
+            readonly RenderTexture _target;
+
+            public HudStage(Vector2Int size, int gold = 0)
+            {
+                EditorSceneManager.OpenScene(MeadowSceneBuilder.ScenePath);
+                _size = size;
+                Runner = Object.FindAnyObjectByType<BattleRunner>();
+                _views = Object.FindAnyObjectByType<BattleViews>();
+                _hud = Object.FindAnyObjectByType<Hud>();
+                Placement = Object.FindAnyObjectByType<PlacementController>();
+                Menu = Object.FindAnyObjectByType<TowerMenu>();
+                _views.Connect();
+                if (gold > 0)
+                {
+                    BattleConfig slice = MeadowVillage.CreateSlice();
+                    Runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, gold, slice.StartLives));
+                }
+                int layer = _hud.gameObject.layer;
+                _target = new RenderTexture(size.x, size.y, 24);
+                _world = Camera.main;
+                _world.cullingMask &= ~(1 << layer);
+                _world.targetTexture = _target;
+                _world.GetComponent<BattleCamera>().Fit((float)size.x / size.y);
+
+                _ui = new GameObject("UI Camera", typeof(Camera)).GetComponent<Camera>();
+                _ui.clearFlags = CameraClearFlags.SolidColor;
+                _ui.backgroundColor = Color.clear;
+                _ui.orthographic = true;
+                _ui.allowHDR = false;
+                _ui.cullingMask = 1 << layer;
+                _ui.transform.position = new Vector3(0f, 500f, 0f);
+                _ui.targetTexture = _target;
+
+                var canvas = _hud.GetComponent<Canvas>();
+                canvas.GetComponent<UnityEngine.UI.CanvasScaler>().enabled = false;
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = _ui;
+                canvas.planeDistance = 10f;
+                canvas.scaleFactor = size.y / 1080f;
+                var safe = Object.FindAnyObjectByType<SafeArea>();
+                float notch = size.x * 9 > size.y * 17 ? 90f : 0f;
+                safe.Apply(new Rect(notch, 0f, size.x - notch, size.y), size);
+                Canvas.ForceUpdateCanvases();
+            }
+
+            public void Build(TowerKind kind, Vec2 at, Tier tier)
+            {
+                Core.Battle battle = Runner.Battle;
+                if (!battle.TryPlace(kind, at, out Tower tower)) throw new InvalidOperationException($"[MK] {at.X}, {at.Y}에 놓을 수 없다: {battle.CheckPlacement(at)}, 금화 {battle.Gold}");
+                foreach (Tier step in StepsTo(tier)) battle.TryUpgrade(tower.Id, tower.Tier, step);
+            }
+
+            /// <summary>미리보기가 이 자리에 오도록 손가락을 둔다.</summary>
+            public void Point(Vec2 ground, TowerKind kind)
+            {
+                Vector2 finger = _world.WorldToScreenPoint(new Vector3(ground.X, 0f, ground.Y));
+                Placement.Begin(kind);
+                Placement.Aim(finger - new Vector2(0f, PlacementController.Lift * _size.y));
+            }
+
+            public void Run(float seconds)
+            {
+                for (float t = 0f; t < seconds; t += BattleClock.Step)
+                {
+                    Runner.Step(BattleClock.Step);
+                    _views.Refresh(BattleClock.Step);
+                    foreach (Animator animator in Object.FindObjectsByType<Animator>())
+                    {
+                        animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                        animator.Update(BattleClock.Step);
+                    }
+                }
+            }
+
+            public void Save(string name)
+            {
+                Runner.Step(0f);
+                _views.Refresh(0f);
+                _hud.Refresh(0.4f);
+                Menu.Refresh(0f);
+                foreach (TowerCard card in Object.FindObjectsByType<TowerCard>()) card.Refresh();
+                Canvas.ForceUpdateCanvases();
+
+                Color[] world = ReadLinear(_world, _size), ui = ReadLinear(_ui, _size);
+                _world.targetTexture = _target;
+                _ui.targetTexture = _target;
+                for (int i = 0; i < world.Length; i++)
+                {
+                    float behind = 1f - ui[i].a; // UI 색에는 투명도가 이미 곱해져 있다
+                    world[i] = new Color(Mathf.Clamp01(world[i].r) * behind + ui[i].r, Mathf.Clamp01(world[i].g) * behind + ui[i].g, Mathf.Clamp01(world[i].b) * behind + ui[i].b).gamma;
+                    world[i].a = 1f;
+                }
+                var image = new Texture2D(_size.x, _size.y, TextureFormat.RGB24, false);
+                image.SetPixels(world);
+                Directory.CreateDirectory(ShotDir);
+                File.WriteAllBytes($"{ShotDir}/{name}.png", image.EncodeToPNG());
+                Object.DestroyImmediate(image);
+            }
+
+            public void Dispose()
+            {
+                _world.targetTexture = null;
+                _ui.targetTexture = null;
+                _target.Release();
+                Object.DestroyImmediate(_target);
+            }
+        }
+
+        // ---- 카드에 쓰는 타워 그림 ----
+
+        /// <summary>타워 12개를 배경 없이 찍어 UI 그림으로 저장한다. UiBuilder.Build보다 먼저 한 번 실행한다.</summary>
+        [MenuItem("MiniKingdom/Capture Portraits")]
+        public static void Portraits()
+        {
+            OpenStudio(out Transform stage);
+            foreach (Transform child in stage) child.gameObject.SetActive(false);
+            Camera camera = Camera.main;
+            camera.GetUniversalAdditionalCameraData().renderPostProcessing = false;
+            camera.GetUniversalAdditionalCameraData().renderShadows = false;
+            camera.transform.rotation = Quaternion.Euler(26f, 0f, 0f);
+            camera.fieldOfView = 20f;
+            Directory.CreateDirectory(UiArt.PortraitDir);
+            foreach (TowerView prefab in PrefabBuilder.Towers())
+            {
+                GameObject tower = Stand(stage, prefab.gameObject, Vector3.zero, 24f);
+                foreach (Transform part in tower.transform)
+                    if (part.name != "Body") part.localRotation = Quaternion.Euler(0f, 165f, 0f);
+                Bounds bounds = default;
+                foreach (Renderer part in tower.GetComponentsInChildren<Renderer>())
+                {
+                    if (bounds.size == Vector3.zero) bounds = part.bounds;
+                    else bounds.Encapsulate(part.bounds);
+                }
+                camera.transform.position = bounds.center - camera.transform.forward * 12f;
+                File.WriteAllBytes($"{UiArt.PortraitDir}/{prefab.Kind}_{prefab.Tier}.png", Cutout(camera, 1024, 256));
+                Object.DestroyImmediate(tower);
+            }
+            AssetDatabase.Refresh();
+            Debug.Log("[MK] Capture.Portraits 완료");
+        }
+
+        // 검은 배경과 흰 배경으로 두 번 찍으면 그 차이에서 투명도를 알 수 있다. 내용에 맞춰 정사각형으로 자른다.
+        static byte[] Cutout(Camera camera, int size, int outputSize)
+        {
+            Color[] black = Shoot(camera, size, Color.black), white = Shoot(camera, size, Color.white);
+            int minX = size, minY = size, maxX = 0, maxY = 0;
+            for (int i = 0; i < black.Length; i++)
+            {
+                float alpha = Mathf.Clamp01(1f - (white[i].g - black[i].g));
+                black[i].a = alpha < 0.02f ? 0f : alpha;
+                if (alpha < 0.1f) continue;
+                minX = Mathf.Min(minX, i % size); maxX = Mathf.Max(maxX, i % size);
+                minY = Mathf.Min(minY, i / size); maxY = Mathf.Max(maxY, i / size);
+            }
+            float side = Mathf.Max(maxX - minX, maxY - minY) * 1.04f;
+            float left = (minX + maxX) * 0.5f - side * 0.5f, bottom = (minY + maxY) * 0.5f - side * 0.5f;
+            var result = new Color[outputSize * outputSize];
+            float step = side / outputSize;
+            const int taps = 4;
+            for (int y = 0; y < outputSize; y++)
+            for (int x = 0; x < outputSize; x++)
+            {
+                Color sum = Color.clear; // 투명도가 곱해진 선형 색
+                for (int k = 0; k < taps * taps; k++)
+                {
+                    int px = Mathf.RoundToInt(left + (x + (k % taps + 0.5f) / taps) * step), py = Mathf.RoundToInt(bottom + (y + (k / taps + 0.5f) / taps) * step);
+                    if (px >= 0 && py >= 0 && px < size && py < size && black[py * size + px].a > 0f) sum += black[py * size + px];
+                }
+                sum /= taps * taps;
+                if (sum.a <= 0f) continue;
+                // 게임 화면의 밝기(노출 +0.22)에 가깝게 조금 밝힌다.
+                Color c = new Color(sum.r, sum.g, sum.b) / sum.a * 1.2f;
+                c = new Color(Mathf.Clamp01(c.r), Mathf.Clamp01(c.g), Mathf.Clamp01(c.b)).gamma;
+                c.a = sum.a;
+                result[y * outputSize + x] = c;
+            }
+            var image = new Texture2D(outputSize, outputSize, TextureFormat.RGBA32, false);
+            image.SetPixels(result);
+            byte[] png = image.EncodeToPNG();
+            Object.DestroyImmediate(image);
+            return png;
+        }
+
+        // 선형 색 그대로 읽는다.
+        static Color[] Shoot(Camera camera, int size, Color background)
+        {
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = background;
+            return ReadLinear(camera, new Vector2Int(size, size));
+        }
+
+        static Color[] ReadLinear(Camera camera, Vector2Int size)
+        {
+            var target = new RenderTexture(size.x, size.y, 24, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
+            camera.targetTexture = target;
+            camera.Render();
+            camera.Render();
+            RenderTexture.active = target;
+            var image = new Texture2D(size.x, size.y, TextureFormat.RGBAFloat, false, true);
+            image.ReadPixels(new Rect(0, 0, size.x, size.y), 0, 0);
+            Color[] pixels = image.GetPixels();
+            RenderTexture.active = null;
+            camera.targetTexture = null;
+            Object.DestroyImmediate(image);
+            target.Release();
+            Object.DestroyImmediate(target);
+            return pixels;
         }
 
         // ---- 저장 ----

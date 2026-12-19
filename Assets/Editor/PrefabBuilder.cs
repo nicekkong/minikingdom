@@ -327,7 +327,7 @@ namespace MiniKingdom.EditorTools
         }
 
         /// <summary>직렬화되는 비공개 필드를 채운다. 이름이 틀리면 바로 알 수 있게 예외를 낸다.</summary>
-        internal static void Assign(Component component, params (string field, object value)[] values)
+        internal static void Assign(Object component, params (string field, object value)[] values)
         {
             var so = new SerializedObject(component);
             foreach ((string field, object value) in values)
@@ -340,6 +340,7 @@ namespace MiniKingdom.EditorTools
                     for (int i = 0; i < items.Length; i++) property.GetArrayElementAtIndex(i).objectReferenceValue = (Object)items.GetValue(i);
                 }
                 else if (value is Object reference) property.objectReferenceValue = reference;
+                else if (value is bool flag) property.boolValue = flag;
                 else if (value is float number) property.floatValue = number;
                 else if (value is Enum choice) property.enumValueIndex = Convert.ToInt32(choice);
                 else throw new ArgumentException($"[MK] {field}: 다룰 수 없는 값이다.");

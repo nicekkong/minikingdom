@@ -1,0 +1,227 @@
+using System.Collections.Generic;
+using MiniKingdom.Core;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace MiniKingdom.Game
+{
+    /// <summary>판을 눌러 고른 타워 옆에 업그레이드, 우선순위, 판매를 보여 준다.</summary>
+    public class TowerMenu : MonoBehaviour, IPointerClickHandler
+    {
+        const float TowerHeight = 1.7f;   // 누를 수 있는 타워의 높이(월드)
+        const float Gap = 96f;            // 타워 중심에서 메뉴까지
+        const float Margin = 14f;
+        const float TopMargin = 126f;     // 위쪽 HUD를 가리지 않는다
+        const float RepeatGuard = 0.35f;  // 빠른 두 번 누름이 다음 선택까지 사지 않게 한다
+
+        [SerializeField] BattleRunner _runner;
+        [SerializeField] PlacementController _placement;
+        [SerializeField] Hud _hud;
+        [SerializeField] Camera _camera;
+        [SerializeField] RangeRing _ring;
+        [SerializeField] GameObject _tapSurface;
+        [SerializeField] RectTransform _root;
+        [SerializeField] RectTransform _safeArea;
+        [SerializeField] RectTransform _panel;
+        [SerializeField] TMP_Text _title;
+        [SerializeField] Image[] _pips = new Image[0];
+        [SerializeField] UpgradeOption _single;
+        [SerializeField] UpgradeOption _branchA;
+        [SerializeField] UpgradeOption _branchB;
+        [SerializeField] UiButton _priority;
+        [SerializeField] TMP_Text _priorityText;
+        [SerializeField] Image _priorityIcon;
+        [Tooltip("TargetPriority 순서")]
+        [SerializeField] Sprite[] _priorityIcons = new Sprite[0];
+        [SerializeField] UiButton _sell;
+        [SerializeField] TMP_Text _refund;
+        [Tooltip("궁수 6단계, 투석기 6단계 순서")]
+        [SerializeField] Sprite[] _portraits = new Sprite[0];
+
+        static readonly Color PipOn = new Color(1f, .80f, .25f);
+        static readonly Color PipOff = new Color(.20f, .10f, .05f, .75f);
+
+        Battle _battle; // 메뉴를 연 전투. 다시 시작했는지 알아보는 데만 쓴다.
+        Tower _tower;
+        Tier _shownTier;
+        float _guard;
+
+        public bool IsOpen => _tower != null;
+        public Tower Tower => _tower;
+
+        void Awake()
+        {
+            _single.Button.onClick.AddListener(() => Upgrade(_single));
+            _branchA.Button.onClick.AddListener(() => Upgrade(_branchA));
+            _branchB.Button.onClick.AddListener(() => Upgrade(_branchB));
+            _priority.onClick.AddListener(NextPriority);
+            _sell.onClick.AddListener(Sell);
+            Close();
+        }
+
+        // ---- 판 누르기 ----
+
+        public void OnPointerClick(PointerEventData pointer)
+        {
+            // 메뉴나 HUD의 빈 곳을 누른 것도 여기로 올라오므로 판을 누른 것만 받는다.
+            if (pointer.pointerPressRaycast.gameObject != _tapSurface || pointer.button != PointerEventData.InputButton.Left) return;
+            if (!_placement.Active) Tap(pointer.position);
+        }
+
+        /// <summary>화면의 한 점을 누른다. 가까운 타워가 있으면 열고, 없거나 이미 고른 타워면 닫는다.</summary>
+        public void Tap(Vector2 point)
+        {
+            Tower tower = TowerAt(point);
+            if (tower == null || tower == _tower) Close();
+            else Open(tower);
+        }
+
+        Tower TowerAt(Vector2 point)
+        {
+            float best = Mathf.Max(UiButton.MinTouch / 1080f * _camera.pixelHeight, 48f * Screen.dpi / 160f);
+            Tower nearest = null;
+            foreach (Tower tower in _runner.Battle.Towers)
+            {
+                var foot = new Vector3(tower.Position.X, 0f, tower.Position.Y);
+                Vector2 a = _camera.WorldToScreenPoint(foot), b = _camera.WorldToScreenPoint(foot + Vector3.up * TowerHeight);
+                float t = Mathf.Clamp01(Vector2.Dot(point - a, b - a) / (b - a).sqrMagnitude);
+                float distance = Vector2.Distance(point, a + (b - a) * t);
+                if (distance >= best) continue;
+                best = distance;
+                nearest = tower;
+            }
+            return nearest;
+        }
+
+        // ---- 열고 닫기 ----
+
+        public void Open(Tower tower)
+        {
+            if (_runner.Finished) return;
+            _battle = _runner.Battle;
+            _tower = tower;
+            _guard = 0f;
+            _panel.gameObject.SetActive(true);
+            Fill();
+            Place();
+            Refresh(0f);
+        }
+
+        public void Close()
+        {
+            _tower = null;
+            _battle = null;
+            _panel.gameObject.SetActive(false);
+            _ring.Hide();
+        }
+
+        void Update() => Refresh(Time.unscaledDeltaTime);
+
+        public void Refresh(float deltaTime)
+        {
+            if (!IsOpen) return;
+            if (_battle != _runner.Battle || _runner.Finished || _placement.Active)
+            {
+                Close();
+                return;
+            }
+            _guard -= deltaTime;
+            if (_shownTier != _tower.Tier) Fill();
+            foreach (UpgradeOption option in Options)
+                if (option.gameObject.activeSelf && option.Button.interactable) option.Button.Dimmed = _battle.Gold < option.Cost;
+        }
+
+        UpgradeOption[] _options;
+        UpgradeOption[] Options => _options ?? (_options = new[] { _single, _branchA, _branchB });
+
+        // ---- 내용 ----
+
+        void Fill()
+        {
+            _shownTier = _tower.Tier;
+            TowerKind kind = _tower.Kind;
+            _title.text = Strings.TowerName(kind, _shownTier);
+            int level = LevelOf(_shownTier);
+            for (int i = 0; i < _pips.Length; i++) _pips[i].color = i <= level ? PipOn : PipOff;
+
+            foreach (UpgradeOption option in Options) option.gameObject.SetActive(false);
+            IReadOnlyList<Tier> next = TowerCatalog.NextTiers(_shownTier);
+            if (next.Count == 0) _single.ShowMax(kind, _shownTier, Portrait(kind, _shownTier));
+            else if (next.Count == 1) _single.ShowUpgrade(kind, _shownTier, next[0], Portrait(kind, next[0]));
+            else
+            {
+                _branchA.ShowUpgrade(kind, _shownTier, next[0], Portrait(kind, next[0]));
+                _branchB.ShowUpgrade(kind, _shownTier, next[1], Portrait(kind, next[1]));
+            }
+            _refund.text = Strings.Bonus(_battle.RefundFor(_tower));
+            ShowPriority();
+            _ring.Show(_tower.Position, _tower.Stats, RingLook.Selected);
+        }
+
+        static int LevelOf(Tier tier)
+        {
+            switch (tier)
+            {
+                case Tier.Base: return 0;
+                case Tier.Reinforced: return 1;
+                case Tier.BranchA:
+                case Tier.BranchB: return 2;
+                default: return 3;
+            }
+        }
+
+        Sprite Portrait(TowerKind kind, Tier tier) => _portraits[(int)kind * 6 + (int)tier];
+
+        void ShowPriority()
+        {
+            _priorityText.text = Strings.PriorityName(_tower.Priority);
+            _priorityIcon.sprite = _priorityIcons[(int)_tower.Priority];
+        }
+
+        /// <summary>타워 옆, 화면 가운데 쪽에 둔다. 항상 안전 영역 안에 다 들어온다.</summary>
+        void Place()
+        {
+            Rect canvas = _root.rect;
+            Vector3 view = _camera.WorldToViewportPoint(new Vector3(_tower.Position.X, TowerHeight * 0.4f, _tower.Position.Y));
+            var at = new Vector2((view.x - 0.5f) * canvas.width, (view.y - 0.5f) * canvas.height);
+            Vector2 half = _panel.rect.size * 0.5f;
+            Vector2 min = _root.InverseTransformPoint(_safeArea.TransformPoint(_safeArea.rect.min));
+            Vector2 max = _root.InverseTransformPoint(_safeArea.TransformPoint(_safeArea.rect.max));
+            float side = at.x <= (min.x + max.x) * 0.5f ? 1f : -1f;
+            _panel.anchoredPosition = new Vector2(
+                Mathf.Clamp(at.x + side * (Gap + half.x), min.x + Margin + half.x, max.x - Margin - half.x),
+                Mathf.Clamp(at.y, min.y + Margin + half.y, max.y - TopMargin - half.y));
+        }
+
+        // ---- 버튼 ----
+
+        void Upgrade(UpgradeOption option)
+        {
+            if (!IsOpen || _guard > 0f || _battle != _runner.Battle) return;
+            if (_battle.Gold < option.Cost)
+            {
+                _hud.DenyGold();
+                return;
+            }
+            if (!_battle.TryUpgrade(_tower.Id, _shownTier, option.Tier)) return;
+            _guard = RepeatGuard;
+            Fill();
+        }
+
+        void NextPriority()
+        {
+            if (!IsOpen) return;
+            int count = _priorityIcons.Length;
+            _battle.SetPriority(_tower.Id, (TargetPriority)(((int)_tower.Priority + 1) % count));
+            ShowPriority();
+        }
+
+        void Sell()
+        {
+            if (!IsOpen || _guard > 0f || _battle != _runner.Battle) return;
+            if (_battle.TrySell(_tower.Id, out _)) Close();
+        }
+    }
+}

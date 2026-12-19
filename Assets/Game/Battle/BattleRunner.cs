@@ -34,6 +34,15 @@ namespace MiniKingdom.Game
             }
         }
 
+        public int WaveCount
+        {
+            get
+            {
+                if (_battle == null) Restart();
+                return _config.Waves.Count;
+            }
+        }
+
         /// <summary>배속. 1 또는 2.</summary>
         public int Speed
         {

@@ -1,0 +1,423 @@
+using System;
+using System.IO;
+using System.Linq;
+using MiniKingdom.Core;
+using MiniKingdom.Game;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.Rendering;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace MiniKingdom.EditorTools
+{
+    /// <summary>초원 마을 장면에 HUD, 타워 카드, 타워 메뉴, 배치 미리보기를 붙인다. 있으면 지우고 다시 만든다.</summary>
+    public static class UiBuilder
+    {
+        public const string RootName = "UI";
+        const string PlacementName = "Placement";
+        const string EventsName = "Event System";
+        const string KenneyRpg = "Assets/Art/UI/KenneyRpg/";
+        const string KenneyBorders = "Assets/Art/UI/KenneyBorders/";
+        const int UiLayer = 5;
+
+        static readonly Color Cream = new Color(1f, .95f, .83f);
+        static readonly Color PaperInk = new Color(.27f, .14f, .06f);
+        static readonly Color PaperInkSoft = new Color(.42f, .26f, .14f);
+        static readonly Vector2 Centre = new Vector2(.5f, .5f);
+        static readonly Vector2 TopLeft = new Vector2(0f, 1f), TopRight = new Vector2(1f, 1f), BottomRight = new Vector2(1f, 0f), Top = new Vector2(.5f, 1f), Bottom = new Vector2(.5f, 0f);
+
+        static TMP_FontAsset _font;
+        static Material _outlined;
+        static Sprite _paper, _carving, _coin;
+
+        [MenuItem("MiniKingdom/Build UI")]
+        public static void Build()
+        {
+            var scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != MeadowSceneBuilder.ScenePath) scene = EditorSceneManager.OpenScene(MeadowSceneBuilder.ScenePath);
+            foreach (GameObject root in scene.GetRootGameObjects())
+                if (root.name == RootName || root.name == PlacementName || root.name == EventsName) Object.DestroyImmediate(root);
+
+            _font = UiFont.Build(out _outlined);
+            _paper = UiArt.ImportSprite(KenneyRpg + "panel_beigeLight.png", Vector4.one * 12f, false);
+            _carving = UiArt.ImportSprite(KenneyBorders + "panel-border-005.png", Vector4.one * 30f, false);
+            _coin = UiArt.Coin();
+
+            new GameObject(EventsName, typeof(EventSystem), typeof(InputSystemUIInputModule));
+            BuildWorld(out PlacementController placement, out GameObject[] ghosts, out RangeRing placementRing, out RangeRing menuRing);
+            BuildCanvas(placement, ghosts, placementRing, menuRing);
+
+            EditorSceneManager.SaveScene(scene, MeadowSceneBuilder.ScenePath);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[MK] UiBuilder.Build 완료");
+        }
+
+        // ---- 판 위의 미리보기와 사거리 원 ----
+
+        static void BuildWorld(out PlacementController placement, out GameObject[] ghosts, out RangeRing placementRing, out RangeRing menuRing)
+        {
+            var root = new GameObject(PlacementName, typeof(PlacementController));
+            placement = root.GetComponent<PlacementController>();
+            ArtImport.Transparent(ArtImport.EnsureMaterial("RangeRing", "Universal Render Pipeline/Particles/Unlit"), 2600);
+            placementRing = Ring(root.transform, "Placement Range");
+            menuRing = Ring(root.transform, "Selected Range");
+            ghosts = new[] { Ghost(root.transform, "Archer_Base"), Ghost(root.transform, "Catapult_Base") };
+        }
+
+        static RangeRing Ring(Transform parent, string name)
+        {
+            var ring = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer), typeof(RangeRing));
+            ring.transform.SetParent(parent, false);
+            var renderer = ring.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = ArtImport.LoadMaterial("RangeRing");
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            ring.SetActive(false);
+            return ring.GetComponent<RangeRing>();
+        }
+
+        // 실제 타워 프리팹을 비쳐 보이는 재질로 바꾼 것
+        static GameObject Ghost(Transform parent, string prefab)
+        {
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(PrefabBuilder.Load<TowerView>("Towers/" + prefab).gameObject, parent);
+            PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            go.name = "Ghost " + prefab;
+            go.GetComponent<TowerView>().Rest();
+            Object.DestroyImmediate(go.GetComponent<TowerView>());
+            foreach (MeshRenderer part in go.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                part.sharedMaterials = part.sharedMaterials.Select(GhostMaterial).ToArray();
+                part.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            go.SetActive(false);
+            return go;
+        }
+
+        static Material GhostMaterial(Material source)
+        {
+            Material ghost = ArtImport.EnsureLit("Ghost" + source.name, AssetDatabase.GetAssetPath(source.GetTexture("_BaseMap")));
+            ArtImport.Transparent(ghost, 2900);
+            ghost.SetFloat("_ZWrite", 1f); // 뒷면이 겹쳐 비치지 않는다
+            return ghost;
+        }
+
+        // ---- 화면 ----
+
+        static void BuildCanvas(PlacementController placement, GameObject[] ghosts, RangeRing placementRing, RangeRing menuRing)
+        {
+            var runner = Object.FindAnyObjectByType<BattleRunner>();
+            var root = new GameObject(RootName, typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(Hud), typeof(TowerMenu)) { layer = UiLayer };
+            var canvas = root.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = root.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 1f;
+            var hud = root.GetComponent<Hud>();
+            var menu = root.GetComponent<TowerMenu>();
+
+            RectTransform tap = Stretch(root.transform, "Board Tap", 0f);
+            HitArea(tap.gameObject, Vector4.zero);
+            RectTransform safe = Stretch(root.transform, "Safe Area", 0f);
+            safe.gameObject.AddComponent<SafeArea>();
+
+            // 왼쪽 위: 목숨과 금화
+            RectTransform purse = Wood(safe, "Purse", TopLeft, new Vector2(20f, -12f), new Vector2(400f, 104f), 24, 104, 3);
+            Picture(purse, "Heart", UiArt.Heart(), new Vector2(0f, .5f), new Vector2(56f, 0f), 62f);
+            TMP_Text lives = Label(purse, "Lives", "", 54f, Cream, TextAlignmentOptions.Left, new Vector2(0f, .5f), new Vector2(94f, 0f), new Vector2(86f, 70f));
+            RectTransform gold = Area(purse, "Gold", new Vector2(0f, .5f), new Vector2(0f, .5f), new Vector2(184f, 0f), new Vector2(200f, 84f));
+            Picture(gold, "Coin", _coin, new Vector2(0f, .5f), new Vector2(34f, 0f), 66f);
+            TMP_Text goldText = Label(gold, "Amount", "", 54f, new Color(1f, .87f, .42f), TextAlignmentOptions.Left, new Vector2(0f, .5f), new Vector2(74f, 0f), new Vector2(126f, 70f));
+
+            // 가운데 위: 웨이브
+            RectTransform sign = Wood(safe, "Wave Sign", Top, new Vector2(0f, -12f), new Vector2(336f, 92f), 24, 92, 8);
+            Picture(sign, "Skull", UiArt.Skull(), new Vector2(0f, .5f), new Vector2(58f, 0f), 58f);
+            TMP_Text wave = Label(sign, "Wave", "", 44f, Cream, TextAlignmentOptions.Center, new Vector2(0f, .5f), new Vector2(92f, 0f), new Vector2(222f, 70f));
+
+            // 오른쪽 위: 배속과 일시정지. 보이는 크기는 104, 누르는 크기는 148이다.
+            Sprite brown = UiArt.Plaque("button_brown", 104, 104, 24, 0xA4652E, 0x5E3314);
+            UiButton pause = Button(safe, "Pause", TopRight, new Vector2(-24f, -12f), new Vector2(104f, 104f), brown, 22f);
+            Image pauseIcon = Picture(pause.transform, "Icon", UiArt.Pause(), Centre, new Vector2(0f, 5f), 62f);
+            UiButton speed = Button(safe, "Speed", TopRight, new Vector2(-172f, -12f), new Vector2(104f, 104f), brown, 22f);
+            Image speedIcon = Picture(speed.transform, "Icon", UiArt.SpeedOne(), Centre, new Vector2(0f, 20f), 52f);
+            TMP_Text speedText = Label(speed.transform, "Text", "", 32f, Cream, TextAlignmentOptions.Center, Centre, new Vector2(0f, -24f), new Vector2(100f, 40f), middle: true);
+
+            // 가운데 아래: 타워 카드. 이 위로는 길이 지나가 지을 자리가 없으므로, 카드로 되돌려 취소해도 잃는 자리가 없다.
+            RectTransform tray = Wood(safe, "Card Tray", Bottom, new Vector2(0f, 12f), new Vector2(560f, 182f), 28, 91, 12);
+            Card(tray, TowerKind.Archer, 20f, runner, placement, hud);
+            Card(tray, TowerKind.Catapult, 286f, runner, placement, hud);
+
+            RectTransform hint = Paper(safe, "Drag Hint", Bottom, new Vector2(-462f, 44f), new Vector2(332f, 116f));
+            Picture(hint, "Icon", UiArt.DragUp(), new Vector2(0f, .5f), new Vector2(48f, 0f), 62f);
+            Label(hint, "Top", Strings.DragHintTop, 34f, PaperInk, TextAlignmentOptions.Left, Centre, new Vector2(42f, 22f), new Vector2(236f, 44f), outlined: false, middle: true);
+            Label(hint, "Bottom", Strings.DragHintBottom, 34f, PaperInk, TextAlignmentOptions.Left, Centre, new Vector2(42f, -22f), new Vector2(236f, 44f), outlined: false, middle: true);
+
+            // 오른쪽 아래: 시작과 다음 웨이브
+            UiButton next = Button(safe, "Next Wave", BottomRight, new Vector2(-28f, 22f), new Vector2(340f, 150f), null, 0f);
+            RectTransform startFace = Stretch(next.transform, "Start Face", 0f);
+            RectTransform glowRect = Stretch(startFace, "Glow", -56f);
+            Image glow = Draw(glowRect.gameObject, UiArt.Glow(452, 262));
+            Skin(startFace, UiArt.Plaque("button_start", 340, 150, 34, 0xF2951A, 0x9A4308));
+            Picture(startFace, "Icon", UiArt.SpeedOne(), Centre, new Vector2(-88f, 6f), 84f);
+            Label(startFace, "Text", Strings.Start, 72f, Color.white, TextAlignmentOptions.Center, Centre, new Vector2(42f, 6f), new Vector2(190f, 100f), middle: true);
+            RectTransform countdownFace = Stretch(next.transform, "Countdown Face", 0f);
+            Skin(countdownFace, UiArt.Plaque("button_next", 340, 150, 34, 0x5F9E2C, 0x2F5A12));
+            Label(countdownFace, "Title", Strings.NextWave, 40f, Color.white, TextAlignmentOptions.Center, Centre, new Vector2(0f, 38f), new Vector2(320f, 52f), middle: true);
+            TMP_Text seconds = Label(countdownFace, "Seconds", "", 48f, Cream, TextAlignmentOptions.Center, Centre, new Vector2(-82f, -22f), new Vector2(140f, 60f), middle: true);
+            Picture(countdownFace, "Coin", _coin, Centre, new Vector2(34f, -22f), 52f);
+            TMP_Text bonus = Label(countdownFace, "Bonus", "", 48f, new Color(1f, .87f, .42f), TextAlignmentOptions.Left, Centre, new Vector2(112f, -22f), new Vector2(96f, 60f), middle: true);
+
+            // 배치할 수 없을 때 뜨는 쪽지
+            RectTransform tag = Paper(root.transform, "Placement Tag", Centre, Vector2.zero, new Vector2(344f, 78f));
+            tag.pivot = Centre;
+            Picture(tag, "Cross", UiArt.Cross(), new Vector2(0f, .5f), new Vector2(44f, 0f), 52f);
+            TMP_Text tagText = Label(tag, "Text", "", 36f, PaperInk, TextAlignmentOptions.Left, new Vector2(0f, .5f), new Vector2(82f, 0f), new Vector2(256f, 60f), outlined: false);
+            foreach (Graphic graphic in tag.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
+            tag.gameObject.SetActive(false);
+
+            BuildMenu(root, safe, tap.gameObject, runner, placement, hud, menu, menuRing);
+
+            PrefabBuilder.Assign(placement, ("_runner", runner), ("_camera", Camera.main), ("_ghosts", ghosts), ("_ring", placementRing),
+                ("_canvas", canvas), ("_cancelArea", tray), ("_tag", tag), ("_tagText", tagText));
+            PrefabBuilder.Assign(hud, ("_runner", runner), ("_placement", placement), ("_lives", lives), ("_gold", goldText), ("_goldGroup", gold), ("_wave", wave),
+                ("_speed", speed), ("_speedText", speedText), ("_speedIcon", speedIcon), ("_speedOne", UiArt.SpeedOne()), ("_speedTwo", UiArt.SpeedTwo()),
+                ("_pause", pause), ("_pauseIcon", pauseIcon), ("_pauseSprite", UiArt.Pause()), ("_playSprite", UiArt.Play()),
+                ("_next", next), ("_startFace", startFace.gameObject), ("_countdownFace", countdownFace.gameObject), ("_startPulse", startFace), ("_glow", glow),
+                ("_seconds", seconds), ("_bonus", bonus), ("_hint", hint.gameObject));
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = UiLayer;
+            hud.Refresh(0f);
+        }
+
+        static void Card(RectTransform tray, TowerKind kind, float x, BattleRunner runner, PlacementController placement, Hud hud)
+        {
+            UiButton button = Button(tray, kind + " Card", Vector2.zero, new Vector2(x, 18f), new Vector2(254f, 146f), null, 0f);
+            PaperSkin(button.transform);
+            Picture(button.transform, "Picture", Portrait(kind, Tier.Base), new Vector2(0f, .5f), new Vector2(66f, 10f), 152f);
+            Label(button.transform, "Name", Strings.TowerName(kind, Tier.Base), 40f, PaperInk, TextAlignmentOptions.Center, Centre, new Vector2(62f, 30f), new Vector2(124f, 52f), outlined: false, middle: true);
+            Picture(button.transform, "Coin", _coin, Centre, new Vector2(24f, -28f), 46f);
+            TMP_Text price = Label(button.transform, "Price", Strings.Number(TowerCatalog.Cost(kind, Tier.Base)), 42f, new Color(1f, .87f, .42f), TextAlignmentOptions.Left, Centre, new Vector2(88f, -28f), new Vector2(74f, 52f), middle: true);
+            PrefabBuilder.Assign(button.gameObject.AddComponent<TowerCard>(), ("_kind", kind), ("_runner", runner), ("_placement", placement), ("_hud", hud), ("_button", button), ("_price", price));
+        }
+
+        // ---- 타워 메뉴 ----
+
+        static void BuildMenu(GameObject root, RectTransform safe, GameObject tap, BattleRunner runner, PlacementController placement, Hud hud, TowerMenu menu, RangeRing ring)
+        {
+            RectTransform panel = Wood(root.transform, "Tower Menu", Centre, Vector2.zero, new Vector2(620f, 530f), 30, 88, 21);
+            panel.pivot = Centre;
+            TMP_Text title = Label(panel, "Title", "", 44f, Cream, TextAlignmentOptions.Left, TopLeft, new Vector2(44f, -22f), new Vector2(360f, 60f));
+            var pips = new Image[4];
+            Sprite pip = UiArt.Pip();
+            for (int i = 0; i < pips.Length; i++) pips[i] = Picture(panel, "Pip " + (i + 1), pip, TopRight, new Vector2(-184f + i * 44f, -51f), 46f);
+
+            Sprite price = UiArt.Plaque("button_price", 148, 64, 18, 0x5F9E2C, 0x2F5A12);
+            UpgradeOption single = SingleOption(panel);
+            UpgradeOption branchA = BranchOption(panel, "Branch A", -88f, price);
+            UpgradeOption branchB = BranchOption(panel, "Branch B", -242f, price);
+
+            UiButton priority = Button(panel, "Priority", Vector2.zero, new Vector2(22f, 22f), new Vector2(340f, 100f), UiArt.Plaque("button_priority", 340, 100, 24, 0xA4652E, 0x5E3314), 22f);
+            Sprite[] icons = UiArt.Priorities();
+            Image priorityIcon = Picture(priority.transform, "Icon", icons[0], new Vector2(0f, .5f), new Vector2(58f, 5f), 66f);
+            Label(priority.transform, "Label", Strings.Priority, 28f, new Color(1f, .86f, .66f), TextAlignmentOptions.Left, Centre, new Vector2(40f, 24f), new Vector2(220f, 36f), middle: true);
+            TMP_Text priorityText = Label(priority.transform, "Value", "", 40f, Cream, TextAlignmentOptions.Left, Centre, new Vector2(40f, -12f), new Vector2(220f, 52f), middle: true);
+
+            UiButton sell = Button(panel, "Sell", BottomRight, new Vector2(-22f, 22f), new Vector2(216f, 100f), UiArt.Plaque("button_sell", 216, 100, 24, 0xB8402C, 0x661A10), 22f);
+            Picture(sell.transform, "Icon", UiArt.Bag(), new Vector2(0f, .5f), new Vector2(54f, 5f), 68f);
+            Label(sell.transform, "Label", Strings.Sell, 28f, new Color(1f, .86f, .78f), TextAlignmentOptions.Left, Centre, new Vector2(48f, 24f), new Vector2(110f, 36f), middle: true);
+            TMP_Text refund = Label(sell.transform, "Refund", "", 40f, new Color(1f, .87f, .42f), TextAlignmentOptions.Left, Centre, new Vector2(48f, -12f), new Vector2(110f, 52f), middle: true);
+
+            PrefabBuilder.Assign(menu, ("_runner", runner), ("_placement", placement), ("_hud", hud), ("_camera", Camera.main), ("_ring", ring), ("_tapSurface", tap),
+                ("_root", (RectTransform)root.transform), ("_safeArea", safe), ("_panel", panel), ("_title", title), ("_pips", pips),
+                ("_single", single), ("_branchA", branchA), ("_branchB", branchB), ("_priority", priority), ("_priorityText", priorityText),
+                ("_priorityIcon", priorityIcon), ("_priorityIcons", icons), ("_sell", sell), ("_refund", refund),
+                ("_portraits", new[] { TowerKind.Archer, TowerKind.Catapult }.SelectMany(k => Enum.GetValues(typeof(Tier)).Cast<Tier>().Select(t => Portrait(k, t))).ToArray()));
+            panel.gameObject.SetActive(false);
+        }
+
+        static UpgradeOption BranchOption(RectTransform panel, string name, float y, Sprite priceSkin)
+        {
+            UiButton button = Button(panel, name, TopLeft, new Vector2(22f, y), new Vector2(576f, 144f), null, 0f);
+            PaperSkin(button.transform);
+            Image picture = Picture(button.transform, "Picture", null, new Vector2(0f, .5f), new Vector2(72f, 4f), 146f);
+            TMP_Text title = Label(button.transform, "Name", "", 40f, PaperInk, TextAlignmentOptions.Left, TopLeft, new Vector2(146f, -18f), new Vector2(260f, 54f), outlined: false);
+            TMP_Text line = Label(button.transform, "Line", "", 34f, PaperInkSoft, TextAlignmentOptions.Left, TopLeft, new Vector2(146f, -82f), new Vector2(416f, 46f), outlined: false);
+            RectTransform tag = Area(button.transform, "Price", TopRight, TopRight, new Vector2(-14f, -12f), new Vector2(148f, 64f));
+            Skin(tag, priceSkin);
+            TMP_Text price = PriceOn(tag);
+            UpgradeOption option = button.gameObject.AddComponent<UpgradeOption>();
+            PrefabBuilder.Assign(option, ("_button", button), ("_picture", picture), ("_name", title), ("_line", line), ("_priceTag", tag.gameObject), ("_price", price));
+            return option;
+        }
+
+        static UpgradeOption SingleOption(RectTransform panel)
+        {
+            UiButton button = Button(panel, "Upgrade", TopLeft, new Vector2(22f, -88f), new Vector2(576f, 298f), null, 0f);
+            PaperSkin(button.transform);
+            Image picture = Picture(button.transform, "Picture", null, new Vector2(0f, .5f), new Vector2(112f, 6f), 236f);
+            TMP_Text title = Label(button.transform, "Name", "", 44f, PaperInk, TextAlignmentOptions.Left, TopLeft, new Vector2(226f, -18f), new Vector2(336f, 56f), outlined: false);
+            TMP_Text line = Label(button.transform, "Line", "", 32f, PaperInkSoft, TextAlignmentOptions.Left, TopLeft, new Vector2(226f, -70f), new Vector2(340f, 44f), outlined: false);
+
+            RectTransform stats = Area(button.transform, "Stats", TopLeft, TopLeft, new Vector2(226f, -118f), new Vector2(336f, 88f));
+            (TMP_Text now, TMP_Text next) damage = StatRow(stats, Strings.Damage, 0f), range = StatRow(stats, Strings.Range, -42f);
+
+            RectTransform tag = Area(button.transform, "Price", BottomRight, BottomRight, new Vector2(-16f, 18f), new Vector2(334f, 68f));
+            Skin(tag, UiArt.Plaque("button_upgrade", 334, 68, 20, 0x5F9E2C, 0x2F5A12));
+            Label(tag, "Text", Strings.Upgrade, 36f, Color.white, TextAlignmentOptions.Center, Centre, new Vector2(-66f, 4f), new Vector2(180f, 50f), middle: true);
+            TMP_Text price = PriceOn(tag, 92f);
+            // 누를 수 없으므로 버튼 모양을 쓰지 않는다.
+            RectTransform badge = Area(button.transform, "Max", TopLeft, TopLeft, new Vector2(226f, -150f), new Vector2(334f, 84f));
+            Picture(badge, "Crown", UiArt.Priorities()[(int)TargetPriority.Strongest], new Vector2(0f, .5f), new Vector2(36f, 2f), 72f);
+            Label(badge, "Text", Strings.MaxTier, 48f, new Color(.70f, .36f, .03f), TextAlignmentOptions.Left, new Vector2(0f, .5f), new Vector2(86f, 0f), new Vector2(240f, 64f), outlined: false);
+
+            UpgradeOption option = button.gameObject.AddComponent<UpgradeOption>();
+            PrefabBuilder.Assign(option, ("_button", button), ("_picture", picture), ("_name", title), ("_line", line), ("_priceTag", tag.gameObject), ("_price", price),
+                ("_maxBadge", badge.gameObject), ("_stats", stats.gameObject), ("_damageNow", damage.now), ("_damageNext", damage.next), ("_rangeNow", range.now), ("_rangeNext", range.next));
+            return option;
+        }
+
+        static (TMP_Text now, TMP_Text next) StatRow(RectTransform parent, string label, float y)
+        {
+            Label(parent, label, label, 32f, PaperInkSoft, TextAlignmentOptions.Left, TopLeft, new Vector2(0f, y), new Vector2(110f, 42f), outlined: false);
+            TMP_Text now = Label(parent, label + " Now", "", 36f, PaperInk, TextAlignmentOptions.Right, TopLeft, new Vector2(112f, y), new Vector2(72f, 42f), outlined: false);
+            Image arrow = Picture(parent, label + " Arrow", UiArt.ImportSprite(KenneyRpg + "arrowBrown_right.png", Vector4.zero, false), TopLeft, new Vector2(212f, y - 21f), 28f);
+            arrow.preserveAspect = true;
+            TMP_Text next = Label(parent, label + " Next", "", 36f, new Color(.18f, .45f, .05f), TextAlignmentOptions.Left, TopLeft, new Vector2(240f, y), new Vector2(90f, 42f), outlined: false);
+            return (now, next);
+        }
+
+        static TMP_Text PriceOn(RectTransform tag, float x = 0f)
+        {
+            Picture(tag, "Coin", _coin, Centre, new Vector2(x - 38f, 4f), 46f);
+            return Label(tag, "Amount", "", 42f, Cream, TextAlignmentOptions.Left, Centre, new Vector2(x + 32f, 4f), new Vector2(84f, 52f), middle: true);
+        }
+
+        static Sprite Portrait(TowerKind kind, Tier tier)
+        {
+            string path = $"{UiArt.PortraitDir}/{kind}_{tier}.png";
+            if (!File.Exists(path)) throw new FileNotFoundException("[MK] 타워 그림이 없다. Capture.Portraits를 먼저 실행한다: " + path);
+            return UiArt.ImportSprite(path, Vector4.zero, true);
+        }
+
+        // ---- 부품 ----
+
+        static RectTransform Area(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 at, Vector2 size)
+        {
+            var rect = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+            rect.SetParent(parent, false);
+            rect.anchorMin = rect.anchorMax = anchor;
+            rect.pivot = pivot;
+            rect.sizeDelta = size;
+            rect.anchoredPosition = at;
+            return rect;
+        }
+
+        static RectTransform Stretch(Transform parent, string name, float inset)
+        {
+            RectTransform rect = Area(parent, name, Centre, Centre, Vector2.zero, Vector2.zero);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.one * inset;
+            rect.offsetMax = Vector2.one * -inset;
+            return rect;
+        }
+
+        static Image Draw(GameObject go, Sprite sprite)
+        {
+            var image = go.AddComponent<Image>();
+            image.sprite = sprite;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        // 보이지 않지만 눌리는 영역. padding만큼 사방으로 넓다.
+        static Image HitArea(GameObject go, Vector4 padding)
+        {
+            Image image = Draw(go, null);
+            image.color = Color.clear;
+            image.canvasRenderer.cullTransparentMesh = true;
+            image.raycastTarget = true;
+            image.raycastPadding = padding;
+            return image;
+        }
+
+        // UiArt가 그린 판. 그림자 자리만큼 바깥으로 넓다.
+        static void Skin(Transform parent, Sprite sprite) => Draw(Stretch(parent, "Skin", -UiArt.Margin).gameObject, sprite);
+
+        static RectTransform Wood(Transform parent, string name, Vector2 corner, Vector2 at, Vector2 size, int radius, int plank, int seed)
+        {
+            RectTransform rect = Area(parent, name, corner, corner, at, size);
+            HitArea(rect.gameObject, Vector4.zero);
+            string file = "wood_" + name.ToLowerInvariant().Replace(' ', '_');
+            Skin(rect, UiArt.WoodPanel(file, (int)size.x, (int)size.y, radius, plank, seed));
+            Image carving = Draw(Stretch(rect, "Carving", 11f).gameObject, _carving);
+            carving.type = Image.Type.Sliced;
+            carving.pixelsPerUnitMultiplier = 1.5f;
+            carving.color = new Color(.16f, .07f, .02f, .42f);
+            return rect;
+        }
+
+        static RectTransform Paper(Transform parent, string name, Vector2 corner, Vector2 at, Vector2 size)
+        {
+            RectTransform rect = Area(parent, name, corner, corner, at, size);
+            PaperSkin(rect);
+            return rect;
+        }
+
+        static void PaperSkin(Transform parent)
+        {
+            RectTransform shadow = Stretch(parent, "Shadow", 0f);
+            shadow.offsetMin = new Vector2(0f, -5f);
+            shadow.offsetMax = new Vector2(0f, -5f);
+            Image dark = Sliced(shadow);
+            dark.color = new Color(.14f, .06f, .02f, .65f);
+            Sliced(Stretch(parent, "Paper", 0f));
+        }
+
+        static Image Sliced(RectTransform rect)
+        {
+            Image image = Draw(rect.gameObject, _paper);
+            image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = 0.75f;
+            return image;
+        }
+
+        static UiButton Button(Transform parent, string name, Vector2 corner, Vector2 at, Vector2 size, Sprite skin, float extraTouch)
+        {
+            // 누를 때 가운데로 줄어들도록 중심점은 늘 가운데에 둔다.
+            RectTransform rect = Area(parent, name, corner, Centre, at + Vector2.Scale(size, Centre - corner), size);
+            Image hit = HitArea(rect.gameObject, Vector4.one * -extraTouch);
+            var button = rect.gameObject.AddComponent<UiButton>();
+            button.targetGraphic = hit;
+            button.transition = Selectable.Transition.None;
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            if (skin != null) Skin(rect, skin);
+            return button;
+        }
+
+        static Image Picture(Transform parent, string name, Sprite sprite, Vector2 anchor, Vector2 at, float size) =>
+            Draw(Area(parent, name, anchor, Centre, at, Vector2.one * size).gameObject, sprite);
+
+        static TMP_Text Label(Transform parent, string name, string content, float size, Color color, TextAlignmentOptions align, Vector2 anchor, Vector2 at, Vector2 area,
+            bool outlined = true, bool middle = false)
+        {
+            RectTransform rect = Area(parent, name, anchor, middle ? Centre : anchor, at, area);
+            var text = rect.gameObject.AddComponent<TextMeshProUGUI>();
+            text.font = _font;
+            if (outlined) text.fontSharedMaterial = _outlined;
+            text.text = content;
+            text.fontSize = size;
+            text.color = color;
+            text.alignment = align;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.overflowMode = TextOverflowModes.Overflow;
+            text.raycastTarget = false;
+            return text;
+        }
+    }
+}

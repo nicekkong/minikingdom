@@ -132,6 +132,7 @@ namespace MiniKingdom.Core.Tests
             Assert.AreEqual(BattleState.Intermission, b.State);
             b.Tick(3.79f);
             Assert.AreEqual(8.2f, b.Countdown, 0.02f);
+            Assert.AreEqual(9, b.EarlyCallBonus);
             int gold = b.Gold;
             Assert.IsTrue(b.StartNextWave());
             Assert.AreEqual(gold + 9, b.Gold);

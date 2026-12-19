@@ -1,0 +1,321 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using MiniKingdom.Core;
+using NUnit.Framework;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace MiniKingdom.Game.Tests
+{
+    /// <summary>장면에 붙은 HUD, 카드, 타워 메뉴. 화면 비율은 캔버스와 카메라 크기를 직접 정해 흉내 낸다.</summary>
+    public class UiTests
+    {
+        const float Height = 1080f;
+        static readonly float[] Aspects = { 16f / 9f, 20f / 9f, 4f / 3f };
+
+        BattleRunner _runner;
+        Hud _hud;
+        TowerMenu _menu;
+        PlacementController _placement;
+        RectTransform _root;
+        Camera _camera;
+
+        [SetUp]
+        public void OpenScene()
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/Meadow.unity");
+            _runner = Object.FindAnyObjectByType<BattleRunner>();
+            _hud = Object.FindAnyObjectByType<Hud>();
+            _menu = Object.FindAnyObjectByType<TowerMenu>();
+            _placement = Object.FindAnyObjectByType<PlacementController>();
+            _root = (RectTransform)_hud.transform;
+            _camera = Camera.main;
+        }
+
+        [OneTimeTearDown]
+        public void CloseScene() => EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
+
+        void Resize(float aspect, float notch = 0f)
+        {
+            _root.GetComponent<CanvasScaler>().enabled = false;
+            _root.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            var size = new Vector2(Height * aspect, Height);
+            _root.localScale = Vector3.one;
+            _root.sizeDelta = size;
+            Object.FindAnyObjectByType<SafeArea>().Apply(new Rect(notch, 0f, size.x - notch, size.y), size);
+            _camera.aspect = aspect;
+            _camera.GetComponent<BattleCamera>().Fit(aspect);
+        }
+
+        Rect InCanvas(Component component)
+        {
+            var rect = (RectTransform)component.transform;
+            Vector2 min = _root.InverseTransformPoint(rect.TransformPoint(rect.rect.min));
+            Vector2 max = _root.InverseTransformPoint(rect.TransformPoint(rect.rect.max));
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
+        static Rect TouchArea(Rect rect, Vector4 padding) =>
+            Rect.MinMaxRect(rect.xMin + padding.x, rect.yMin + padding.y, rect.xMax - padding.z, rect.yMax - padding.w);
+
+        T Find<T>(string name) where T : Component => _root.GetComponentsInChildren<T>(true).Single(c => c.name == name);
+
+        Tower Place(TowerKind kind, Vec2 at)
+        {
+            Assert.That(_runner.Battle.TryPlace(kind, at, out Tower tower), Is.True, $"{at.X}, {at.Y}");
+            return tower;
+        }
+
+        void Rich() => _runner.Begin(new BattleConfig(_runner.Map, MeadowVillage.CreateSlice().Waves, MeadowVillage.CreateSlice().Enemies, 100000, 20));
+
+        static IEnumerable<Vec2> OpenSpots(Battle battle)
+        {
+            for (float y = -4.4f; y <= 4.4f; y += 0.15f)
+            for (float x = -8f; x <= 8f; x += 0.15f)
+                if (battle.CheckPlacement(new Vec2(x, y)) == PlacementResult.Ok) yield return new Vec2(x, y);
+        }
+
+        // ---- 모양 ----
+
+        [Test]
+        public void All_text_uses_jua()
+        {
+            TMP_Text[] texts = _root.GetComponentsInChildren<TMP_Text>(true);
+            Assert.That(texts.Length, Is.GreaterThan(15));
+            foreach (TMP_Text text in texts)
+            {
+                Assert.That(text.font.name, Is.EqualTo("Jua SDF"), text.name);
+                Assert.That(text.fontSharedMaterial.name, Does.StartWith("Jua SDF"), text.name);
+            }
+            Assert.That(_root.GetComponentsInChildren<Text>(true), Is.Empty, "옛 Text는 쓰지 않는다");
+            Assert.That(TMP_Settings.defaultFontAsset.name, Is.EqualTo("Jua SDF"));
+        }
+
+        [Test]
+        public void Font_already_holds_every_character_of_the_strings()
+        {
+            var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Fonts/Jua SDF.asset");
+            string text = string.Concat(Regex.Matches(File.ReadAllText("Assets/Game/UI/Strings.cs"), "\"([^\"]*)\"").Select(m => m.Groups[1].Value));
+            IEnumerable<char> missing = (text + "0123456789+/.").Where(c => c != '{' && c != '}' && !font.characterLookupTable.ContainsKey(c));
+            Assert.That(new string(missing.Distinct().ToArray()), Is.Empty);
+        }
+
+        [Test]
+        public void No_builtin_ui_sprites()
+        {
+            foreach (Image image in _root.GetComponentsInChildren<Image>(true))
+            {
+                if (image.sprite == null)
+                {
+                    bool filledByCode = image.GetComponentInParent<UpgradeOption>(true) != null;
+                    Assert.That(image.color.a == 0f || filledByCode, Is.True, $"{image.name}: 그림 없이 보이는 사각형");
+                    continue;
+                }
+                Assert.That(AssetDatabase.GetAssetPath(image.sprite), Does.StartWith("Assets/Art/UI/"), image.name);
+            }
+        }
+
+        [Test]
+        public void Buttons_are_at_least_48dp()
+        {
+            UiButton[] buttons = _root.GetComponentsInChildren<UiButton>(true);
+            Assert.That(buttons.Length, Is.EqualTo(10));
+            foreach (UiButton button in buttons)
+            {
+                Rect touch = TouchArea(((RectTransform)button.transform).rect, button.targetGraphic.raycastPadding);
+                Assert.That(Mathf.Min(touch.width, touch.height), Is.GreaterThanOrEqualTo(UiButton.MinTouch), button.name);
+            }
+        }
+
+        [Test]
+        public void Scene_has_one_ui()
+        {
+            Assert.That(Object.FindObjectsByType<Canvas>().Length, Is.EqualTo(1));
+            Assert.That(Object.FindObjectsByType<EventSystem>().Length, Is.EqualTo(1));
+            Assert.That(Object.FindObjectsByType<PlacementController>(FindObjectsInactive.Include).Length, Is.EqualTo(1));
+            Assert.That(Object.FindObjectsByType<RangeRing>(FindObjectsInactive.Include).Length, Is.EqualTo(2));
+        }
+
+        // ---- 자리 ----
+
+        [Test]
+        public void Every_open_spot_can_be_reached_with_the_finger([ValueSource(nameof(Aspects))] float aspect)
+        {
+            Resize(aspect);
+            Rect tray = InCanvas(Find<RectTransform>("Card Tray"));
+            int count = 0;
+            foreach (Vec2 spot in OpenSpots(_runner.Battle))
+            {
+                count++;
+                Vector3 view = _camera.WorldToViewportPoint(new Vector3(spot.X, 0f, spot.Y));
+                var finger = new Vector2(view.x, view.y - PlacementController.Lift);
+                Assert.That(finger.x, Is.InRange(0f, 1f), $"{spot.X}, {spot.Y}");
+                Assert.That(finger.y, Is.InRange(0.03f, 1f), $"{spot.X}, {spot.Y}");
+                Assert.That(view.y, Is.LessThan(1f));
+                var inCanvas = new Vector2((finger.x - 0.5f) * Height * aspect, (finger.y - 0.5f) * Height);
+                Assert.That(tray.Contains(inCanvas), Is.False, $"{spot.X}, {spot.Y}: 손가락이 취소 영역에 놓인다");
+            }
+            Assert.That(count, Is.GreaterThan(500));
+        }
+
+        [Test]
+        public void Hud_leaves_the_open_spots_uncovered([ValueSource(nameof(Aspects))] float aspect)
+        {
+            Resize(aspect);
+            Rect[] plates = new[] { "Purse", "Wave Sign", "Speed", "Pause", "Card Tray", "Next Wave" }.Select(n => InCanvas(Find<RectTransform>(n))).ToArray();
+            foreach (Vec2 spot in OpenSpots(_runner.Battle))
+            {
+                Vector3 view = _camera.WorldToViewportPoint(new Vector3(spot.X, 0f, spot.Y));
+                var at = new Vector2((view.x - 0.5f) * Height * aspect, (view.y - 0.5f) * Height);
+                Assert.That(plates.Any(p => p.Contains(at)), Is.False, $"{spot.X}, {spot.Y}");
+            }
+        }
+
+        [Test]
+        public void Menu_stays_on_screen_beside_the_tower([ValueSource(nameof(Aspects))] float aspect)
+        {
+            const float notch = 80f;
+            Resize(aspect, notch);
+            var panel = Find<RectTransform>("Tower Menu");
+            foreach (Vec2 spot in OpenSpots(_runner.Battle).Where((_, i) => i % 23 == 0).ToList())
+            {
+                Rich();
+                Tower tower = Place(TowerKind.Archer, spot);
+                _menu.Open(tower);
+                Rect menu = InCanvas(panel);
+                string where = $"{spot.X}, {spot.Y}";
+                Assert.That(menu.xMin, Is.GreaterThanOrEqualTo(-Height * aspect * 0.5f + notch), where);
+                Assert.That(menu.xMax, Is.LessThanOrEqualTo(Height * aspect * 0.5f), where);
+                Assert.That(menu.yMin, Is.GreaterThanOrEqualTo(-Height * 0.5f), where);
+                Assert.That(menu.yMax, Is.LessThanOrEqualTo(Height * 0.5f), where);
+                if (aspect < 1.5f) continue; // 태블릿 폭에서는 타워를 조금 가릴 수 있다
+                Vector3 view = _camera.WorldToViewportPoint(new Vector3(spot.X, 0.6f, spot.Y));
+                Assert.That(menu.Contains(new Vector2((view.x - 0.5f) * Height * aspect, (view.y - 0.5f) * Height)), Is.False, where + ": 메뉴가 타워를 가린다");
+            }
+        }
+
+        [Test]
+        public void Sell_is_not_where_an_upgrade_was()
+        {
+            var sell = Find<UiButton>("Sell");
+            Rect sellTouch = TouchArea(InCanvas(sell), sell.targetGraphic.raycastPadding);
+            foreach (string name in new[] { "Upgrade", "Branch A", "Branch B" })
+                Assert.That(sellTouch.Overlaps(InCanvas(Find<UiButton>(name))), Is.False, name);
+        }
+
+        // ---- 동작 ----
+
+        [Test]
+        public void Hud_follows_the_battle()
+        {
+            _hud.Refresh(0f);
+            Assert.That(Find<TMP_Text>("Lives").text, Is.EqualTo("20"));
+            Assert.That(Find<TMP_Text>("Wave").text, Is.EqualTo("웨이브 1/5"));
+            Assert.That(Find<RectTransform>("Start Face").gameObject.activeInHierarchy, Is.True);
+
+            _runner.Battle.StartNextWave();
+            _hud.Refresh(0f);
+            Assert.That(Find<UiButton>("Next Wave").gameObject.activeSelf, Is.False, "싸우는 동안에는 부를 수 없다");
+
+            // 적을 바로 없애 웨이브 사이로 간다.
+            while (_runner.Battle.State == BattleState.Fighting)
+            {
+                _runner.Battle.Tick(0.05f);
+                foreach (Enemy enemy in _runner.Battle.Enemies) _runner.Battle.Damage(enemy, 9999f);
+            }
+            _runner.Battle.Tick(3.5f);
+            _hud.Refresh(0f);
+            Assert.That(Find<RectTransform>("Countdown Face").gameObject.activeInHierarchy, Is.True);
+            Assert.That(Find<TMP_Text>("Seconds").text, Is.EqualTo("9초"));
+            Assert.That(Find<TMP_Text>("Bonus").text, Is.EqualTo("+" + _runner.Battle.EarlyCallBonus));
+        }
+
+        [Test]
+        public void Menu_shows_each_step_of_the_tower()
+        {
+            Rich();
+            Tower tower = Place(TowerKind.Archer, new Vec2(-3f, 1.7f));
+            _menu.Open(tower);
+            AssertOptions("Upgrade");
+            _runner.Battle.TryUpgrade(tower.Id, Tier.Base, Tier.Reinforced);
+            _menu.Refresh(0f);
+            AssertOptions("Branch A", "Branch B");
+            _runner.Battle.TryUpgrade(tower.Id, Tier.Reinforced, Tier.BranchB);
+            _runner.Battle.TryUpgrade(tower.Id, Tier.BranchB, Tier.FinalB);
+            _menu.Refresh(0f);
+            AssertOptions("Upgrade");
+            Assert.That(Find<RectTransform>("Max").gameObject.activeInHierarchy, Is.True);
+            Assert.That(Find<UiButton>("Upgrade").interactable, Is.False);
+        }
+
+        void AssertOptions(params string[] names) =>
+            Assert.That(_root.GetComponentsInChildren<UpgradeOption>(false).Select(o => o.name), Is.EquivalentTo(names));
+
+        [Test]
+        public void Prices_dim_when_gold_runs_out()
+        {
+            Tower tower = Place(TowerKind.Archer, new Vec2(-3f, 1.7f)); // 금화 150
+            _menu.Open(tower);
+            var upgrade = Find<UiButton>("Upgrade");
+            Assert.That(upgrade.Dimmed, Is.False);
+            Place(TowerKind.Archer, new Vec2(0f, 1.7f)); // 금화 50
+            _menu.Refresh(0f);
+            Assert.That(upgrade.Dimmed, Is.True);
+            foreach (TowerCard card in _root.GetComponentsInChildren<TowerCard>())
+            {
+                card.Refresh();
+                Assert.That(card.GetComponent<UiButton>().Dimmed, Is.True);
+            }
+        }
+
+        [Test]
+        public void Menu_closes_when_the_battle_restarts()
+        {
+            _menu.Open(Place(TowerKind.Archer, new Vec2(-3f, 1.7f)));
+            _runner.Restart();
+            _menu.Refresh(0f);
+            Assert.That(_menu.IsOpen, Is.False);
+            Assert.That(Find<RectTransform>("Tower Menu").gameObject.activeSelf, Is.False);
+        }
+
+        [Test]
+        public void Tap_picks_the_nearest_tower_and_empty_ground_closes()
+        {
+            Tower left = Place(TowerKind.Archer, new Vec2(-3f, 1.7f));
+            Tower right = Place(TowerKind.Archer, new Vec2(-1.9f, 1.7f));
+            Vector2 Screen(float x, float y) => _camera.WorldToScreenPoint(new Vector3(x, 0.5f, y));
+            _menu.Tap(Screen(-2.8f, 1.7f));
+            Assert.That(_menu.Tower, Is.SameAs(left));
+            _menu.Tap(Screen(-2.1f, 1.7f));
+            Assert.That(_menu.Tower, Is.SameAs(right));
+            _menu.Tap(Screen(3f, -1.2f));
+            Assert.That(_menu.IsOpen, Is.False);
+        }
+
+        [Test]
+        public void Preview_looks_different_where_building_is_impossible()
+        {
+            var ring = Object.FindObjectsByType<RangeRing>(FindObjectsInactive.Include).Single(r => r.name == "Placement Range");
+            var tag = Find<RectTransform>("Placement Tag").gameObject;
+            _placement.Begin(TowerKind.Archer);
+            _placement.Move(new Vec2(-3f, 1.7f));
+            Assert.That(ring.Visible && ring.Look == RingLook.Valid, Is.True);
+            Assert.That(tag.activeSelf, Is.False);
+            _placement.Move(new Vec2(0f, 0f));
+            Assert.That(ring.Look, Is.EqualTo(RingLook.Invalid));
+            Assert.That(tag.activeSelf, Is.True);
+            Transform ghosts = _placement.transform;
+            _placement.Begin(TowerKind.Catapult);
+            _placement.Move(new Vec2(-3f, 1.7f));
+            Assert.That(ghosts.Cast<Transform>().Count(t => t.name.StartsWith("Ghost") && t.gameObject.activeSelf), Is.EqualTo(1));
+            _placement.Cancel();
+            Assert.That(ghosts.Cast<Transform>().Any(t => t.gameObject.activeSelf), Is.False);
+        }
+    }
+}

@@ -38,13 +38,19 @@ namespace MiniKingdom.Game
 
         public void Show(Tower tower)
         {
+            TowerId = tower.Id;
+            transform.SetPositionAndRotation(new Vector3(tower.Position.X, 0f, tower.Position.Y), Quaternion.identity);
+            Rest();
+        }
+
+        /// <summary>쏘지 않고 쉬는 자세로 되돌린다.</summary>
+        public void Rest()
+        {
             if (_restPositions == null)
             {
                 _restPositions = new Vector3[_aimers.Length];
                 for (int i = 0; i < _aimers.Length; i++) _restPositions[i] = _aimers[i].localPosition;
             }
-            TowerId = tower.Id;
-            transform.SetPositionAndRotation(new Vector3(tower.Position.X, 0f, tower.Position.Y), Quaternion.identity);
             _sinceShot = float.MaxValue;
             _hasTarget = false;
             // 쉴 때는 화면 앞쪽을 본다.

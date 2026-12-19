@@ -200,7 +200,7 @@ namespace MiniKingdom.EditorTools
             return path;
         }
 
-        static float Hash(int x, int y, int seed)
+        internal static float Hash(int x, int y, int seed)
         {
             unchecked
             {
@@ -211,7 +211,7 @@ namespace MiniKingdom.EditorTools
         }
 
         // x 방향으로 periodX마다 반복되는 값 노이즈(0~1)
-        static float Noise(float x, float y, int periodX, int seed)
+        internal static float Noise(float x, float y, int periodX, int seed)
         {
             int x0 = Mathf.FloorToInt(x), y0 = Mathf.FloorToInt(y);
             float fx = x - x0, fy = y - y0;

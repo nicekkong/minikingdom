@@ -2,7 +2,10 @@
     "name": "MiniKingdom.Game",
     "rootNamespace": "MiniKingdom.Game",
     "references": [
-        "MiniKingdom.Core"
+        "MiniKingdom.Core",
+        "Unity.InputSystem",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

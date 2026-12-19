@@ -10,8 +10,11 @@
 | KayKit: Character Pack Skeletons 1.0 | Kay Lousberg | https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0 | CC0 1.0 | `Assets/Art/KayKit/Skeletons/` (`LICENSE.txt`) |
 | KayKit: Adventurers Character Pack 1.0 | Kay Lousberg | https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 | CC0 1.0 | `Assets/Art/KayKit/Adventurers/` (`LICENSE.txt`) |
 | Jua 글꼴 | The Jua Project Authors (2018) | https://github.com/google/fonts/tree/main/ofl/jua | SIL Open Font License 1.1 | `Assets/Fonts/` (`OFL.txt`) |
+| Fantasy UI Borders 1.0 | Kenney (kenney.nl) | https://opengameart.org/sites/default/files/kenney_fantasy-ui-borders.zip | CC0 1.0 | `Assets/Art/UI/KenneyBorders/` (`License.txt`) |
+| UI Pack: RPG Extension | Kenney Vleugels (kenney.nl) | https://opengameart.org/sites/default/files/UIpack_RPG.zip | CC0 1.0 | `Assets/Art/UI/KenneyRpg/` (`license.txt`) |
+| TextMeshPro 필수 리소스 (셰이더와 설정) | Unity Technologies | Unity 패키지 `com.unity.ugui` 2.0.0의 `Package Resources/TMP Essential Resources.unitypackage` | Unity Companion License | `Assets/TextMesh Pro/` (`LICENSE.md`) |
 
-CC0는 출처 표시가 필수는 아니지만 크레딧에 Kay Lousberg를 적는다. Jua는 글꼴 파일만 따로 팔 수 없고, 배포할 때 `OFL.txt`를 함께 둔다.
+CC0는 출처 표시가 필수는 아니지만 크레딧에 Kay Lousberg와 Kenney를 적는다. Jua는 글꼴 파일만 따로 팔 수 없고, 배포할 때 `OFL.txt`를 함께 둔다.
 
 ### 가져온 파일
 
@@ -23,6 +26,9 @@ CC0는 출처 표시가 필수는 아니지만 크레딧에 Kay Lousberg를 적�
 - Skeletons: `Skeleton_Axe.fbx`, `Skeleton_Blade.fbx`, `Skeleton_Crossbow.fbx`, `Skeleton_Mage.fbx`, `Skeleton_Minion.fbx`, `Skeleton_Rogue.fbx`, `Skeleton_Shield_Large_A.fbx`, `Skeleton_Shield_Large_B.fbx`, `Skeleton_Shield_Small_A.fbx`, `Skeleton_Shield_Small_B.fbx`, `Skeleton_Staff.fbx`, `Skeleton_Warrior.fbx`, `skeleton_texture.png`
 - Adventurers: `arrow.fbx`, `RogueHooded.fbx`(궁수 모습과 석궁), `rogue_texture.png`
 - Jua: `Jua-Regular.ttf`
+- Kenney Fantasy UI Borders: `panel-border-005.png`(PNG/Double/Border)
+- Kenney UI Pack RPG: `panel_beigeLight.png`, `arrowBrown_right.png`
+- TextMeshPro: 함께 들어 있던 글꼴(Liberation Sans)과 그림 문자는 쓰지 않으므로 지웠다.
 
 ## 코드로 만든 것
 
@@ -36,3 +42,11 @@ CC0는 출처 표시가 필수는 아니지만 크레딧에 Kay Lousberg를 적�
 | `skull.asset` | KayKit `Skeleton_Minion.fbx`(CC0)의 머리 부분만 떼어 낸 것 |
 
 `Assets/Prefabs/`의 파일은 `PrefabBuilder.Build`가 만든다. `Meshes/`의 메시는 위 KayKit 모델(CC0)을 합치고 단순하게 하거나 색표 위치만 바꾼 것이다.
+
+UI 그림은 다음과 같이 만든다. 직접 고치지 않는다.
+
+| 파일 | 만드는 곳 | 내용 |
+|---|---|---|
+| `Assets/Art/UI/Generated/` | `UiBuilder.Build` (`UiArt.cs`) | 나무 판, 버튼, 아이콘 (외부 그림 없음) |
+| `Assets/Art/UI/Portraits/` | `Capture.Portraits` | 위 타워 프리팹(KayKit, CC0)을 배경 없이 찍은 그림 12장 |
+| `Assets/Fonts/Jua SDF.asset`, `Jua SDF Outline.mat` | `UiBuilder.Build` (`UiFont.cs`) | Jua(OFL)로 만든 SDF 글꼴과 테두리 재질 |

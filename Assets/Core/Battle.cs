@@ -40,6 +40,9 @@ namespace MiniKingdom.Core
         public int WavesStarted { get; private set; }
         public float Countdown { get; private set; }
 
+        /// <summary>지금 다음 웨이브를 부르면 받는 금화. 웨이브 사이가 아니면 0이다.</summary>
+        public int EarlyCallBonus => State == BattleState.Intermission ? (int)Math.Ceiling(Countdown) : 0;
+
         /// <summary>적 목록. 죽거나 통과한 적은 같은 Tick 안에서 빠진다. Damage로 죽인 적도 목록은 Tick에서만 바뀌므로 순회 중 호출해도 안전하며, 순회할 때 Alive를 확인한다.</summary>
         public IReadOnlyList<Enemy> Enemies => _enemies;
 
@@ -56,7 +59,7 @@ namespace MiniKingdom.Core
             }
             if (State == BattleState.Intermission)
             {
-                Gold += (int)Math.Ceiling(Countdown);
+                Gold += EarlyCallBonus;
                 BeginWave();
                 return true;
             }
