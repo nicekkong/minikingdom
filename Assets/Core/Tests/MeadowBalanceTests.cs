@@ -23,12 +23,30 @@ namespace MiniKingdom.Core.Tests
             Up(3, Tier.Reinforced),
         };
 
-        // 길 두 줄을 함께 덮는 자리부터 채운다. 무작위 배치 150가지 가운데 가장 잘 버틴 순서다.
-        static readonly BotOrder[] BaseArchers =
+        // 기본 궁수만 늘리는 배치 세 가지. 모두 길 두 줄을 함께 덮는 자리를 쓴다.
+        static readonly BotOrder[][] ArcherSpam =
         {
-            Archer(0f, 1.7f), Archer(-2.1f, -1.2f), Archer(-2.2f, -2.3f), Archer(0.8f, 2.5f), Archer(0.9f, 1.0f),
-            Archer(2.3f, -1.2f), Archer(-3.2f, -1.5f), Archer(-0.1f, -1.8f), Archer(-1.2f, 1.7f), Archer(3.4f, -0.9f),
-            Archer(1.6f, -2.1f), Archer(1.7f, 1.8f), Archer(-2.5f, 1.7f), Archer(0.9f, -1.2f), Archer(3.1f, -2.0f),
+            // 0: 일찍 부를 때 가장 잘 버틴 배치(150가지 탐색)
+            new[]
+            {
+                Archer(0f, 1.7f), Archer(-2.1f, -1.2f), Archer(-2.2f, -2.3f), Archer(0.8f, 2.5f), Archer(0.9f, 1.0f),
+                Archer(2.3f, -1.2f), Archer(-3.2f, -1.5f), Archer(-0.1f, -1.8f), Archer(-1.2f, 1.7f), Archer(3.4f, -0.9f),
+                Archer(1.6f, -2.1f), Archer(1.7f, 1.8f), Archer(-2.5f, 1.7f), Archer(0.9f, -1.2f), Archer(3.1f, -2.0f),
+            },
+            // 1: 카운트다운을 기다릴 때 가장 잘 버틴 배치(150가지 탐색)
+            new[]
+            {
+                Archer(0f, 1.7f), Archer(-2.3f, -1.5f), Archer(1.0f, 1.1f), Archer(1.2f, 2.2f), Archer(2.0f, -1.4f),
+                Archer(-0.1f, -1.8f), Archer(2.9f, -0.7f), Archer(-1.1f, 2.1f), Archer(-3.0f, -2.4f), Archer(0.9f, -1.2f),
+                Archer(-2.2f, 1.7f), Archer(-0.9f, 1.0f), Archer(-3.4f, -1.2f), Archer(1.1f, -2.3f), Archer(3.2f, -1.8f),
+            },
+            // 2: 윗길과 가운뎃길 사이에 두 줄로 모은 배치
+            new[]
+            {
+                Archer(1.4f, 1.15f), Archer(1.4f, 2.3f), Archer(0.2f, 1.15f), Archer(0.2f, 2.3f), Archer(-1.0f, 1.15f),
+                Archer(-1.0f, 2.3f), Archer(-2.2f, 1.15f), Archer(-2.2f, 2.3f), Archer(-3.4f, 1.15f), Archer(-3.4f, 2.3f),
+                Archer(3.8f, 2.8f), Archer(4.2f, 1.7f), Archer(3.6f, 0.4f), Archer(2.4f, -1.2f), Archer(1.2f, -1.2f),
+            },
         };
 
         static BattleResult Play(IEnumerable<BotOrder> orders, bool callEarly = true)
@@ -100,16 +118,31 @@ namespace MiniKingdom.Core.Tests
         {
             BattleResult r = Play(MixedBuild(archerBranch, catapultBranch), callEarly);
             Assert.AreEqual(BattleState.Won, r.State);
-            Assert.GreaterOrEqual(r.LivesLeft, 12);
+            Assert.GreaterOrEqual(r.LivesLeft, callEarly ? 12 : 16);
         }
 
         [Test]
-        public void Base_archers_only_is_not_flawless([Values] bool callEarly)
+        public void Base_archers_only_is_not_flawless([Values(0, 1, 2)] int layout)
         {
-            BattleResult r = Play(BaseArchers, callEarly);
-            // 지시가 남아 있으면 금화가 모이는 대로 모두 쓴 것이다.
-            Assert.Less(r.OrdersDone, BaseArchers.Length, "지시가 모자라 금화를 놀렸다.");
+            BattleResult r = PlaySpam(layout, callEarly: true);
             Assert.IsTrue(r.State == BattleState.Lost || r.LivesLeft < 20, r.ToString());
+        }
+
+        // 보통 플레이(카운트다운을 기다림)에서 섞어 짓기의 하한 16과 뚜렷이 벌어져야 한다.
+        [Test]
+        public void Base_archers_only_loses_or_keeps_at_most_8_lives_in_normal_play([Values(0, 1, 2)] int layout)
+        {
+            BattleResult r = PlaySpam(layout, callEarly: false);
+            Assert.IsTrue(r.State == BattleState.Lost || r.LivesLeft <= 8, r.ToString());
+        }
+
+        static BattleResult PlaySpam(int layout, bool callEarly)
+        {
+            BotOrder[] orders = ArcherSpam[layout];
+            BattleResult r = Play(orders, callEarly);
+            // 지시가 남아 있으면 금화가 모이는 대로 모두 쓴 것이다.
+            Assert.Less(r.OrdersDone, orders.Length, "지시가 모자라 금화를 놀렸다.");
+            return r;
         }
 
         // 웨이브를 일찍 부르지 않는 보통 플레이어 기준이다.
