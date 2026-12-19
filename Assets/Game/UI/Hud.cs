@@ -52,7 +52,13 @@ namespace MiniKingdom.Game
         {
             _speed.onClick.AddListener(() => _runner.Speed = _runner.Speed == 1 ? 2 : 1);
             _pause.onClick.AddListener(() => _runner.Paused = !_runner.Paused);
-            _next.onClick.AddListener(() => _runner.Battle.StartNextWave());
+            _next.onClick.AddListener(CallNextWave);
+        }
+
+        /// <summary>다음 웨이브를 부른다. 멈춰 있는 동안에는 아무 일도 없다.</summary>
+        internal void CallNextWave()
+        {
+            if (!_runner.Paused) _runner.Battle.StartNextWave();
         }
 
         void Start()
@@ -112,6 +118,7 @@ namespace MiniKingdom.Game
             bool preparing = battle.State == BattleState.Preparing;
             bool waiting = battle.State == BattleState.Intermission;
             SetActive(_next.gameObject, preparing || waiting);
+            _next.Dimmed = _runner.Paused;
             SetActive(_startFace, preparing);
             SetActive(_countdownFace, waiting);
             if (waiting)

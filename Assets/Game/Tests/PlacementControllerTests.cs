@@ -124,6 +124,37 @@ namespace MiniKingdom.Game.Tests
         }
 
         [Test]
+        public void Losing_focus_during_a_drag_cancels()
+        {
+            Drag(Open);
+            _placement.OnApplicationFocus(true);
+            Assert.That(_placement.Active, Is.True, "포커스를 얻는 것은 상관없다");
+            _placement.OnApplicationFocus(false);
+            Assert.That(_placement.End(false, true), Is.False);
+            AssertNothingBuilt();
+        }
+
+        [Test]
+        public void Going_to_background_during_a_drag_cancels()
+        {
+            Drag(Open);
+            _placement.OnApplicationPause(true);
+            Assert.That(_placement.End(false, true), Is.False);
+            AssertNothingBuilt();
+        }
+
+        [Test]
+        public void Building_while_already_paused_is_allowed()
+        {
+            _runner.Restart(); // 처음 시작하면 멈춤이 풀리므로 먼저 시작한다
+            _runner.Paused = true;
+            Drag(Open);
+            _placement.Refresh();
+            Assert.That(_runner.Paused, Is.True);
+            Assert.That(_placement.End(false, true), Is.True);
+        }
+
+        [Test]
         public void Pausing_during_a_drag_cancels()
         {
             Drag(Open);

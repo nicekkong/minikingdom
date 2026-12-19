@@ -101,9 +101,7 @@ namespace MiniKingdom.EditorTools
         static Material GhostMaterial(Material source)
         {
             Material ghost = ArtImport.EnsureLit("Ghost" + source.name, AssetDatabase.GetAssetPath(source.GetTexture("_BaseMap")));
-            ArtImport.Transparent(ghost, 2900);
-            ghost.SetFloat("_ZWrite", 1f); // 뒷면이 겹쳐 비치지 않는다
-            return ghost;
+            return ArtImport.Transparent(ghost, 2900);
         }
 
         // ---- 화면 ----
@@ -140,11 +138,12 @@ namespace MiniKingdom.EditorTools
             Picture(sign, "Skull", UiArt.Skull(), new Vector2(0f, .5f), new Vector2(58f, 0f), 58f);
             TMP_Text wave = Label(sign, "Wave", "", 44f, Cream, TextAlignmentOptions.Center, new Vector2(0f, .5f), new Vector2(92f, 0f), new Vector2(222f, 70f));
 
-            // 오른쪽 위: 배속과 일시정지. 보이는 크기는 104, 누르는 크기는 148이다.
+            // 오른쪽 위: 배속과 일시정지. 위쪽은 화면 끝까지 12뿐이므로 누르는 영역을 아래로 더 넓힌다.
+            var topTouch = new Vector4(22f, 30f, 22f, 12f);
             Sprite brown = UiArt.Plaque("button_brown", 104, 104, 24, 0xA4652E, 0x5E3314);
-            UiButton pause = Button(safe, "Pause", TopRight, new Vector2(-24f, -12f), new Vector2(104f, 104f), brown, 22f);
+            UiButton pause = Button(safe, "Pause", TopRight, new Vector2(-24f, -12f), new Vector2(104f, 104f), brown, topTouch);
             Image pauseIcon = Picture(pause.transform, "Icon", UiArt.Pause(), Centre, new Vector2(0f, 5f), 62f);
-            UiButton speed = Button(safe, "Speed", TopRight, new Vector2(-172f, -12f), new Vector2(104f, 104f), brown, 22f);
+            UiButton speed = Button(safe, "Speed", TopRight, new Vector2(-172f, -12f), new Vector2(104f, 104f), brown, topTouch);
             Image speedIcon = Picture(speed.transform, "Icon", UiArt.SpeedOne(), Centre, new Vector2(0f, 20f), 52f);
             TMP_Text speedText = Label(speed.transform, "Text", "", 32f, Cream, TextAlignmentOptions.Center, Centre, new Vector2(0f, -24f), new Vector2(100f, 40f), middle: true);
 
@@ -159,7 +158,7 @@ namespace MiniKingdom.EditorTools
             Label(hint, "Bottom", Strings.DragHintBottom, 34f, PaperInk, TextAlignmentOptions.Left, Centre, new Vector2(42f, -22f), new Vector2(236f, 44f), outlined: false, middle: true);
 
             // 오른쪽 아래: 시작과 다음 웨이브
-            UiButton next = Button(safe, "Next Wave", BottomRight, new Vector2(-28f, 22f), new Vector2(340f, 150f), null, 0f);
+            UiButton next = Button(safe, "Next Wave", BottomRight, new Vector2(-28f, 22f), new Vector2(340f, 150f), null, Vector4.zero);
             RectTransform startFace = Stretch(next.transform, "Start Face", 0f);
             RectTransform glowRect = Stretch(startFace, "Glow", -56f);
             Image glow = Draw(glowRect.gameObject, UiArt.Glow(452, 262));
@@ -196,7 +195,7 @@ namespace MiniKingdom.EditorTools
 
         static void Card(RectTransform tray, TowerKind kind, float x, BattleRunner runner, PlacementController placement, Hud hud)
         {
-            UiButton button = Button(tray, kind + " Card", Vector2.zero, new Vector2(x, 18f), new Vector2(254f, 146f), null, 0f);
+            UiButton button = Button(tray, kind + " Card", Vector2.zero, new Vector2(x, 18f), new Vector2(254f, 146f), null, Vector4.zero);
             PaperSkin(button.transform);
             Picture(button.transform, "Picture", Portrait(kind, Tier.Base), new Vector2(0f, .5f), new Vector2(66f, 10f), 152f);
             Label(button.transform, "Name", Strings.TowerName(kind, Tier.Base), 40f, PaperInk, TextAlignmentOptions.Center, Centre, new Vector2(62f, 30f), new Vector2(124f, 52f), outlined: false, middle: true);
@@ -221,13 +220,15 @@ namespace MiniKingdom.EditorTools
             UpgradeOption branchA = BranchOption(panel, "Branch A", -88f, price);
             UpgradeOption branchB = BranchOption(panel, "Branch B", -242f, price);
 
-            UiButton priority = Button(panel, "Priority", Vector2.zero, new Vector2(22f, 22f), new Vector2(340f, 100f), UiArt.Plaque("button_priority", 340, 100, 24, 0xA4652E, 0x5E3314), 22f);
+            // 우선순위와 판매는 위아래로만 넓힌다. 둘 사이 틈은 아무 버튼도 아니다.
+            var rowTouch = new Vector4(0f, 22f, 0f, 22f);
+            UiButton priority = Button(panel, "Priority", Vector2.zero, new Vector2(22f, 22f), new Vector2(340f, 100f), UiArt.Plaque("button_priority", 340, 100, 24, 0xA4652E, 0x5E3314), rowTouch);
             Sprite[] icons = UiArt.Priorities();
             Image priorityIcon = Picture(priority.transform, "Icon", icons[0], new Vector2(0f, .5f), new Vector2(58f, 5f), 66f);
             Label(priority.transform, "Label", Strings.Priority, 28f, new Color(1f, .86f, .66f), TextAlignmentOptions.Left, Centre, new Vector2(40f, 24f), new Vector2(220f, 36f), middle: true);
             TMP_Text priorityText = Label(priority.transform, "Value", "", 40f, Cream, TextAlignmentOptions.Left, Centre, new Vector2(40f, -12f), new Vector2(220f, 52f), middle: true);
 
-            UiButton sell = Button(panel, "Sell", BottomRight, new Vector2(-22f, 22f), new Vector2(216f, 100f), UiArt.Plaque("button_sell", 216, 100, 24, 0xB8402C, 0x661A10), 22f);
+            UiButton sell = Button(panel, "Sell", BottomRight, new Vector2(-22f, 22f), new Vector2(216f, 100f), UiArt.Plaque("button_sell", 216, 100, 24, 0xB8402C, 0x661A10), rowTouch);
             Picture(sell.transform, "Icon", UiArt.Bag(), new Vector2(0f, .5f), new Vector2(54f, 5f), 68f);
             Label(sell.transform, "Label", Strings.Sell, 28f, new Color(1f, .86f, .78f), TextAlignmentOptions.Left, Centre, new Vector2(48f, 24f), new Vector2(110f, 36f), middle: true);
             TMP_Text refund = Label(sell.transform, "Refund", "", 40f, new Color(1f, .87f, .42f), TextAlignmentOptions.Left, Centre, new Vector2(48f, -12f), new Vector2(110f, 52f), middle: true);
@@ -242,7 +243,7 @@ namespace MiniKingdom.EditorTools
 
         static UpgradeOption BranchOption(RectTransform panel, string name, float y, Sprite priceSkin)
         {
-            UiButton button = Button(panel, name, TopLeft, new Vector2(22f, y), new Vector2(576f, 144f), null, 0f);
+            UiButton button = Button(panel, name, TopLeft, new Vector2(22f, y), new Vector2(576f, 144f), null, Vector4.zero);
             PaperSkin(button.transform);
             Image picture = Picture(button.transform, "Picture", null, new Vector2(0f, .5f), new Vector2(72f, 4f), 146f);
             TMP_Text title = Label(button.transform, "Name", "", 40f, PaperInk, TextAlignmentOptions.Left, TopLeft, new Vector2(146f, -18f), new Vector2(260f, 54f), outlined: false);
@@ -257,7 +258,7 @@ namespace MiniKingdom.EditorTools
 
         static UpgradeOption SingleOption(RectTransform panel)
         {
-            UiButton button = Button(panel, "Upgrade", TopLeft, new Vector2(22f, -88f), new Vector2(576f, 298f), null, 0f);
+            UiButton button = Button(panel, "Upgrade", TopLeft, new Vector2(22f, -88f), new Vector2(576f, 298f), null, Vector4.zero);
             PaperSkin(button.transform);
             Image picture = Picture(button.transform, "Picture", null, new Vector2(0f, .5f), new Vector2(112f, 6f), 236f);
             TMP_Text title = Label(button.transform, "Name", "", 44f, PaperInk, TextAlignmentOptions.Left, TopLeft, new Vector2(226f, -18f), new Vector2(336f, 56f), outlined: false);
@@ -335,7 +336,7 @@ namespace MiniKingdom.EditorTools
             return image;
         }
 
-        // 보이지 않지만 눌리는 영역. padding만큼 사방으로 넓다.
+        // 보이지 않지만 눌리는 영역. padding이 음수이면 그만큼 넓다.
         static Image HitArea(GameObject go, Vector4 padding)
         {
             Image image = Draw(go, null);
@@ -387,11 +388,12 @@ namespace MiniKingdom.EditorTools
             return image;
         }
 
-        static UiButton Button(Transform parent, string name, Vector2 corner, Vector2 at, Vector2 size, Sprite skin, float extraTouch)
+        // extraTouch: 보이는 것보다 더 눌리는 만큼(왼쪽, 아래, 오른쪽, 위)
+        static UiButton Button(Transform parent, string name, Vector2 corner, Vector2 at, Vector2 size, Sprite skin, Vector4 extraTouch)
         {
             // 누를 때 가운데로 줄어들도록 중심점은 늘 가운데에 둔다.
             RectTransform rect = Area(parent, name, corner, Centre, at + Vector2.Scale(size, Centre - corner), size);
-            Image hit = HitArea(rect.gameObject, Vector4.one * -extraTouch);
+            Image hit = HitArea(rect.gameObject, -extraTouch);
             var button = rect.gameObject.AddComponent<UiButton>();
             button.targetGraphic = hit;
             button.transition = Selectable.Transition.None;

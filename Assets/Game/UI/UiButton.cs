@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace MiniKingdom.Game
@@ -16,6 +17,9 @@ namespace MiniKingdom.Game
         float _scale = 1f;
         bool _dimmed;
 
+        /// <summary>마지막으로 누르기 시작한 때(Time.unscaledTime). 뗀 때가 아니다.</summary>
+        public float PressedAt { get; private set; } = float.NegativeInfinity;
+
         public bool Dimmed
         {
             get => _dimmed;
@@ -25,6 +29,12 @@ namespace MiniKingdom.Game
                 _dimmed = value;
                 ApplyTint();
             }
+        }
+
+        public override void OnPointerDown(PointerEventData pointer)
+        {
+            base.OnPointerDown(pointer);
+            PressedAt = Time.unscaledTime;
         }
 
         protected override void OnEnable()

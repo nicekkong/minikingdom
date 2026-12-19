@@ -106,12 +106,12 @@ namespace MiniKingdom.Game
             if (_battle != _runner.Battle || _runner.Finished || (_runner.Paused && !_wasPaused)) Cancel();
         }
 
-        void OnApplicationFocus(bool focused)
+        internal void OnApplicationFocus(bool focused)
         {
             if (!focused) Cancel();
         }
 
-        void OnApplicationPause(bool paused)
+        internal void OnApplicationPause(bool paused)
         {
             if (paused) Cancel();
         }

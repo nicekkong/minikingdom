@@ -121,16 +121,45 @@ namespace MiniKingdom.Game.Tests
             }
         }
 
+        // 화면 밖이나 노치 아래로 나간 부분은 누를 수 없으므로 안전 영역으로 자른 뒤에 잰다.
         [Test]
-        public void Buttons_are_at_least_48dp()
+        public void Buttons_are_at_least_48dp([ValueSource(nameof(Aspects))] float aspect)
         {
+            Resize(aspect, 80f);
+            Rect safe = InCanvas(Object.FindAnyObjectByType<SafeArea>());
             UiButton[] buttons = _root.GetComponentsInChildren<UiButton>(true);
             Assert.That(buttons.Length, Is.EqualTo(10));
             foreach (UiButton button in buttons)
             {
-                Rect touch = TouchArea(((RectTransform)button.transform).rect, button.targetGraphic.raycastPadding);
-                Assert.That(Mathf.Min(touch.width, touch.height), Is.GreaterThanOrEqualTo(UiButton.MinTouch), button.name);
+                Rect touch = OnScreenTouch(button, safe);
+                Assert.That(touch.width, Is.GreaterThanOrEqualTo(UiButton.MinTouch - 0.01f), button.name + " 너비");
+                Assert.That(touch.height, Is.GreaterThanOrEqualTo(UiButton.MinTouch - 0.01f), button.name + " 높이");
             }
+        }
+
+        // 메뉴가 화면 구석에 열려도 줄어들지 않아야 한다.
+        [Test]
+        public void Menu_buttons_keep_their_size_in_the_corners([ValueSource(nameof(Aspects))] float aspect)
+        {
+            Resize(aspect, 80f);
+            Rect safe = InCanvas(Object.FindAnyObjectByType<SafeArea>());
+            List<Vec2> spots = OpenSpots(_runner.Battle).ToList();
+            foreach (Vec2 spot in new[] { spots.First(), spots.Last(), spots.OrderBy(p => p.X).First(), spots.OrderBy(p => p.X).Last() })
+            {
+                Rich();
+                _menu.Open(Place(TowerKind.Archer, spot));
+                foreach (UiButton button in Find<RectTransform>("Tower Menu").GetComponentsInChildren<UiButton>(true))
+                {
+                    Rect touch = OnScreenTouch(button, safe);
+                    Assert.That(Mathf.Min(touch.width, touch.height), Is.GreaterThanOrEqualTo(UiButton.MinTouch - 0.01f), $"{button.name} {spot.X}, {spot.Y}");
+                }
+            }
+        }
+
+        Rect OnScreenTouch(UiButton button, Rect safe)
+        {
+            Rect touch = TouchArea(InCanvas(button), button.targetGraphic.raycastPadding);
+            return Rect.MinMaxRect(Mathf.Max(touch.xMin, safe.xMin), Mathf.Max(touch.yMin, safe.yMin), Mathf.Min(touch.xMax, safe.xMax), Mathf.Min(touch.yMax, safe.yMax));
         }
 
         [Test]
@@ -164,17 +193,39 @@ namespace MiniKingdom.Game.Tests
             Assert.That(count, Is.GreaterThan(500));
         }
 
+        // 늘 떠 있는 HUD만 본다. 열린 타워 메뉴는 잠깐 가려도 된다.
         [Test]
-        public void Hud_leaves_the_open_spots_uncovered([ValueSource(nameof(Aspects))] float aspect)
+        public void Hud_leaves_the_play_area_uncovered([ValueSource(nameof(Aspects))] float aspect)
         {
             Resize(aspect);
             Rect[] plates = new[] { "Purse", "Wave Sign", "Speed", "Pause", "Card Tray", "Next Wave" }.Select(n => InCanvas(Find<RectTransform>(n))).ToArray();
-            foreach (Vec2 spot in OpenSpots(_runner.Battle))
+            void AssertVisible(Vector3 point, string what)
             {
-                Vector3 view = _camera.WorldToViewportPoint(new Vector3(spot.X, 0f, spot.Y));
+                Vector3 view = _camera.WorldToViewportPoint(point);
                 var at = new Vector2((view.x - 0.5f) * Height * aspect, (view.y - 0.5f) * Height);
-                Assert.That(plates.Any(p => p.Contains(at)), Is.False, $"{spot.X}, {spot.Y}");
+                Assert.That(plates.Any(p => p.Contains(at)), Is.False, $"{what} {point}");
             }
+
+            foreach (Vec2 spot in OpenSpots(_runner.Battle)) AssertVisible(new Vector3(spot.X, 0f, spot.Y), "자리");
+            MapPath path = _runner.Map.Path;
+            for (float d = -RoadShape.EntranceLength; d <= path.Length; d += 0.2f)
+            {
+                Vector3 centre = RoadShape.PointAt(path, d), along = RoadShape.DirectionAt(path, d);
+                Vector3 side = new Vector3(-along.z, 0f, along.x) * _runner.Map.PathHalfWidth;
+                foreach (Vector3 at in new[] { centre, centre + side, centre - side }) AssertVisible(at, "길");
+            }
+            foreach (string part in new[] { "Darkness", "Skull", "Flame", "wall_straight_gate" })
+            {
+                MeshFilter[] found = GameObject.Find("Entrance").GetComponentsInChildren<MeshFilter>().Where(m => m.GetComponentsInParent<Transform>().Any(t => t.name == part)).ToArray();
+                Assert.That(found, Is.Not.Empty, part);
+                foreach (MeshFilter mesh in found) AssertMeshVisible(mesh, AssertVisible, "입구");
+            }
+            foreach (MeshFilter mesh in GameObject.Find("Obstacles").transform.GetChild(0).GetComponentsInChildren<MeshFilter>()) AssertMeshVisible(mesh, AssertVisible, "성");
+        }
+
+        static void AssertMeshVisible(MeshFilter mesh, System.Action<Vector3, string> check, string what)
+        {
+            foreach (Vector3 v in mesh.sharedMesh.vertices) check(mesh.transform.TransformPoint(v), what);
         }
 
         [Test]
@@ -201,12 +252,15 @@ namespace MiniKingdom.Game.Tests
         }
 
         [Test]
-        public void Sell_is_not_where_an_upgrade_was()
+        public void Sell_is_only_where_sell_is_drawn()
         {
-            var sell = Find<UiButton>("Sell");
+            UiButton sell = Find<UiButton>("Sell"), priority = Find<UiButton>("Priority");
             Rect sellTouch = TouchArea(InCanvas(sell), sell.targetGraphic.raycastPadding);
+            Rect priorityTouch = TouchArea(InCanvas(priority), priority.targetGraphic.raycastPadding);
             foreach (string name in new[] { "Upgrade", "Branch A", "Branch B" })
                 Assert.That(sellTouch.Overlaps(InCanvas(Find<UiButton>(name))), Is.False, name);
+            Assert.That(sellTouch.Overlaps(priorityTouch), Is.False, "우선순위와 겹친다");
+            Assert.That(sellTouch.xMin, Is.GreaterThanOrEqualTo(InCanvas(sell).xMin), "둘 사이 틈은 판매가 아니다");
         }
 
         // ---- 동작 ----
@@ -244,11 +298,11 @@ namespace MiniKingdom.Game.Tests
             _menu.Open(tower);
             AssertOptions("Upgrade");
             _runner.Battle.TryUpgrade(tower.Id, Tier.Base, Tier.Reinforced);
-            _menu.Refresh(0f);
+            _menu.Refresh();
             AssertOptions("Branch A", "Branch B");
             _runner.Battle.TryUpgrade(tower.Id, Tier.Reinforced, Tier.BranchB);
             _runner.Battle.TryUpgrade(tower.Id, Tier.BranchB, Tier.FinalB);
-            _menu.Refresh(0f);
+            _menu.Refresh();
             AssertOptions("Upgrade");
             Assert.That(Find<RectTransform>("Max").gameObject.activeInHierarchy, Is.True);
             Assert.That(Find<UiButton>("Upgrade").interactable, Is.False);
@@ -265,7 +319,7 @@ namespace MiniKingdom.Game.Tests
             var upgrade = Find<UiButton>("Upgrade");
             Assert.That(upgrade.Dimmed, Is.False);
             Place(TowerKind.Archer, new Vec2(0f, 1.7f)); // 금화 50
-            _menu.Refresh(0f);
+            _menu.Refresh();
             Assert.That(upgrade.Dimmed, Is.True);
             foreach (TowerCard card in _root.GetComponentsInChildren<TowerCard>())
             {
@@ -279,9 +333,35 @@ namespace MiniKingdom.Game.Tests
         {
             _menu.Open(Place(TowerKind.Archer, new Vec2(-3f, 1.7f)));
             _runner.Restart();
-            _menu.Refresh(0f);
+            _menu.Refresh();
             Assert.That(_menu.IsOpen, Is.False);
             Assert.That(Find<RectTransform>("Tower Menu").gameObject.activeSelf, Is.False);
+        }
+
+        [Test]
+        public void Menu_closes_when_its_tower_is_gone()
+        {
+            Tower tower = Place(TowerKind.Archer, new Vec2(-3f, 1.7f));
+            _menu.Open(tower);
+            Assert.That(_runner.Battle.TrySell(tower.Id, out _), Is.True);
+            _menu.Refresh();
+            Assert.That(_menu.IsOpen, Is.False);
+        }
+
+        [Test]
+        public void Next_wave_waits_while_paused()
+        {
+            _runner.Restart(); // 편집 모드에서는 Awake가 없다. 처음 시작하면 멈춤이 풀리므로 먼저 시작한다.
+            _runner.Paused = true;
+            _hud.Refresh(0f);
+            _hud.CallNextWave();
+            Assert.That(_runner.Battle.State, Is.EqualTo(BattleState.Preparing));
+            Assert.That(Find<UiButton>("Next Wave").Dimmed, Is.True);
+            _runner.Paused = false;
+            _hud.Refresh(0f);
+            Assert.That(Find<UiButton>("Next Wave").Dimmed, Is.False);
+            _hud.CallNextWave();
+            Assert.That(_runner.Battle.State, Is.EqualTo(BattleState.Fighting));
         }
 
         [Test]

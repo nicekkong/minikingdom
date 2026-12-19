@@ -14,7 +14,7 @@ namespace MiniKingdom.Game
         const float Gap = 96f;            // 타워 중심에서 메뉴까지
         const float Margin = 14f;
         const float TopMargin = 126f;     // 위쪽 HUD를 가리지 않는다
-        const float RepeatGuard = 0.35f;  // 빠른 두 번 누름이 다음 선택까지 사지 않게 한다
+        const float RepeatGuard = 0.5f;   // 메뉴가 열리거나 바뀐 뒤 이 시간(초) 안에 누르기 시작한 것은 사거나 팔지 않는다
 
         [SerializeField] BattleRunner _runner;
         [SerializeField] PlacementController _placement;
@@ -46,7 +46,7 @@ namespace MiniKingdom.Game
         Battle _battle; // 메뉴를 연 전투. 다시 시작했는지 알아보는 데만 쓴다.
         Tower _tower;
         Tier _shownTier;
-        float _guard;
+        float _acceptFrom;
 
         public bool IsOpen => _tower != null;
         public Tower Tower => _tower;
@@ -102,11 +102,11 @@ namespace MiniKingdom.Game
             if (_runner.Finished) return;
             _battle = _runner.Battle;
             _tower = tower;
-            _guard = 0f;
+            _acceptFrom = Time.unscaledTime + RepeatGuard;
             _panel.gameObject.SetActive(true);
             Fill();
             Place();
-            Refresh(0f);
+            Refresh();
         }
 
         public void Close()
@@ -117,20 +117,31 @@ namespace MiniKingdom.Game
             _ring.Hide();
         }
 
-        void Update() => Refresh(Time.unscaledDeltaTime);
+        void Update() => Refresh();
 
-        public void Refresh(float deltaTime)
+        public void Refresh()
         {
-            if (!IsOpen) return;
-            if (_battle != _runner.Battle || _runner.Finished || _placement.Active)
-            {
-                Close();
-                return;
-            }
-            _guard -= deltaTime;
+            if (!StillValid()) return;
             if (_shownTier != _tower.Tier) Fill();
             foreach (UpgradeOption option in Options)
-                if (option.gameObject.activeSelf && option.Button.interactable) option.Button.Dimmed = _battle.Gold < option.Cost;
+                if (option.gameObject.activeSelf && option.Button.interactable) option.Button.Dimmed = _runner.Battle.Gold < option.Cost;
+        }
+
+        /// <summary>보여 주는 타워가 지금 전투에 그대로 서 있으면 true. 아니면 메뉴를 닫는다.</summary>
+        bool StillValid()
+        {
+            if (!IsOpen) return false;
+            if (_battle == _runner.Battle && !_runner.Finished && !_placement.Active && Stands(_tower)) return true;
+            Close();
+            return false;
+        }
+
+        bool Stands(Tower tower)
+        {
+            IReadOnlyList<Tower> towers = _runner.Battle.Towers;
+            for (int i = 0; i < towers.Count; i++)
+                if (towers[i] == tower) return true;
+            return false;
         }
 
         UpgradeOption[] _options;
@@ -155,7 +166,7 @@ namespace MiniKingdom.Game
                 _branchA.ShowUpgrade(kind, _shownTier, next[0], Portrait(kind, next[0]));
                 _branchB.ShowUpgrade(kind, _shownTier, next[1], Portrait(kind, next[1]));
             }
-            _refund.text = Strings.Bonus(_battle.RefundFor(_tower));
+            _refund.text = Strings.Bonus(_runner.Battle.RefundFor(_tower));
             ShowPriority();
             _ring.Show(_tower.Position, _tower.Stats, RingLook.Selected);
         }
@@ -197,31 +208,35 @@ namespace MiniKingdom.Game
 
         // ---- 버튼 ----
 
+        // 뗀 때가 아니라 누르기 시작한 때로 판단한다.
+        bool PressedInTime(UiButton button) => button.PressedAt >= _acceptFrom;
+
         void Upgrade(UpgradeOption option)
         {
-            if (!IsOpen || _guard > 0f || _battle != _runner.Battle) return;
-            if (_battle.Gold < option.Cost)
+            if (!StillValid() || !PressedInTime(option.Button)) return;
+            if (_runner.Battle.Gold < option.Cost)
             {
                 _hud.DenyGold();
                 return;
             }
-            if (!_battle.TryUpgrade(_tower.Id, _shownTier, option.Tier)) return;
-            _guard = RepeatGuard;
+            if (!_runner.Battle.TryUpgrade(_tower.Id, _shownTier, option.Tier)) return;
+            _acceptFrom = Time.unscaledTime + RepeatGuard;
             Fill();
         }
 
         void NextPriority()
         {
-            if (!IsOpen) return;
+            if (!StillValid()) return;
             int count = _priorityIcons.Length;
-            _battle.SetPriority(_tower.Id, (TargetPriority)(((int)_tower.Priority + 1) % count));
+            _runner.Battle.SetPriority(_tower.Id, (TargetPriority)(((int)_tower.Priority + 1) % count));
             ShowPriority();
         }
 
         void Sell()
         {
-            if (!IsOpen || _guard > 0f || _battle != _runner.Battle) return;
-            if (_battle.TrySell(_tower.Id, out _)) Close();
+            if (!StillValid() || !PressedInTime(_sell)) return;
+            _runner.Battle.TrySell(_tower.Id, out _);
+            Close();
         }
     }
 }

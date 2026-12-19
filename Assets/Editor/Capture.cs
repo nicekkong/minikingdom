@@ -317,7 +317,7 @@ namespace MiniKingdom.EditorTools
                 Runner.Step(0f);
                 _views.Refresh(0f);
                 _hud.Refresh(0.4f);
-                Menu.Refresh(0f);
+                Menu.Refresh();
                 foreach (TowerCard card in Object.FindObjectsByType<TowerCard>()) card.Refresh();
                 Canvas.ForceUpdateCanvases();
 
