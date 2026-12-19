@@ -7,11 +7,14 @@ namespace MiniKingdom.Game
     public class ProjectileView : MonoBehaviour
     {
         const float ChestHeight = 0.38f;
+        const float TailLength = 1.5f;
 
         [SerializeField] TowerKind _kind;
         [SerializeField] Transform _model;
         [Tooltip("화염탄일 때만 켜는 불꽃(돌에만 있다)")]
         [SerializeField] GameObject _flames;
+        [Tooltip("화살 뒤로 늘어지는 꼬리. 길이 1인 모양이다(화살에만 있다)")]
+        [SerializeField] Transform _tail;
 
         Vector3 _startOffset;
         float _startHeight;
@@ -41,7 +44,11 @@ namespace MiniKingdom.Game
             Landed = false;
             transform.position = muzzle;
             _model.localRotation = Quaternion.identity;
-            if (_kind == TowerKind.Archer) return;
+            if (_kind == TowerKind.Archer)
+            {
+                _tail.localScale = new Vector3(1f, 1f, 0f);
+                return;
+            }
 
             _arc = 0.9f + 0.28f * _startDistance;
             bool heavy = tier == Tier.BranchA || tier == Tier.FinalA;
@@ -90,7 +97,12 @@ namespace MiniKingdom.Game
             else if (t <= 0f) transform.rotation = Quaternion.LookRotation(_goal + Vector3.up * ChestHeight - next);
             transform.position = next;
 
-            if (_kind != TowerKind.Catapult) return;
+            if (_kind == TowerKind.Archer)
+            {
+                // 쏜 자리보다 뒤로는 늘어지지 않는다.
+                _tail.localScale = new Vector3(1f, 1f, Mathf.Min(TailLength, _tail.localScale.z + moved.magnitude));
+                return;
+            }
             _spin += 420f * deltaTime;
             _model.localRotation = Quaternion.Euler(_spin, 0f, 0f);
         }

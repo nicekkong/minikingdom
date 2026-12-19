@@ -173,6 +173,47 @@ namespace MiniKingdom.EditorTools
             return Import(Save("scorch", size, size, pixels), TextureWrapMode.Clamp, size, alpha: true);
         }
 
+        // ---- 입자 ----
+
+        /// <summary>덩이진 둥근 먼지. 색은 입자마다 입힌다.</summary>
+        public static string BuildPuff() => Mask("fx_puff", 64, 64, (x, y) =>
+        {
+            float lumps = (Noise(x * 2.2f + 10f, y * 2.2f + 10f, 64, 17) - 0.5f) * 0.45f;
+            return 0.9f * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.40f, 0.95f, Mathf.Sqrt(x * x + y * y) - lumps * 0.5f)));
+        });
+
+        /// <summary>바닥에 퍼지는 고리. 바깥은 또렷하고 안쪽으로 옅어진다.</summary>
+        public static string BuildRing() => Mask("fx_ring", 128, 128, (x, y) =>
+        {
+            float r = Mathf.Sqrt(x * x + y * y);
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 0.88f, r)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.90f, 0.98f, r)));
+        });
+
+        /// <summary>네 갈래로 반짝이는 빛.</summary>
+        public static string BuildSpark() => Mask("fx_spark", 64, 64, (x, y) =>
+        {
+            float r = Mathf.Sqrt(x * x + y * y), core = Mathf.Clamp01(1f - r * 1.5f);
+            float star = Mathf.Clamp01(1f - (Mathf.Sqrt(Mathf.Abs(x)) + Mathf.Sqrt(Mathf.Abs(y))) / 0.98f);
+            return Mathf.Clamp01(core * core * 1.4f + star * 2.2f);
+        });
+
+        /// <summary>화살 꼬리. 왼쪽 끝이 화살이고 오른쪽으로 갈수록 가늘고 옅다.</summary>
+        public static string BuildTail() => Mask("fx_tail", 64, 16, (x, y) =>
+        {
+            float along = (x + 1f) * 0.5f, width = Mathf.Lerp(0.95f, 0.25f, along);
+            return (1f - along) * Mathf.Clamp01(1.6f * (1f - Mathf.Abs(y) / width));
+        });
+
+        // 흰 그림에 투명도만 그린다. x와 y는 가운데가 0이고 끝이 1이다.
+        static string Mask(string name, int width, int height, Func<float, float, float> alpha)
+        {
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+                pixels[y * width + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha((x + 0.5f) / width * 2f - 1f, (y + 0.5f) / height * 2f - 1f)));
+            return Import(Save(name, width, height, pixels), TextureWrapMode.Clamp, Mathf.Max(width, height), alpha: true);
+        }
+
         // ---- 공용 ----
 
         static string Save(string name, int width, int height, Color[] pixels)

@@ -24,5 +24,15 @@ namespace MiniKingdom.Game.Tests
         [TestCase("URP_Low", false)]
         public void Soft_shadows_are_only_for_high_quality(string name, bool soft) =>
             Assert.That(AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>($"Assets/Settings/{name}.asset").supportsSoftShadows, Is.EqualTo(soft));
+
+        // URP는 재질을 검사할 때 빛 설정이 꺼져 있으면 _EMISSION을 지운다. 둘이 함께 있어야 번쩍임이 남는다.
+        [TestCase("EnemyFlash")]
+        [TestCase("SkeletonGlow")]
+        public void Glowing_materials_stay_glowing(string name)
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Art/Materials/{name}.mat");
+            Assert.That(material.IsKeywordEnabled("_EMISSION"), Is.True);
+            Assert.That(material.globalIlluminationFlags & MaterialGlobalIlluminationFlags.AnyEmissive, Is.Not.EqualTo(MaterialGlobalIlluminationFlags.None));
+        }
     }
 }

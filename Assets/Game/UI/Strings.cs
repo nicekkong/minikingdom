@@ -58,6 +58,10 @@ namespace MiniKingdom.Game
         public const string Range = "사거리";
         public const string ReleaseToCancel = "놓으면 취소돼요";
 
+        public const string LastWave = "마지막 웨이브!";
+        public const string WaveCleared = "웨이브 완료!";
+
+        public static string WaveNumber(int number) => $"웨이브 {number}";
         public static string Wave(int number, int total) => $"웨이브 {number}/{total}";
         public static string Seconds(int seconds) => $"{seconds}초";
         public static string Bonus(int gold) => $"+{gold}";

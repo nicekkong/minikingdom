@@ -122,6 +122,7 @@ namespace MiniKingdom.EditorTools
 
             RectTransform tap = Stretch(root.transform, "Board Tap", 0f);
             HitArea(tap.gameObject, Vector4.zero);
+            BuildLeakFlash(root.transform);
             RectTransform safe = Stretch(root.transform, "Safe Area", 0f);
             safe.gameObject.AddComponent<SafeArea>();
             var hudScreen = safe.gameObject.AddComponent<UiScreen>();
@@ -133,6 +134,8 @@ namespace MiniKingdom.EditorTools
             RectTransform gold = Area(purse, "Gold", new Vector2(0f, .5f), new Vector2(0f, .5f), new Vector2(184f, 0f), new Vector2(200f, 84f));
             Picture(gold, "Coin", _coin, new Vector2(0f, .5f), new Vector2(34f, 0f), 66f);
             TMP_Text goldText = Label(gold, "Amount", "", 54f, new Color(1f, .87f, .42f), TextAlignmentOptions.Left, new Vector2(0f, .5f), new Vector2(74f, 0f), new Vector2(126f, 70f));
+
+            BuildWaveSign(safe);
 
             // 가운데 위: 웨이브
             RectTransform sign = Wood(safe, "Wave Sign", Top, new Vector2(0f, -12f), new Vector2(336f, 92f), 24, 92, 8);

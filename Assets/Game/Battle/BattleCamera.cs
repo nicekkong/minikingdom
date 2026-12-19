@@ -60,6 +60,14 @@ namespace MiniKingdom.Game
             _shakes.Add(new ActiveShake { Strength = strength, Duration = seconds, Remaining = seconds });
         }
 
+        /// <summary>남은 흔들림을 모두 없애고 바로 멈춘 위치로 돌아간다.</summary>
+        public void StopShake()
+        {
+            if (_shakes.Count == 0) return;
+            _shakes.Clear();
+            Step(0f);
+        }
+
         void OnEnable() => Fit(Cam.aspect);
 
         void LateUpdate()

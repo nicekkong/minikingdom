@@ -10,6 +10,16 @@ namespace MiniKingdom.Game
         const float ArcherRecoil = 0.22f;  // 초
         const float ArmSwing = 0.10f;
         const float ArmReturn = 0.75f;
+        /// <summary>새로 세운 타워가 위에서 내려와 판에 닿기까지의 시간(초).</summary>
+        public const float FallSeconds = 0.10f;
+        /// <summary>업그레이드한 부품이 떨어져 맞물리기까지의 시간(초).</summary>
+        public const float AssembleSeconds = 0.25f;
+        const float PressSeconds = 0.12f;  // 닿은 뒤 눌렸다 펴지는 시간
+        const float SettleSeconds = 0.16f;
+        const float FallHeight = 1.5f;
+        const float PartHeight = 1.1f;
+
+        enum Entrance { None, Fall, Assemble }
 
         [SerializeField] TowerKind _kind;
         [SerializeField] Tier _tier;
@@ -29,6 +39,8 @@ namespace MiniKingdom.Game
         bool _snap;
         int _shooter;
         float _sinceShot = float.MaxValue;
+        Entrance _entrance;
+        float _entranceTime;
 
         public TowerKind Kind => _kind;
         public Tier Tier => _tier;
@@ -53,9 +65,51 @@ namespace MiniKingdom.Game
             }
             _sinceShot = float.MaxValue;
             _hasTarget = false;
+            Enter(Entrance.None);
             // 쉴 때는 화면 앞쪽을 본다.
             for (int i = 0; i < _aimers.Length; i++) _aimers[i].localRotation = Quaternion.Euler(0f, 180f, 0f);
             Pose();
+        }
+
+        /// <summary>위에서 내려와 판에 탁 놓인다. 겉모습뿐이라 그동안에도 쏠 수 있다.</summary>
+        public void FallIn() => Enter(Entrance.Fall);
+
+        /// <summary>위쪽 부품이 떨어져 새 모습으로 맞물린다.</summary>
+        public void Assemble() => Enter(Entrance.Assemble);
+
+        void Enter(Entrance entrance)
+        {
+            _entrance = entrance;
+            _entranceTime = 0f;
+            StepEntrance(0f);
+        }
+
+        void StepEntrance(float deltaTime)
+        {
+            _entranceTime += deltaTime;
+            Vector3 at = transform.position;
+            at.y = 0f;
+            float landing = _entrance == Entrance.Fall ? FallSeconds : AssembleSeconds, after = _entranceTime - landing;
+            float stretch = 0f;
+            if (_entrance == Entrance.None || after >= PressSeconds + SettleSeconds) _entrance = Entrance.None;
+            else if (after >= PressSeconds) stretch = 0.06f * Tween.Bump((after - PressSeconds) / SettleSeconds);
+            else if (after >= 0f) stretch = (_entrance == Entrance.Fall ? -0.24f : -0.13f) * Tween.Bump(after / PressSeconds);
+            else if (_entrance == Entrance.Fall)
+            {
+                at.y = FallHeight * (1f - Tween.In(_entranceTime / landing));
+                stretch = 0.12f;
+            }
+            else stretch = -0.22f * (1f - Tween.Out(_entranceTime / landing)); // 몸통이 낮은 데서 솟아오른다
+            transform.position = at;
+            transform.localScale = Tween.Stretch(stretch);
+        }
+
+        // 위쪽 부품이 아직 떠 있는 높이. 여럿이면 차례로 내려온다.
+        float PartLift(int part)
+        {
+            if (_entrance != Entrance.Assemble) return 0f;
+            float share = (_entranceTime - 0.04f * part) / (AssembleSeconds - 0.04f * (_aimers.Length - 1));
+            return PartHeight * (1f - Tween.In(share));
         }
 
         /// <summary>방향을 이어받는다(업그레이드로 모습이 바뀔 때).</summary>
@@ -83,6 +137,7 @@ namespace MiniKingdom.Game
         public void Refresh(float deltaTime)
         {
             if (_sinceShot < 10f) _sinceShot += deltaTime;
+            if (_entrance != Entrance.None) StepEntrance(deltaTime);
             if (_hasTarget)
             {
                 foreach (Transform aimer in _aimers)
@@ -109,13 +164,13 @@ namespace MiniKingdom.Game
                 _arm.localRotation = Quaternion.Euler(_armSwingAngle * Mathf.Clamp01(raised), 0f, 0f);
                 _load.SetActive(_sinceShot > ArmSwing + ArmReturn);
                 float kick = Mathf.Clamp01(1f - _sinceShot / 0.3f);
-                _aimers[0].localPosition = _restPositions[0] + _aimers[0].localRotation * Vector3.back * (0.06f * kick);
+                _aimers[0].localPosition = _restPositions[0] + _aimers[0].localRotation * Vector3.back * (0.06f * kick) + Vector3.up * PartLift(0);
                 return;
             }
             for (int i = 0; i < _aimers.Length; i++)
             {
                 float kick = i == _shooter ? Mathf.Clamp01(1f - _sinceShot / ArcherRecoil) : 0f;
-                _aimers[i].localPosition = _restPositions[i] + _aimers[i].localRotation * new Vector3(0f, 0.05f * Mathf.Sin(kick * Mathf.PI), -0.10f * kick);
+                _aimers[i].localPosition = _restPositions[i] + _aimers[i].localRotation * new Vector3(0f, 0.05f * Mathf.Sin(kick * Mathf.PI), -0.10f * kick) + Vector3.up * PartLift(i);
             }
         }
     }

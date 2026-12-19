@@ -211,7 +211,12 @@ namespace MiniKingdom.Game
         {
             TowerView view = _towerPools[(tower.Kind, tower.Tier)].Get();
             view.Show(tower);
-            if (replaced != null) view.FaceLike(replaced);
+            if (replaced == null) view.FallIn();
+            else
+            {
+                view.FaceLike(replaced);
+                view.Assemble();
+            }
             _towers.Add(tower.Id, view);
             return view;
         }

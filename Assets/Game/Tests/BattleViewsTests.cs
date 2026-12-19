@@ -433,7 +433,7 @@ namespace MiniKingdom.Game.Tests
             Assert.That(inStep, Is.EqualTo(rulesOnly), "알림을 듣는 화면 쪽이 메모리를 잡으면 안 된다");
         }
 
-        static int Allocations(System.Action action)
+        internal static int Allocations(System.Action action)
         {
             UnityEngine.Profiling.Recorder recorder = UnityEngine.Profiling.Recorder.Get("GC.Alloc");
             recorder.FilterToCurrentThread();

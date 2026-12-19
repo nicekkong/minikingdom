@@ -236,6 +236,7 @@ namespace MiniKingdom.EditorTools
             public readonly TowerMenu Menu;
             public readonly GameFlow Flow;
             readonly BattleViews _views;
+            readonly FxDirector _fx;
             readonly Hud _hud;
             readonly Camera _world, _ui;
             readonly Vector2Int _size;
@@ -247,11 +248,13 @@ namespace MiniKingdom.EditorTools
                 _size = size;
                 Runner = Object.FindAnyObjectByType<BattleRunner>();
                 _views = Object.FindAnyObjectByType<BattleViews>();
+                _fx = Object.FindAnyObjectByType<FxDirector>();
                 _hud = Object.FindAnyObjectByType<Hud>();
                 Placement = Object.FindAnyObjectByType<PlacementController>();
                 Menu = Object.FindAnyObjectByType<TowerMenu>();
                 Flow = Object.FindAnyObjectByType<GameFlow>();
                 _views.Connect();
+                _fx.Connect();
                 if (gold > 0)
                 {
                     BattleConfig slice = MeadowVillage.CreateSlice();
@@ -305,12 +308,25 @@ namespace MiniKingdom.EditorTools
                 {
                     Runner.Step(BattleClock.Step);
                     _views.Refresh(BattleClock.Step);
+                    _fx.Refresh(BattleClock.Step);
+                    _world.GetComponent<BattleCamera>().Step(BattleClock.Step);
                     foreach (Animator animator in Object.FindObjectsByType<Animator>())
                     {
                         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                         animator.Update(BattleClock.Step);
                     }
                 }
+            }
+
+            /// <summary>이 알림이 올 때까지 진행한다.</summary>
+            public void RunUntil(Func<BattleEvent, bool> seen)
+            {
+                bool found = false;
+                void Look(BattleEvent e) => found |= seen(e);
+                Runner.OnBattleEvent += Look;
+                for (int i = 0; i < 60 * 240 && !found; i++) Run(BattleClock.Step * 0.5f);
+                Runner.OnBattleEvent -= Look;
+                if (!found) throw new InvalidOperationException("[MK] 기다리던 일이 일어나지 않았다.");
             }
 
             /// <summary>금화를 넉넉히 주고 이 타워들만으로 끝까지 싸운 뒤 결과 화면을 띄운다.</summary>
@@ -333,6 +349,7 @@ namespace MiniKingdom.EditorTools
             {
                 Runner.Step(0f);
                 _views.Refresh(0f);
+                _fx.Refresh(0f);
                 _hud.Refresh(0.4f);
                 Menu.Refresh();
                 foreach (TowerCard card in Object.FindObjectsByType<TowerCard>()) card.Refresh();
@@ -361,6 +378,95 @@ namespace MiniKingdom.EditorTools
                 _ui.targetTexture = null;
                 _target.Release();
                 Object.DestroyImmediate(_target);
+            }
+        }
+
+        // ---- 효과 ----
+
+        /// <summary>fx_*.png. 놓은 직후, 업그레이드, 돌이 떨어진 순간, 한꺼번에 죽을 때, 성에 닿았을 때, 웨이브 팻말.</summary>
+        [MenuItem("MiniKingdom/Capture Fx")]
+        public static void Fx()
+        {
+            GameSettings.UseKeys("capture.");
+            try
+            {
+                foreach (Vector2Int size in new[] { Sizes[0], Sizes[2] }) Fx(size);
+            }
+            finally
+            {
+                GameSettings.UseKeys(GameSettings.DefaultKeys);
+            }
+            Debug.Log("[MK] Capture.Fx 완료");
+        }
+
+        static void Fx(Vector2Int size)
+        {
+            string at = $"_{size.x}x{size.y}";
+            using (var ui = new HudStage(size, gold: 5000))
+            {
+                // 같은 효과를 몇 순간으로 나누어 본다.
+                void Moments(string name, params float[] times)
+                {
+                    float now = 0f;
+                    for (int i = 0; i < times.Length; i++)
+                    {
+                        ui.Run(times[i] - now);
+                        now = times[i];
+                        ui.Save($"fx_{name}{i + 1}{at}");
+                    }
+                }
+
+                ui.Build(TowerKind.Archer, new Vec2(-0.5f, 1.6f), Tier.Base);
+                Moments("place", 0.07f, 0.17f, 0.35f);
+                ui.Build(TowerKind.Catapult, new Vec2(2.2f, -1.0f), Tier.Base);
+                ui.Run(1f);
+                Tower archer = ui.Runner.Battle.Towers[0];
+                ui.Runner.Battle.TryUpgrade(archer.Id, Tier.Base, Tier.Reinforced);
+                Moments("upgrade", 0.12f, 0.30f, 0.45f);
+                ui.Runner.Battle.TryUpgrade(archer.Id, Tier.Reinforced, Tier.BranchA);
+                ui.Run(1f);
+
+                ui.Runner.Battle.StartNextWave();
+                Moments("sign", 0.15f, 0.7f);
+                ui.RunUntil(e => e.Type == BattleEventType.ProjectileImpact && e.Amount > 0f);
+                Moments("boulder", 0.06f, 0.16f, 0.35f);
+                ui.RunUntil(e => e.Type == BattleEventType.TowerFired && e.Id == archer.Id);
+                Moments("arrow", 0.10f);
+                ui.RunUntil(e => e.Type == BattleEventType.ProjectileImpact && e.Amount <= 0f);
+                Moments("hit", 0.03f, 0.08f);
+                ui.RunUntil(e => e.Type == BattleEventType.EnemyDied);
+                Moments("reward", 0.15f);
+                ui.RunUntil(e => e.Type == BattleEventType.WaveCleared);
+                Moments("cleared", 0.6f);
+            }
+            using (var ui = new HudStage(size, gold: 9000))
+            {
+                foreach (Vec2 spot in new[] { new Vec2(2.2f, -1.0f), new Vec2(-2.0f, -1.0f), new Vec2(-5.6f, 0.2f) }) ui.Build(TowerKind.Catapult, spot, Tier.FinalA);
+                ui.Build(TowerKind.Catapult, new Vec2(-1.2f, 1.7f), Tier.FinalB);
+                ui.Build(TowerKind.Archer, new Vec2(0.9f, 1.7f), Tier.FinalA);
+                while (ui.Runner.Battle.WavesStarted < ui.Runner.WaveCount)
+                {
+                    ui.Runner.Battle.StartNextWave();
+                    ui.Run(BattleClock.Step * 1.5f);
+                }
+                ui.Run(0.7f);
+                ui.Save("fx_sign_last" + at);
+                int dead = 0;
+                ui.RunUntil(e => e.Type == BattleEventType.EnemyDied && ++dead >= 12);
+                ui.Run(0.10f);
+                ui.Save("fx_deaths1" + at);
+                ui.Run(0.5f);
+                ui.Save("fx_deaths2" + at);
+            }
+            using (var ui = new HudStage(size))
+            {
+                ui.Build(TowerKind.Archer, new Vec2(-0.5f, 1.6f), Tier.Base);
+                ui.Runner.Battle.StartNextWave();
+                ui.RunUntil(e => e.Type == BattleEventType.EnemyLeaked);
+                ui.Run(0.06f);
+                ui.Save("fx_leak1" + at);
+                ui.Run(0.12f);
+                ui.Save("fx_leak2" + at);
             }
         }
 

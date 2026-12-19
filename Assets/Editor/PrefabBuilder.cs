@@ -200,8 +200,23 @@ namespace MiniKingdom.EditorTools
             var root = new GameObject("Arrow");
             GameObject model = Bake(root.transform, "Model", parts, "Arrow");
             MeshBaker.Discard(recolored);
-            Assign(root.AddComponent<ProjectileView>(), ("_kind", TowerKind.Archer), ("_model", model.transform));
+            Assign(root.AddComponent<ProjectileView>(), ("_kind", TowerKind.Archer), ("_model", model.transform), ("_tail", Tail(root.transform)));
             SavePrefab(root);
+        }
+
+        // 뒤로 길이 1인 꼬리. 어느 쪽에서 보아도 보이게 두 면을 엇갈린다.
+        static Transform Tail(Transform arrow)
+        {
+            const float half = 0.065f;
+            var b = new BoardGeometry.MeshBuffer();
+            foreach (Vector3 side in new[] { Vector3.right * half, Vector3.up * half })
+            {
+                b.Quad(-side, side, side + Vector3.back, Vector3.back - side, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+                b.Quad(Vector3.back - side, side + Vector3.back, side, -side, Vector2.right, Vector2.one, Vector2.up, Vector2.zero);
+            }
+            GameObject tail = Show(arrow, "Tail", b.Save("arrow_tail"), "FxTail", Vector3.zero, Quaternion.identity, Vector3.one);
+            tail.GetComponent<MeshRenderer>().receiveShadows = false;
+            return tail.transform;
         }
 
         static void BuildBoulder()
@@ -303,7 +318,7 @@ namespace MiniKingdom.EditorTools
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = go.GetComponent<MeshRenderer>();
             renderer.sharedMaterial = ArtImport.LoadMaterial(material);
-            bool glows = material == "Flame" || material == "Scorch";
+            bool glows = material == "Flame" || material == "Scorch" || material.StartsWith("Fx", StringComparison.Ordinal);
             renderer.shadowCastingMode = glows ? ShadowCastingMode.Off : ShadowCastingMode.On;
             return go;
         }

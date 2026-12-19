@@ -41,7 +41,8 @@ namespace MiniKingdom.EditorTools
             Material glow = EnsureLit("SkeletonGlow", null);
             glow.SetColor("_BaseColor", new Color(1f, .85f, .2f));
             glow.EnableKeyword("_EMISSION");
-            glow.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            // None이면 URP가 재질을 검사할 때 _EMISSION을 꺼 버린다. 구운 빛은 쓰지 않으므로 이 값이 화면을 바꾸지는 않는다.
+            glow.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             glow.SetColor("_EmissionColor", new Color(1f, .75f, .1f) * 2f);
             // 불꽃은 빛을 받지 않고 스스로 밝다. 1보다 조금 큰 값은 Bloom이 번지게 한다.
             Material flame = EnsureMaterial("Flame", "Universal Render Pipeline/Unlit");
@@ -52,11 +53,17 @@ namespace MiniKingdom.EditorTools
                 EnsureLit($"Grass_{i + 1}", MedievalTexture).SetColor("_BaseColor", GrassTints[i]);
             Material flash = EnsureLit("EnemyFlash", null);
             flash.EnableKeyword("_EMISSION");
-            flash.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            flash.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             flash.SetColor("_EmissionColor", Color.white * .85f);
             Transparent(EnsureMaterial("HealthBar", "Universal Render Pipeline/Particles/Unlit"), 3100);
             Material scorch = Transparent(EnsureMaterial("Scorch", "Universal Render Pipeline/Unlit"), 2530);
             scorch.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(GeneratedTextures.BuildScorch()));
+            // 먼지는 체력 막대(3100)보다 먼저 그려 막대를 가리지 않는다.
+            Effect("FxRing", GeneratedTextures.BuildRing(), 2940);
+            Effect("FxDust", GeneratedTextures.BuildPuff(), 2950);
+            Effect("FxTail", GeneratedTextures.BuildTail(), 2960);
+            Effect("FxSpark", GeneratedTextures.BuildSpark(), 3120, glows: true);
+            EnsureMaterial("FxPiece", "Universal Render Pipeline/Particles/Simple Lit");
             AssetDatabase.SaveAssets();
 
             foreach (string path in ModelPaths(KayKitDir + "/Medieval")) ImportStaticModel(path, _ => medieval);
@@ -131,6 +138,17 @@ namespace MiniKingdom.EditorTools
             material.renderQueue = queue;
             material.SetFloat("_QueueOffset", queue - (int)RenderQueue.Transparent);
             return material;
+        }
+
+        // 입자마다 색을 입히는 투명 재질. glows이면 뒤의 색에 더해 밝게 빛난다.
+        static void Effect(string name, string texturePath, int queue, bool glows = false)
+        {
+            Material material = Transparent(EnsureMaterial(name, "Universal Render Pipeline/Particles/Unlit"), queue);
+            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath));
+            if (!glows) return;
+            material.SetFloat("_Blend", 2f);
+            material.SetFloat("_DstBlend", (float)BlendMode.One);
+            material.SetFloat("_DstBlendAlpha", (float)BlendMode.One);
         }
 
         static bool IsCharacter(string path)
