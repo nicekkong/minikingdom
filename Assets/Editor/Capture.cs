@@ -55,8 +55,8 @@ namespace MiniKingdom.EditorTools
         static void Play(string name, float seconds, float toughness, (TowerKind kind, Vec2 at, Tier tier)[] towers, Vector2Int[] sizes)
         {
             EditorSceneManager.OpenScene(MeadowSceneBuilder.ScenePath);
-            var runner = Object.FindFirstObjectByType<BattleRunner>();
-            var views = Object.FindFirstObjectByType<BattleViews>();
+            var runner = Object.FindAnyObjectByType<BattleRunner>();
+            var views = Object.FindAnyObjectByType<BattleViews>();
             views.Connect();
             BattleConfig slice = MeadowVillage.CreateSlice();
             var enemies = slice.Enemies.ToDictionary(e => e.Key,
@@ -80,7 +80,7 @@ namespace MiniKingdom.EditorTools
                 views.Refresh(BattleClock.Step);
                 // 편집 모드에서는 Animator가 스스로 움직이지 않는다.
                 if (waveTime < seconds - 2f) continue;
-                foreach (Animator animator in Object.FindObjectsByType<Animator>(FindObjectsSortMode.None))
+                foreach (Animator animator in Object.FindObjectsByType<Animator>())
                 {
                     animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                     animator.Update(BattleClock.Step);

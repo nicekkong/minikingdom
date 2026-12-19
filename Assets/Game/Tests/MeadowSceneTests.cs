@@ -42,7 +42,7 @@ namespace MiniKingdom.Game.Tests
         public void Nothing_else_tall_stands_inside_the_play_area()
         {
             Transform obstacles = GameObject.Find("Obstacles").transform;
-            foreach (MeshRenderer renderer in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            foreach (MeshRenderer renderer in Object.FindObjectsByType<MeshRenderer>())
             {
                 if (renderer.transform.IsChildOf(obstacles) || renderer.bounds.max.y < FlatHeight) continue;
                 foreach (Vector3 v in WorldVertices(renderer.GetComponent<MeshFilter>()))
