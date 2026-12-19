@@ -191,7 +191,7 @@ namespace MiniKingdom.Core.Tests
             ev.Clear();
 
             Upgrade(b, t, Tier.Reinforced);
-            Assert.AreEqual(12f, t.Stats.Damage);
+            Assert.AreSame(TowerCatalog.Stats(TowerKind.Archer, Tier.Reinforced), t.Stats);
             b.DrainEvents(ev);
             var up = ev.Find(e => e.Type == BattleEventType.TowerUpgraded);
             Assert.AreEqual(t.Id, up.Id);
@@ -242,10 +242,12 @@ namespace MiniKingdom.Core.Tests
                 b.DrainEvents(ev);
             }
             Assert.AreEqual(1, b.Projectiles.Count);
+            float launchDamage = t.Stats.Damage;
             Upgrade(b, t, Tier.Reinforced);
+            Assert.AreNotEqual(launchDamage, t.Stats.Damage);
             Run(b, 0.5f, ev);
             var hit = ev.Find(e => e.Type == BattleEventType.EnemyHit);
-            Assert.AreEqual(8f, hit.Amount, 1e-4f);
+            Assert.AreEqual(launchDamage, hit.Amount, 1e-4f);
         }
     }
 }

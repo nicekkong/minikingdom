@@ -46,16 +46,17 @@ namespace MiniKingdom.Core.Tests
             var ev = new List<BattleEvent>();
             RunUntil(b, ev, () => Has(ev, BattleEventType.EnemyHit));
 
-            Assert.AreEqual(22f, b.Enemies[0].Hp, 1e-4f);
+            float dmg = TowerCatalog.Stats(TowerKind.Archer, Tier.Base).Damage;
+            Assert.AreEqual(30f - dmg, b.Enemies[0].Hp, 1e-4f);
             var hit = ev.Find(e => e.Type == BattleEventType.EnemyHit);
-            Assert.AreEqual(8f, hit.Amount, 1e-4f);
+            Assert.AreEqual(dmg, hit.Amount, 1e-4f);
         }
 
         [Test]
         public void Archer_ignores_enemy_out_of_range()
         {
             var b = OneWave(1, 1f, 30f);
-            Place(b, TowerKind.Archer, new Vec2(5, -4.4f)); // 길에서 4.4 떨어져 사거리 3.5 밖
+            Place(b, TowerKind.Archer, new Vec2(5, -4.4f)); // 길에서 4.4 떨어져 사거리 밖
             var ev = new List<BattleEvent>();
             Run(b, 9f, ev);
             Assert.AreEqual(0, Count(ev, BattleEventType.TowerFired));
@@ -355,8 +356,9 @@ namespace MiniKingdom.Core.Tests
                 b.Tick(1f / 60f);
                 b.DrainEvents(ev);
                 if (!Has(ev, BattleEventType.TowerFired)) continue;
-                // 사거리 경계(x = 5 - sqrt(3.5^2 - 2^2))를 넘은 바로 그 Tick이어야 한다.
-                float edge = 5f - (float)System.Math.Sqrt(3.5 * 3.5 - 4.0);
+                // 사거리 경계(x = 5 - sqrt(사거리^2 - 2^2))를 넘은 바로 그 Tick이어야 한다.
+                float range = b.Towers[0].Stats.Range;
+                float edge = 5f - (float)System.Math.Sqrt(range * range - 4f);
                 Assert.Less(before, edge);
                 Assert.GreaterOrEqual(b.Enemies[0].Distance, edge - 1e-3f);
             }

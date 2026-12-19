@@ -53,22 +53,22 @@ namespace MiniKingdom.Core
         // Tier enum 순서: Base, Reinforced, BranchA, BranchB, FinalA, FinalB
         static readonly TowerStats[] Archer =
         {
-            new TowerStats(range: 3.5f, damage: 8f, interval: 0.7f),
-            new TowerStats(range: 3.8f, damage: 12f, interval: 0.65f),
-            new TowerStats(range: 3.8f, damage: 10f, interval: 0.9f, burst: 3),
-            new TowerStats(range: 6.0f, damage: 55f, interval: 1.8f),
-            new TowerStats(range: 4.0f, damage: 12f, interval: 0.9f, burst: 5),
-            new TowerStats(range: 7.0f, damage: 120f, interval: 1.8f),
+            new TowerStats(range: 3.0f, damage: 7f, interval: 0.7f),
+            new TowerStats(range: 3.8f, damage: 16f, interval: 0.65f),
+            new TowerStats(range: 3.8f, damage: 15f, interval: 0.9f, burst: 3),
+            new TowerStats(range: 6.0f, damage: 60f, interval: 1.2f),
+            new TowerStats(range: 4.0f, damage: 18f, interval: 0.9f, burst: 5),
+            new TowerStats(range: 7.0f, damage: 130f, interval: 1.1f),
         };
 
         static readonly TowerStats[] Catapult =
         {
             new TowerStats(range: 4.0f, damage: 18f, interval: 2.4f, minRange: CatapultMinRange, splash: 1.0f),
-            new TowerStats(range: 4.2f, damage: 28f, interval: 2.3f, minRange: CatapultMinRange, splash: 1.2f),
-            new TowerStats(range: 4.2f, damage: 60f, interval: 2.6f, minRange: CatapultMinRange, splash: 1.3f, stun: 0.6f),
-            new TowerStats(range: 4.4f, damage: 30f, interval: 2.4f, minRange: CatapultMinRange, splash: 1.2f, fireDps: 12f, fireTime: 3f),
-            new TowerStats(range: 4.5f, damage: 120f, interval: 2.6f, minRange: CatapultMinRange, splash: 1.6f, stun: 1.0f),
-            new TowerStats(range: 4.8f, damage: 45f, interval: 2.2f, minRange: CatapultMinRange, splash: 1.6f, fireDps: 28f, fireTime: 4f),
+            new TowerStats(range: 4.2f, damage: 32f, interval: 2.2f, minRange: CatapultMinRange, splash: 1.3f),
+            new TowerStats(range: 4.2f, damage: 60f, interval: 2.4f, minRange: CatapultMinRange, splash: 1.4f, stun: 0.6f),
+            new TowerStats(range: 4.4f, damage: 32f, interval: 2.2f, minRange: CatapultMinRange, splash: 1.3f, fireDps: 14f, fireTime: 3f),
+            new TowerStats(range: 4.5f, damage: 120f, interval: 2.4f, minRange: CatapultMinRange, splash: 1.7f, stun: 1.0f),
+            new TowerStats(range: 4.8f, damage: 45f, interval: 2.1f, minRange: CatapultMinRange, splash: 1.6f, fireDps: 28f, fireTime: 4f),
         };
 
         public static TowerStats Stats(TowerKind kind, Tier tier) => Table(kind)[Index(tier)];
