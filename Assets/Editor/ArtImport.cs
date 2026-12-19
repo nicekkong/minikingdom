@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace MiniKingdom.EditorTools
 {
@@ -45,10 +46,17 @@ namespace MiniKingdom.EditorTools
             // 불꽃은 빛을 받지 않고 스스로 밝다. 1보다 조금 큰 값은 Bloom이 번지게 한다.
             Material flame = EnsureMaterial("Flame", "Universal Render Pipeline/Unlit");
             flame.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(SkeletonTexture));
-            flame.SetColor("_BaseColor", new Color(1.5f, 1.35f, 1.2f));
+            flame.SetColor("_BaseColor", new Color(1.2f, 1.08f, 1f));
             Material adventurer = EnsureLit("Adventurer", RogueTexture);
             for (int i = 0; i < GrassTints.Length; i++)
                 EnsureLit($"Grass_{i + 1}", MedievalTexture).SetColor("_BaseColor", GrassTints[i]);
+            Material flash = EnsureLit("EnemyFlash", null);
+            flash.EnableKeyword("_EMISSION");
+            flash.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            flash.SetColor("_EmissionColor", Color.white * .85f);
+            Transparent(EnsureMaterial("HealthBar", "Universal Render Pipeline/Particles/Unlit"), 3100);
+            Material scorch = Transparent(EnsureMaterial("Scorch", "Universal Render Pipeline/Unlit"), 2530);
+            scorch.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(GeneratedTextures.BuildScorch()));
             AssetDatabase.SaveAssets();
 
             foreach (string path in ModelPaths(KayKitDir + "/Medieval")) ImportStaticModel(path, _ => medieval);
@@ -102,6 +110,26 @@ namespace MiniKingdom.EditorTools
             material.shader = shader;
             material.enableInstancing = true;
             EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>알파로 섞이는 투명 재질로 바꾼다. queue가 클수록 나중에 그린다.</summary>
+        public static Material Transparent(Material material, int queue)
+        {
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            material.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_BlendModePreserveSpecular", 0f);
+            material.SetFloat("_ZWrite", 0f);
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.SetShaderPassEnabled("DepthOnly", false);
+            material.SetShaderPassEnabled("ShadowCaster", false);
+            material.renderQueue = queue;
+            material.SetFloat("_QueueOffset", queue - (int)RenderQueue.Transparent);
             return material;
         }
 

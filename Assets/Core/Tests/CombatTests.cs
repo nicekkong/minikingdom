@@ -52,6 +52,19 @@ namespace MiniKingdom.Core.Tests
             Assert.AreEqual(dmg, hit.Amount, 1e-4f);
         }
 
+        [TestCase(TowerKind.Archer)]
+        [TestCase(TowerKind.Catapult)]
+        public void Projectile_knows_its_tower_and_target(TowerKind kind)
+        {
+            var b = OneWave(1, 1f);
+            Place(b, TowerKind.Archer, new Vec2(14f, 4f)); // 사거리 밖. 번호가 1이 아닌 타워로 확인하려고 놓는다.
+            Tower shooter = Place(b, kind, Beside5);
+            RunUntil(b, new List<BattleEvent>(), () => b.Projectiles.Count > 0);
+
+            Assert.AreEqual(shooter.Id, b.Projectiles[0].TowerId);
+            Assert.AreEqual(kind == TowerKind.Archer ? b.Enemies[0].Id : (int?)null, b.Projectiles[0].TargetId);
+        }
+
         [Test]
         public void Archer_ignores_enemy_out_of_range()
         {

@@ -93,14 +93,14 @@ namespace MiniKingdom.Core
             Projectile p;
             if (t.Kind == TowerKind.Archer)
             {
-                p = new Projectile(_nextProjectileId++, t.Kind, t.Position, PositionOf(target)) { Target = target };
+                p = new Projectile(_nextProjectileId++, t.Id, t.Kind, t.Position, PositionOf(target)) { Target = target };
             }
             else
             {
                 // 돌이 떨어질 때까지 적이 걸을 곳을 겨눈다. 멈춰 있는 동안은 걷지 않는다.
                 float walking = Math.Max(0f, TowerCatalog.BoulderFlightTime - target.StunLeft);
                 Vec2 aim = _config.Map.Path.PointAt(target.Distance + target.Def.Speed * walking);
-                p = new Projectile(_nextProjectileId++, t.Kind, t.Position, aim);
+                p = new Projectile(_nextProjectileId++, t.Id, t.Kind, t.Position, aim);
             }
             p.Damage = s.Damage;
             p.Splash = s.Splash;

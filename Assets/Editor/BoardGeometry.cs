@@ -207,36 +207,76 @@ namespace MiniKingdom.EditorTools
             if (value == 6) { yield return new Vector2(0, 1); yield return new Vector2(0, -1); }
         }
 
-        // ---- 불꽃 ----
+        // ---- 돌려 깎은 모양(불꽃, 뼈, 받침) ----
 
-        /// <summary>
-        /// 높이 1인 각진 불꽃. 색은 해골 색표의 노랑-주황 칸에서 아래가 밝고 끝이 붉게 가져온다.
-        /// </summary>
-        public static Mesh Flame(string name)
+        /// <summary>단면의 한 층. Shift는 층 전체를 x 방향으로 민 거리, Uv는 이 층의 색표 위치다.</summary>
+        public readonly struct Ring
         {
-            const int sides = 6;
-            const float u = .17f;
-            // 높이, 반지름, 끝이 휘는 정도, 색표의 세로 위치
-            var rings = new[]
+            public readonly float Height, Radius, Shift;
+            public readonly Vector2 Uv;
+
+            public Ring(float height, float radius, Vector2 uv, float shift = 0f)
             {
-                new Vector4(0f, .13f, 0f, .235f), new Vector4(.16f, .24f, 0f, .215f), new Vector4(.40f, .21f, .02f, .165f),
-                new Vector4(.68f, .10f, .07f, .12f), new Vector4(1f, 0f, .02f, .075f),
-            };
-            var b = new MeshBuffer();
-            for (int r = 0; r + 1 < rings.Length; r++)
+                Height = height;
+                Radius = radius;
+                Uv = uv;
+                Shift = shift;
+            }
+        }
+
+        /// <summary>층을 아래에서 위로 이은 각진 모양. twist는 층마다 어긋나는 정도(한 면 기준).</summary>
+        public static void Lathe(MeshBuffer b, IReadOnlyList<Ring> rings, int sides, float twist = 0f)
+        {
+            for (int r = 0; r + 1 < rings.Count; r++)
             for (int i = 0; i < sides; i++)
             {
-                Vector4 low = rings[r], high = rings[r + 1];
-                Vector2 lowUv = new Vector2(u, low.w), highUv = new Vector2(u, high.w);
-                b.Quad(OnRing(low, i, r), OnRing(high, i, r + 1), OnRing(high, i + 1, r + 1), OnRing(low, i + 1, r), lowUv, highUv, highUv, lowUv);
+                Ring low = rings[r], high = rings[r + 1];
+                b.Quad(Point(low, i, r), Point(high, i, r + 1), Point(high, i + 1, r + 1), Point(low, i + 1, r), low.Uv, high.Uv, high.Uv, low.Uv);
+            }
+
+            Vector3 Point(Ring ring, int i, int level)
+            {
+                float angle = (i + 0.5f + level * twist) * 2f * Mathf.PI / sides;
+                return new Vector3(Mathf.Cos(angle) * ring.Radius + ring.Shift, ring.Height, Mathf.Sin(angle) * ring.Radius);
+            }
+        }
+
+        /// <summary>높이 1인 각진 불꽃. 큰 불길에 작은 불길 셋이 붙어 있고, 아래는 노랗고 끝으로 갈수록 붉다(해골 색표의 노랑-주황 칸).</summary>
+        public static Mesh Flame(string name)
+        {
+            var b = new MeshBuffer();
+            Tongue(Vector2.zero, 1f, 1f, 0f);
+            for (int i = 0; i < 3; i++)
+            {
+                float angle = (i * 120f + 20f) * Mathf.Deg2Rad;
+                Tongue(new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 0.17f, 0.50f + 0.08f * i, 0.62f, angle);
             }
             return b.Save(name);
 
-            Vector3 OnRing(Vector4 ring, int i, int level)
+            void Tongue(Vector2 at, float height, float width, float lean)
             {
-                float angle = (i + level * 0.5f) * 2f * Mathf.PI / sides;
-                return new Vector3(Mathf.Cos(angle) * ring.y + ring.z, ring.x, Mathf.Sin(angle) * ring.y);
+                const float u = .17f;
+                var part = new MeshBuffer();
+                Lathe(part, new[]
+                {
+                    new Ring(0f, .13f, new Vector2(u, .225f)), new Ring(.14f, .23f, new Vector2(u, .20f)),
+                    new Ring(.36f, .20f, new Vector2(u, .135f), .02f), new Ring(.66f, .10f, new Vector2(u, .07f), .07f),
+                    new Ring(1f, 0f, new Vector2(u, .02f), .02f),
+                }, 6, 0.5f);
+                b.Append(part, Matrix4x4.TRS(At(at, 0f), Quaternion.Euler(0f, -lean * Mathf.Rad2Deg, 0f), new Vector3(width, height, width)));
             }
+        }
+
+        /// <summary>길이 1인 뼈. 양 끝이 굵다.</summary>
+        public static Mesh Bone(string name, Vector2 uv)
+        {
+            var b = new MeshBuffer();
+            Lathe(b, new[]
+            {
+                new Ring(-.50f, 0f, uv), new Ring(-.49f, .10f, uv), new Ring(-.38f, .15f, uv), new Ring(-.27f, .07f, uv),
+                new Ring(.27f, .07f, uv), new Ring(.38f, .15f, uv), new Ring(.49f, .10f, uv), new Ring(.50f, 0f, uv),
+            }, 6);
+            return b.Save(name);
         }
 
         // ---- 메시 저장 ----
@@ -247,6 +287,14 @@ namespace MiniKingdom.EditorTools
             var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             bool isNew = mesh == null;
             if (isNew) mesh = new Mesh();
+            Fill(mesh, name, vertices, uvs, triangles);
+            if (isNew) AssetDatabase.CreateAsset(mesh, path);
+            EditorUtility.SetDirty(mesh);
+            return mesh;
+        }
+
+        static void Fill(Mesh mesh, string name, List<Vector3> vertices, List<Vector2> uvs, List<int> triangles)
+        {
             mesh.Clear();
             mesh.name = name;
             mesh.SetVertices(vertices);
@@ -254,9 +302,6 @@ namespace MiniKingdom.EditorTools
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
-            if (isNew) AssetDatabase.CreateAsset(mesh, path);
-            EditorUtility.SetDirty(mesh);
-            return mesh;
         }
 
         /// <summary>면마다 꼭짓점을 따로 두어 각진 면을 만든다.</summary>
@@ -282,6 +327,14 @@ namespace MiniKingdom.EditorTools
                 _triangles.AddRange(new[] { i, i + 1, i + 2 });
             }
 
+            public void Append(MeshBuffer other, Matrix4x4 place)
+            {
+                int first = _vertices.Count;
+                _vertices.AddRange(other._vertices.Select(v => place.MultiplyPoint3x4(v)));
+                _uvs.AddRange(other._uvs);
+                _triangles.AddRange(other._triangles.Select(t => first + t));
+            }
+
             /// <summary>원점 반대쪽을 바라보게 방향을 맞춘 볼록 다각형.</summary>
             public void Outward(Vector2 uv, params Vector3[] corners)
             {
@@ -292,6 +345,14 @@ namespace MiniKingdom.EditorTools
                     if (flip) Triangle(corners[0], corners[i + 1], corners[i], uv);
                     else Triangle(corners[0], corners[i], corners[i + 1], uv);
                 }
+            }
+
+            /// <summary>파일로 남기지 않는 메시. 다른 모델과 합칠 때 쓴다.</summary>
+            public Mesh ToMesh(string name)
+            {
+                var mesh = new Mesh();
+                Fill(mesh, name, _vertices, _uvs, _triangles);
+                return mesh;
             }
 
             public Mesh Save(string name) => Store(name, _vertices, _uvs, _triangles);

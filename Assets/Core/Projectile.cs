@@ -5,6 +5,10 @@ namespace MiniKingdom.Core
     {
         public int Id { get; }
         public TowerKind Kind { get; }
+        /// <summary>쏜 타워. 이미 팔렸을 수 있다.</summary>
+        public int TowerId { get; }
+        /// <summary>화살이 쫓는 적. 땅을 겨누는 돌은 null.</summary>
+        public int? TargetId => Target?.Id;
         /// <summary>현재 구간의 시작과 끝. 화살은 목표를 따라가므로 매 Tick 새 구간이 된다.</summary>
         public Vec2 From { get; internal set; }
         public Vec2 To { get; internal set; }
@@ -22,9 +26,10 @@ namespace MiniKingdom.Core
         internal float FireTime;
         internal float Elapsed; // 돌이 난 시간
 
-        internal Projectile(int id, TowerKind kind, Vec2 from, Vec2 to)
+        internal Projectile(int id, int towerId, TowerKind kind, Vec2 from, Vec2 to)
         {
             Id = id;
+            TowerId = towerId;
             Kind = kind;
             From = from;
             To = to;

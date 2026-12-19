@@ -1,0 +1,116 @@
+using MiniKingdom.Core;
+using UnityEngine;
+
+namespace MiniKingdom.Game
+{
+    /// <summary>타워 한 단계의 겉모습: 목표 쪽으로 돌기와 쏘는 동작.</summary>
+    public class TowerView : MonoBehaviour
+    {
+        const float TurnSpeed = 540f;      // 도/초
+        const float ArcherRecoil = 0.22f;  // 초
+        const float ArmSwing = 0.10f;
+        const float ArmReturn = 0.75f;
+
+        [SerializeField] TowerKind _kind;
+        [SerializeField] Tier _tier;
+        [Tooltip("목표를 향해 도는 부분. 궁수 타워는 궁수마다 하나씩이다.")]
+        [SerializeField] Transform[] _aimers = new Transform[0];
+        [Tooltip("투석기 팔. 궁수 타워에는 없다.")]
+        [SerializeField] Transform _arm;
+        [Tooltip("팔 끝에 올려 둔 돌. 쏘면 사라졌다가 팔이 돌아오면 다시 나타난다.")]
+        [SerializeField] GameObject _load;
+        [SerializeField] float _armSwingAngle = 95f;
+        [Tooltip("투사체가 나오는 곳. aimers와 짝을 이룬다.")]
+        [SerializeField] Transform[] _muzzles = new Transform[0];
+
+        Vector3[] _restPositions;
+        Vector3 _target;
+        bool _hasTarget;
+        bool _snap;
+        int _shooter;
+        float _sinceShot = float.MaxValue;
+
+        public TowerKind Kind => _kind;
+        public Tier Tier => _tier;
+        public int TowerId { get; private set; }
+        /// <summary>마지막으로 쏜 자리.</summary>
+        public Vector3 Muzzle => _muzzles[_shooter].position;
+
+        public void Show(Tower tower)
+        {
+            if (_restPositions == null)
+            {
+                _restPositions = new Vector3[_aimers.Length];
+                for (int i = 0; i < _aimers.Length; i++) _restPositions[i] = _aimers[i].localPosition;
+            }
+            TowerId = tower.Id;
+            transform.SetPositionAndRotation(new Vector3(tower.Position.X, 0f, tower.Position.Y), Quaternion.identity);
+            _sinceShot = float.MaxValue;
+            _hasTarget = false;
+            // 쉴 때는 화면 앞쪽을 본다.
+            for (int i = 0; i < _aimers.Length; i++) _aimers[i].localRotation = Quaternion.Euler(0f, 180f, 0f);
+            Pose();
+        }
+
+        /// <summary>방향을 이어받는다(업그레이드로 모습이 바뀔 때).</summary>
+        public void FaceLike(TowerView other)
+        {
+            foreach (Transform aimer in _aimers) aimer.rotation = other._aimers[0].rotation;
+        }
+
+        public void AimAt(Vector3 point)
+        {
+            _target = point;
+            _hasTarget = true;
+        }
+
+        public void ClearAim() => _hasTarget = false;
+
+        /// <summary>한 발 쏜다. 궁수가 여럿이면 번갈아 쏜다.</summary>
+        public void Fire()
+        {
+            _sinceShot = 0f;
+            _snap = true;
+            _shooter = (_shooter + 1) % _aimers.Length;
+        }
+
+        public void Refresh(float deltaTime)
+        {
+            if (_sinceShot < 10f) _sinceShot += deltaTime;
+            if (_hasTarget)
+            {
+                foreach (Transform aimer in _aimers)
+                {
+                    Vector3 to = _target - aimer.position;
+                    to.y = 0f;
+                    if (to.sqrMagnitude < 1e-4f) continue;
+                    Quaternion wanted = Quaternion.LookRotation(to);
+                    aimer.rotation = _snap ? wanted : Quaternion.RotateTowards(aimer.rotation, wanted, TurnSpeed * deltaTime);
+                }
+                _snap = false;
+            }
+            Pose();
+        }
+
+        void Pose()
+        {
+            if (_arm != null)
+            {
+                // 빠르게 올려 쏘고 천천히 되감는다.
+                float raised = _sinceShot < ArmSwing
+                    ? _sinceShot / ArmSwing
+                    : 1f - Mathf.SmoothStep(0f, 1f, (_sinceShot - ArmSwing - 0.12f) / ArmReturn);
+                _arm.localRotation = Quaternion.Euler(_armSwingAngle * Mathf.Clamp01(raised), 0f, 0f);
+                _load.SetActive(_sinceShot > ArmSwing + ArmReturn);
+                float kick = Mathf.Clamp01(1f - _sinceShot / 0.3f);
+                _aimers[0].localPosition = _restPositions[0] + _aimers[0].localRotation * Vector3.back * (0.06f * kick);
+                return;
+            }
+            for (int i = 0; i < _aimers.Length; i++)
+            {
+                float kick = i == _shooter ? Mathf.Clamp01(1f - _sinceShot / ArcherRecoil) : 0f;
+                _aimers[i].localPosition = _restPositions[i] + _aimers[i].localRotation * new Vector3(0f, 0.05f * Mathf.Sin(kick * Mathf.PI), -0.10f * kick);
+            }
+        }
+    }
+}

@@ -1,0 +1,158 @@
+using MiniKingdom.Core;
+using UnityEngine;
+
+namespace MiniKingdom.Game
+{
+    /// <summary>적 한 마리의 겉모습: 걷기, 맞을 때 번쩍임, 쓰러짐, 성으로 사라짐.</summary>
+    public class EnemyView : MonoBehaviour
+    {
+        /// <summary>길 가운데에서 옆으로 벗어나는 최대 거리. 겉모습에만 쓴다.</summary>
+        public const float MaxSideOffset = 0.25f;
+        /// <summary>죽은 뒤 쓰러져서 뼈로 흩어지기까지의 시간.</summary>
+        public const float CollapseSeconds = 0.62f;
+        const float LeaveSeconds = 0.35f;
+        const float FlashSeconds = 0.09f;
+        const float FlinchSeconds = 0.18f;
+
+        static readonly int MoveState = Animator.StringToHash("Move");
+        static readonly int DeathState = Animator.StringToHash("Death");
+
+        enum Phase { Walking, Collapsing, Leaving }
+
+        [SerializeField] EnemyKind _kind;
+        [SerializeField] Transform _model;
+        [SerializeField] Animator _animator;
+        [SerializeField] SkinnedMeshRenderer _renderer;
+        [SerializeField] Material _material;
+        [SerializeField] Material _flashMaterial;
+        [Tooltip("걷기 동작을 1배속으로 틀 때 발이 땅을 미는 속도(월드 단위/초)")]
+        [SerializeField] float _strideSpeed = 1f;
+        [SerializeField] float _height = 0.75f;
+        [SerializeField] float _deathClipSeconds = 2f;
+
+        MapPath _path;
+        Phase _phase;
+        float _side;
+        float _speed;
+        float _phaseTime;
+        float _flash;
+        float _flinch;
+        float _playing;
+        Vector3 _modelScale;
+
+        public EnemyKind Kind => _kind;
+        public float Height => _height;
+        /// <summary>길 위의 계산 위치에서 겉모습이 벗어난 만큼.</summary>
+        public Vector3 VisualOffset { get; private set; }
+        /// <summary>쓰러지는 동작이나 성으로 들어가는 동작이 끝났다.</summary>
+        public bool Finished { get; private set; }
+        public bool Collapsed => Finished && _phase == Phase.Collapsing;
+
+        /// <summary>번호마다 늘 같은, -1~1에 고르게 퍼진 값.</summary>
+        public static float Spread(int id, int salt = 0) => Mathf.Repeat(id * 0.6180340f + salt * 0.7548777f, 1f) * 2f - 1f;
+
+        public void Show(Enemy enemy, MapPath path)
+        {
+            if (_modelScale == Vector3.zero) _modelScale = _model.localScale;
+            _path = path;
+            _phase = Phase.Walking;
+            _side = Spread(enemy.Id) * MaxSideOffset;
+            _speed = enemy.Def.Speed;
+            _phaseTime = _flash = _flinch = 0f;
+            _playing = -1f;
+            Finished = false;
+            _renderer.sharedMaterial = _material;
+            _model.localRotation = Quaternion.identity;
+            _model.localScale = _modelScale;
+            _animator.Play(MoveState, 0, 0.5f + 0.5f * Spread(enemy.Id, 1));
+            Walk(enemy.Distance);
+        }
+
+        /// <summary>살아 있는 적의 자리를 맞춘다. timeScale은 화면 배속, deltaTime은 배속을 곱한 시간.</summary>
+        public void Follow(Enemy enemy, float timeScale, float deltaTime)
+        {
+            Walk(enemy.Distance);
+            bool stunned = enemy.StunLeft > 0f;
+            SetPlaying(stunned ? 0f : timeScale * _speed * RoadShape.VisualPace(enemy.Distance) / _strideSpeed);
+            React(deltaTime, stunned ? Mathf.Sin(enemy.StunLeft * 22f) * 7f : 0f);
+        }
+
+        public void Hit()
+        {
+            _flash = FlashSeconds;
+            _flinch = FlinchSeconds;
+        }
+
+        /// <summary>그 자리에서 쓰러지기 시작한다.</summary>
+        public void Collapse()
+        {
+            _phase = Phase.Collapsing;
+            _phaseTime = 0f;
+            _flash = FlashSeconds;
+            _flinch = 0f;
+            _animator.CrossFadeInFixedTime(DeathState, 0.05f, 0);
+        }
+
+        /// <summary>길 끝을 지나 성문 안으로 작아지며 사라진다.</summary>
+        public void Leave()
+        {
+            _phase = Phase.Leaving;
+            _phaseTime = 0f;
+        }
+
+        /// <summary>전투에서 빠진 뒤의 동작을 진행한다.</summary>
+        public void Finish(float timeScale, float deltaTime)
+        {
+            _phaseTime += deltaTime;
+            if (_phase == Phase.Collapsing)
+            {
+                SetPlaying(timeScale * _deathClipSeconds / CollapseSeconds);
+                React(deltaTime, 0f);
+                Finished = _phaseTime >= CollapseSeconds;
+                return;
+            }
+            SetPlaying(timeScale * _speed / _strideSpeed);
+            Walk(_path.Length + _speed * _phaseTime);
+            React(deltaTime, 0f);
+            _model.localScale = _modelScale * Mathf.Clamp01(1f - _phaseTime / LeaveSeconds);
+            Finished = _phaseTime >= LeaveSeconds;
+        }
+
+        void Walk(float distance)
+        {
+            float shown = RoadShape.VisualDistance(distance);
+            Vector3 forward = RoadShape.DirectionAt(_path, shown);
+            Vector3 position = RoadShape.PointAt(_path, shown) + new Vector3(-forward.z, 0f, forward.x) * _side;
+            Vec2 actual = _path.PointAt(distance);
+            VisualOffset = position - new Vector3(actual.X, 0f, actual.Y);
+            transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward));
+        }
+
+        // 번쩍임, 움찔, 기절 흔들림
+        void React(float deltaTime, float sway)
+        {
+            if (_flash > 0f)
+            {
+                _flash -= deltaTime;
+                Material wanted = _flash > 0f ? _flashMaterial : _material;
+                if (_renderer.sharedMaterial != wanted) _renderer.sharedMaterial = wanted;
+            }
+            if (_flinch <= 0f && sway == 0f && _phase == Phase.Walking && _model.localScale == _modelScale)
+            {
+                _model.localRotation = Quaternion.identity;
+                return;
+            }
+            _flinch = Mathf.Max(0f, _flinch - deltaTime);
+            float bend = Mathf.Sin(_flinch / FlinchSeconds * Mathf.PI);
+            _model.localRotation = Quaternion.Euler(-16f * bend, 0f, sway);
+            _model.localScale = Vector3.Scale(_modelScale, new Vector3(1f + 0.10f * bend, 1f - 0.12f * bend, 1f + 0.10f * bend));
+        }
+
+        void SetPlaying(float speed)
+        {
+            if (Mathf.Approximately(speed, _playing)) return;
+            _playing = speed;
+            _animator.speed = speed;
+        }
+    }
+}

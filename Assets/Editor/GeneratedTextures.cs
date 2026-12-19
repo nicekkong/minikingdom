@@ -151,6 +151,28 @@ namespace MiniKingdom.EditorTools
             return Import(Save("soft_shadow", width, height, pixels), TextureWrapMode.Clamp, height, alpha: true);
         }
 
+        /// <summary>불이 난 자리: 가운데는 검게 그을리고 바깥은 주황으로 달아오른 원.</summary>
+        public static string BuildScorch()
+        {
+            const int size = 256;
+            var ember = new Color(1f, .46f, .08f);
+            var ash = new Color(.13f, .06f, .04f);
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + 0.5f) / size * 2f - 1f, dy = (y + 0.5f) / size * 2f - 1f;
+                float angle = Mathf.Atan2(dy, dx) / (2f * Mathf.PI) + 0.5f;
+                float edge = 0.90f + (Noise(angle * 12f, 0.5f, 12, 41) - 0.5f) * 0.18f;
+                float d = Mathf.Sqrt(dx * dx + dy * dy) / edge;
+                float cracks = Noise(dx * 5f + 20f, dy * 5f + 20f, 64, 43);
+                Color c = Color.Lerp(ash, ember, Mathf.Clamp01(Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.70f, .95f, d)) * 0.8f + (cracks - 0.5f) * 0.7f));
+                c.a = 0.72f * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.62f, 1f, d)));
+                pixels[y * size + x] = c;
+            }
+            return Import(Save("scorch", size, size, pixels), TextureWrapMode.Clamp, size, alpha: true);
+        }
+
         // ---- 공용 ----
 
         static string Save(string name, int width, int height, Color[] pixels)

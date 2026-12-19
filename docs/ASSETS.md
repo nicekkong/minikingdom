@@ -19,9 +19,9 @@ CC0는 출처 표시가 필수는 아니지만 크레딧에 Kay Lousberg를 적�
   - Tiles: `hex_grass.fbx`
   - Nature: `hills_A.fbx`, `hills_A_trees.fbx`, `hills_B_trees.fbx`, `hills_C_trees.fbx`, `mountain_A_grass_trees.fbx`, `mountain_B_grass_trees.fbx`, `rock_single_C.fbx`, `rock_single_D.fbx`, `rock_single_E.fbx`, `tree_single_A.fbx`, `tree_single_B.fbx`, `trees_A_large.fbx`, `trees_A_medium.fbx`, `trees_A_small.fbx`, `trees_B_large.fbx`, `trees_B_medium.fbx`, `trees_B_small.fbx`
   - Buildings: `building_castle_blue.fbx`, `building_grain.fbx`, `building_home_A_red.fbx`, `building_home_B_red.fbx`, `building_tower_A_blue.fbx`, `building_tower_A_green.fbx`, `building_tower_A_red.fbx`, `building_tower_A_yellow.fbx`, `building_tower_B_blue.fbx`, `building_tower_B_green.fbx`, `building_tower_B_red.fbx`, `building_tower_B_yellow.fbx`, `building_tower_base_blue.fbx`, `building_tower_base_green.fbx`, `building_tower_base_red.fbx`, `building_tower_base_yellow.fbx`, `building_tower_catapult_blue.fbx`, `building_tower_catapult_green.fbx`, `building_tower_catapult_red.fbx`, `building_tower_catapult_yellow.fbx`, `building_well_blue.fbx`, `building_windmill_red.fbx`, `fence_wood_straight.fbx`, `projectile_catapult.fbx`, `wall_straight_gate.fbx`
-  - Props: `barrel.fbx`, `crate_A_big.fbx`, `flag_red.fbx`, `resource_lumber.fbx`, `sack.fbx`, `wheelbarrow.fbx`
+  - Props: `barrel.fbx`, `crate_A_big.fbx`, `bucket_arrows.fbx`, `flag_blue.fbx`, `flag_green.fbx`, `flag_red.fbx`, `flag_yellow.fbx`, `resource_lumber.fbx`, `sack.fbx`, `wheelbarrow.fbx`
 - Skeletons: `Skeleton_Axe.fbx`, `Skeleton_Blade.fbx`, `Skeleton_Crossbow.fbx`, `Skeleton_Mage.fbx`, `Skeleton_Minion.fbx`, `Skeleton_Rogue.fbx`, `Skeleton_Shield_Large_A.fbx`, `Skeleton_Shield_Large_B.fbx`, `Skeleton_Shield_Small_A.fbx`, `Skeleton_Shield_Small_B.fbx`, `Skeleton_Staff.fbx`, `Skeleton_Warrior.fbx`, `skeleton_texture.png`
-- Adventurers: `arrow.fbx`, `rogue_texture.png`
+- Adventurers: `arrow.fbx`, `RogueHooded.fbx`(궁수 모습과 석궁), `rogue_texture.png`
 - Jua: `Jua-Regular.ttf`
 
 ## 코드로 만든 것
@@ -31,6 +31,8 @@ CC0는 출처 표시가 필수는 아니지만 크레딧에 Kay Lousberg를 적�
 | 파일 | 내용 |
 |---|---|
 | `meadow_palette.png` | KayKit `hexagons_medieval.png`(CC0)에서 잔디와 나뭇잎 칸의 색만 바꾼 것 |
-| `wood_planks.png`, `road.png`, `soft_shadow.png` | 나무, 길, 그림자 텍스처 (외부 그림 없음) |
-| `board_frame`, `board_shadow`, `road`, `table`, `die`, `meadow_details`, `cave_dark`, `flame` (`.asset`) | 판 테두리, 그림자 띠, 길, 탁자, 주사위, 꽃과 풀, 동굴 안쪽, 불꽃 모양 |
+| `wood_planks.png`, `road.png`, `soft_shadow.png`, `scorch.png` | 나무, 길, 그림자, 그을린 자리 텍스처 (외부 그림 없음) |
+| `board_frame`, `board_shadow`, `road`, `table`, `die`, `meadow_details`, `cave_dark`, `flame`, `bone`, `ground_quad` (`.asset`) | 판 테두리, 그림자 띠, 길, 탁자, 주사위, 꽃과 풀, 동굴 안쪽, 불꽃, 뼈, 바닥 사각형 모양 |
 | `skull.asset` | KayKit `Skeleton_Minion.fbx`(CC0)의 머리 부분만 떼어 낸 것 |
+
+`Assets/Prefabs/`의 파일은 `PrefabBuilder.Build`가 만든다. `Meshes/`의 메시는 위 KayKit 모델(CC0)을 합치고 단순하게 하거나 색표 위치만 바꾼 것이다.

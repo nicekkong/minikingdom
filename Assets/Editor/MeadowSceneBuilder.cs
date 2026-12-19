@@ -33,7 +33,7 @@ namespace MiniKingdom.EditorTools
         public static void Build()
         {
             _models = null; // 지난 실행 뒤에 파일이 더해졌을 수 있다
-            ArtImport.Run();
+            PrefabBuilder.Build();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             BuildLight();
@@ -45,7 +45,7 @@ namespace MiniKingdom.EditorTools
             BuildDetails();
             BuildTableProps();
             BuildCamera();
-            foreach (string name in new[] { "Enemies", "Towers", "Projectiles", "Fx" }) new GameObject(name);
+            BuildBattle();
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -148,6 +148,29 @@ namespace MiniKingdom.EditorTools
             return points.ToArray();
         }
 
+        // ---- 전투 ----
+
+        static void BuildBattle()
+        {
+            Transform Parent(string name) => new GameObject(name).transform;
+            Transform enemies = Parent("Enemies"), towers = Parent("Towers"), projectiles = Parent("Projectiles"), fx = Parent("Fx");
+
+            var bars = new GameObject("Health Bars", typeof(MeshFilter), typeof(MeshRenderer), typeof(HealthBars));
+            bars.transform.SetParent(fx, false);
+            var renderer = bars.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = ArtImport.LoadMaterial("HealthBar");
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+
+            var battle = new GameObject("Battle", typeof(BattleRunner), typeof(BattleViews));
+            PrefabBuilder.Assign(battle.GetComponent<BattleViews>(),
+                ("_runner", battle.GetComponent<BattleRunner>()), ("_camera", Camera.main), ("_bars", bars.GetComponent<HealthBars>()),
+                ("_enemyParent", enemies), ("_towerParent", towers), ("_projectileParent", projectiles), ("_fxParent", fx),
+                ("_enemyPrefabs", PrefabBuilder.Enemies()), ("_towerPrefabs", PrefabBuilder.Towers()),
+                ("_projectilePrefabs", PrefabBuilder.Projectiles()),
+                ("_firePrefab", PrefabBuilder.Load<FireView>("FirePatch")), ("_burstPrefab", PrefabBuilder.Load<BoneBurst>("BoneBurst")));
+        }
+
         // ---- 판, 길, 탁자 ----
 
         static void BuildBoard()
@@ -183,11 +206,11 @@ namespace MiniKingdom.EditorTools
             };
             Show(board, "Frame", BoardGeometry.Frame("board_frame", outline, profile, 1f / 8f), frameWood, 0f, castShadow: true);
 
-            Material shadow = Transparent(ArtImport.EnsureMaterial("SoftShadow", "Universal Render Pipeline/Unlit"), 2510);
+            Material shadow = ArtImport.Transparent(ArtImport.EnsureMaterial("SoftShadow", "Universal Render Pipeline/Unlit"), 2510);
             shadow.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(GeneratedTextures.BuildSoftShadow()));
             Show(board, "Contact Shadow", BoardGeometry.Skirt("board_shadow", outline, 0.40f, 0.95f, 0f), shadow, TableHeight + 0.01f, castShadow: false);
 
-            Material road = Transparent(ArtImport.EnsureLit("Road", GeneratedTextures.BuildRoad(Map.PathHalfWidth, RoadMeshHalfWidth)), 2520);
+            Material road = ArtImport.Transparent(ArtImport.EnsureLit("Road", GeneratedTextures.BuildRoad(Map.PathHalfWidth, RoadMeshHalfWidth)), 2520);
             Mesh roadMesh = BoardGeometry.Road("road", Map.Path, RoadMeshHalfWidth, extendStart: RoadShape.EntranceLength + 0.25f, extendEnd: 0.75f, height: 0f, uvLength: 4.8f);
             Show(board, "Road", roadMesh, road, RoadHeight, castShadow: false);
 
@@ -202,25 +225,6 @@ namespace MiniKingdom.EditorTools
                 r.sharedMaterial = ArtImport.GrassMaterial(tint);
                 r.shadowCastingMode = ShadowCastingMode.Off;
             }
-        }
-
-        static Material Transparent(Material material, int queue)
-        {
-            material.SetFloat("_Surface", 1f);
-            material.SetFloat("_Blend", 0f);
-            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            material.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
-            material.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
-            material.SetFloat("_BlendModePreserveSpecular", 0f);
-            material.SetFloat("_ZWrite", 0f);
-            material.SetOverrideTag("RenderType", "Transparent");
-            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            material.SetShaderPassEnabled("DepthOnly", false);
-            material.SetShaderPassEnabled("ShadowCaster", false);
-            material.renderQueue = queue;
-            material.SetFloat("_QueueOffset", queue - (int)RenderQueue.Transparent);
-            return material;
         }
 
         static void Show(Transform parent, string name, Mesh mesh, Material material, float height, bool castShadow)
