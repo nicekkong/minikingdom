@@ -81,7 +81,7 @@ namespace MiniKingdom.EditorTools
             importer.mipmapEnabled = mipmaps;
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.filterMode = mipmaps ? FilterMode.Trilinear : FilterMode.Bilinear;
-            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.textureCompression = TextureImporterCompression.CompressedHQ; // 안드로이드에서는 ASTC 4x4
             importer.maxTextureSize = 2048;
             var settings = new TextureImporterSettings();
             importer.ReadTextureSettings(settings);

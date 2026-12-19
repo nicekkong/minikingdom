@@ -20,6 +20,8 @@ namespace MiniKingdom.EditorTools
             ApplyPlayerSettings();
             ApplyInputSystem();
             ApplyBackButton();
+            ApplyNoAnalytics();
+            AppIcon.Apply();
             var high = EnsureUrpAsset("URP_High", msaa: 4, shadowResolution: 2048, shadowDistance: 40f, renderScale: 1f, softShadows: true);
             var low = EnsureUrpAsset("URP_Low", msaa: 1, shadowResolution: 1024, shadowDistance: 32f, renderScale: 0.8f, softShadows: false);
             AssignPipelines(high, low);
@@ -32,7 +34,7 @@ namespace MiniKingdom.EditorTools
         {
             var android = NamedBuildTarget.Android;
 
-            PlayerSettings.productName = "Mini Kingdom";
+            PlayerSettings.productName = Game.Strings.Title;
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.SetApplicationIdentifier(android, TemporaryAppId);
             PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
@@ -40,6 +42,10 @@ namespace MiniKingdom.EditorTools
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel29;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel36;
             PlayerSettings.Android.forceInternetPermission = false;
+            PlayerSettings.Android.useCustomKeystore = false; // 맛보기 단계는 디버그 키로 서명한다
+            PlayerSettings.SetStaticBatchingForPlatform(BuildTarget.Android, true); // 판은 움직이지 않는다
+            PlayerSettings.SetManagedStrippingLevel(android, ManagedStrippingLevel.Low);
+            PlayerSettings.enableFrameTimingStats = false; // 부하 버전에서만 켠다
 
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
@@ -69,6 +75,16 @@ namespace MiniKingdom.EditorTools
             var so = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
             SerializedProperty property = so.FindProperty("androidPredictiveBackSupport");
             if (property == null) { Debug.LogError("[MK] androidPredictiveBackSupport 속성을 찾지 못했다."); return; }
+            property.boolValue = false;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // 기기 정보를 Unity로 보내지 않는다. 코드에서 쓸 수 있는 속성이 없다.
+        static void ApplyNoAnalytics()
+        {
+            var so = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
+            SerializedProperty property = so.FindProperty("submitAnalytics");
+            if (property == null) { Debug.LogError("[MK] submitAnalytics 속성을 찾지 못했다."); return; }
             property.boolValue = false;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
@@ -128,6 +144,7 @@ namespace MiniKingdom.EditorTools
             {
                 QualitySettings.SetQualityLevel(i, false);
                 QualitySettings.renderPipeline = i == 0 ? low : high;
+                QualitySettings.vSyncCount = 0; // 켜면 GraphicsQuality가 정한 60fps가 무시된다
                 if (i > 0) continue;
                 // 글과 아이콘이 흐려지거나 관절이 찢어져 보이지 않게 한다.
                 QualitySettings.globalTextureMipmapLimit = 0;

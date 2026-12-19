@@ -12,7 +12,14 @@ namespace MiniKingdom.Game
         [Tooltip("Bloom을 끄는 볼륨. 낮은 화질에서만 켠다")]
         [SerializeField] Behaviour _noBloom;
 
+        /// <summary>안드로이드는 따로 정하지 않으면 30으로 묶는다. 120Hz 화면에서도 60으로 고르게 그린다.</summary>
+        internal const int FramesPerSecond = 60;
+
         bool _applied, _high;
+
+        // 화질 단계의 vSync는 모두 꺼 두어(ProjectSetup) 이 값이 그대로 쓰인다.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void SetFrameRate() => Application.targetFrameRate = FramesPerSecond;
 
         internal void Init(Behaviour noBloom) => _noBloom = noBloom;
 
