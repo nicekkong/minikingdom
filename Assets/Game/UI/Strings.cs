@@ -122,8 +122,10 @@ namespace MiniKingdom.Game
             {
                 "목표: 평균 58, 하위 1% 45 이상. 화면은 60fps로 묶여 있어요.",
                 "CPU와 GPU는 한 프레임에 일한 시간(ms)이에요. 16.7보다 작을수록 여유가 있어요.",
-                "이 화면을 사진으로 찍어 주세요.",
+                "이 화면을 캡처해 주세요. 앱을 닫을 때까지 그대로 있어요.",
             };
+
+            public static string Version(string version) => $"버전 {version}";
 
             public static string Progress(int index, int total, string name, bool measuring, int seconds, int enemies) =>
                 $"부하 시험 {index}/{total}: {name}, {(measuring ? "재는 중" : "준비 중")} {seconds}초, 적 {enemies}";

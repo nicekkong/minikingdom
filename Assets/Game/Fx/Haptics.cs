@@ -28,7 +28,7 @@ namespace MiniKingdom.Game
         static AndroidJavaClass _effects;
         static bool _searched, _hasStrength;
 
-        // 최소 버전이 API 29라 VibrationEffect(26)는 늘 있다. VIBRATE 권한은 편집기의 VibratePermission이 넣는다.
+        // 최소 버전이 API 29라 VibrationEffect(26)는 늘 있다. VIBRATE 권한은 편집기의 AndroidPermissions이 넣는다.
         static void Vibrate(int milliseconds, float strength)
         {
             try

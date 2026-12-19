@@ -1,47 +1,82 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
-using UnityEngine;
+using Debug = UnityEngine.Debug;
 
 namespace MiniKingdom.EditorTools
 {
-    /// <summary>폰에 넣을 APK를 만든다. 서명은 Unity의 디버그 키라 스토어에는 올릴 수 없다. 프로젝트 설정은 ProjectSetup이 정한 그대로 쓴다.</summary>
+    /// <summary>
+    /// 폰에 넣을 APK를 만든다. 서명은 Unity의 디버그 키라 스토어에는 올릴 수 없다.
+    /// 프로젝트 설정은 ProjectSetup이 정한 그대로 쓰고, 빌드하는 동안 바뀐 설정 파일은 실패해도 모두 되돌린다.
+    /// </summary>
     public static class BuildAndroid
     {
         const string GamePath = "Builds/minikingdom-stage1.apk", StressPath = "Builds/minikingdom-stress.apk";
-        const string SettingsPath = "ProjectSettings/ProjectSettings.asset";
+        const string TestResources = "Assets/Resources";
 
         [MenuItem("MiniKingdom/Build APK")]
-        public static void Apk() => Build(GamePath);
+        public static void Apk() => Build(GamePath, false);
 
-        /// <summary>프레임을 재는 부하 버전. 게임과 나란히 설치되게 이름과 앱 ID만 다르며, 끝나면 설정을 되돌린다.</summary>
+        /// <summary>프레임을 재는 부하 버전. 게임과 나란히 설치되게 이름과 앱 ID가 다르다.</summary>
         [MenuItem("MiniKingdom/Build Stress APK")]
-        public static void StressApk()
+        public static void StressApk() => Build(StressPath, true);
+
+        static void Build(string path, bool stress)
         {
-            string id = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android), name = PlayerSettings.productName;
+            string id = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android), name = PlayerSettings.productName, version = PlayerSettings.bundleVersion;
             bool timing = PlayerSettings.enableFrameTimingStats;
-            byte[] saved = File.ReadAllBytes(SettingsPath);
+            Dictionary<string, byte[]> saved = SettingsFiles().ToDictionary(file => file, File.ReadAllBytes);
+            bool hadResources = AssetDatabase.IsValidFolder(TestResources);
             try
             {
-                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, id + ".stress");
-                PlayerSettings.productName = name + " 부하 시험";
-                PlayerSettings.enableFrameTimingStats = true; // 개발용 빌드가 아니어도 CPU와 GPU 시간을 잴 수 있게 한다
-                Build(StressPath, "MK_STRESS");
+                PlayerSettings.bundleVersion = $"{version}-{Commit()}"; // 어느 코드로 만든 앱인지 폰에서 알 수 있게 한다
+                if (stress)
+                {
+                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, id + ".stress");
+                    PlayerSettings.productName = name + " 부하 시험";
+                    PlayerSettings.enableFrameTimingStats = true; // 개발용 빌드가 아니어도 CPU와 GPU 시간을 잴 수 있게 한다
+                }
+                Run(path, stress ? new[] { "MK_STRESS" } : new string[0]);
             }
             finally
             {
                 PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, id);
                 PlayerSettings.productName = name;
+                PlayerSettings.bundleVersion = version;
                 PlayerSettings.enableFrameTimingStats = timing;
+                // 성능 시험 패키지가 빌드하는 동안 잠깐 만드는 폴더. 빌드가 실패하면 스스로 치우지 못한다.
+                if (!hadResources) AssetDatabase.DeleteAsset(TestResources);
                 AssetDatabase.SaveAssets();
-                if (!File.ReadAllBytes(SettingsPath).SequenceEqual(saved)) File.WriteAllBytes(SettingsPath, saved);
+                foreach (KeyValuePair<string, byte[]> file in saved)
+                    if (!File.ReadAllBytes(file.Key).SequenceEqual(file.Value)) File.WriteAllBytes(file.Key, file.Value);
+                AssetDatabase.Refresh();
             }
         }
 
-        static void Build(string path, params string[] defines)
+        // URP는 빌드할 때마다 셰이더를 고르려고 자기 설정 파일에 계산 결과를 적는다. 우리가 정한 값은 아니므로 남기지 않는다.
+        static IEnumerable<string> SettingsFiles() => Directory.GetFiles("ProjectSettings", "*.asset").Concat(Directory.GetFiles("Assets/Settings", "*.asset"))
+            .Concat(new[] { "Assets/DefaultVolumeProfile.asset", "Assets/UniversalRenderPipelineGlobalSettings.asset" });
+
+        // 커밋하지 않은 변경이 있으면 끝에 +를 붙인다.
+        static string Commit() => Git("rev-parse --short HEAD") + (Git("status --porcelain") == "" ? "" : "+");
+
+        static string Git(string arguments)
+        {
+            using (Process git = Process.Start(new ProcessStartInfo("git", arguments) { RedirectStandardOutput = true, UseShellExecute = false }))
+            {
+                string output = git.StandardOutput.ReadToEnd().Trim();
+                git.WaitForExit();
+                if (git.ExitCode != 0) throw new BuildFailedException("[MK] git 실행 실패: " + arguments);
+                return output;
+            }
+        }
+
+        static void Run(string path, string[] defines)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             if (File.Exists(path)) File.Delete(path); // 실패했을 때 예전 파일을 새것으로 착각하지 않게 한다

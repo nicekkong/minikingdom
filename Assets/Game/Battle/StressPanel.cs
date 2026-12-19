@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace MiniKingdom.Game
 {
-    /// <summary>부하 시험의 진행 글과 마지막 결과 표. 사진으로 찍어 읽을 수 있게 크게 그린다.</summary>
+    /// <summary>부하 시험의 진행 글과 마지막 결과 표. 화면 캡처 한 장으로 읽을 수 있게 크게 그린다.</summary>
     public class StressPanel
     {
         const float NameWidth = 440f, CellWidth = 190f;
@@ -51,8 +51,8 @@ namespace MiniKingdom.Game
             back.GetComponent<Image>().color = new Color(.16f, .08f, .04f, 1f);
 
             Label(rect, 0f, 430f, 1760f, 64f, Cream, TextAlignmentOptions.Center).text = Strings.Stress.Title;
-            for (int i = 0; i < device.Count; i++) Label(rect, 0f, 340f - i * 50f, 1760f, 34f, Soft, TextAlignmentOptions.Center).text = device[i];
-            Row(rect, 190f, Strings.Stress.Columns, 34f, _ => Soft);
+            for (int i = 0; i < device.Count; i++) Label(rect, 0f, 355f - i * 46f, 1760f, 34f, Soft, TextAlignmentOptions.Center).text = device[i];
+            Row(rect, 180f, Strings.Stress.Columns, 34f, _ => Soft);
             for (int i = 0; i < results.Count; i++)
             {
                 StressMode.Result r = results[i];
@@ -61,7 +61,7 @@ namespace MiniKingdom.Game
                     r.Name, Number(r.Average), Number(r.Low), Number(r.Worst), StressMode.Number(r.Main), StressMode.Number(r.Render), StressMode.Number(r.Gpu),
                     r.ThermalBefore < 0 ? "-" : $"{r.ThermalBefore} > {r.ThermalAfter}",
                 };
-                Row(rect, 100f - i * 100f, cells, 46f, c => c == 1 ? r.Average >= WantedAverage ? Good : Bad : c == 2 ? r.Low >= WantedLow ? Good : Bad : Cream);
+                Row(rect, 90f - i * 100f, cells, 46f, c => c == 1 ? r.Average >= WantedAverage ? Good : Bad : c == 2 ? r.Low >= WantedLow ? Good : Bad : Cream);
             }
             for (int i = 0; i < Strings.Stress.Notes.Length; i++) Label(rect, 0f, -260f - i * 50f, 1760f, 32f, Soft, TextAlignmentOptions.Center).text = Strings.Stress.Notes[i];
         }

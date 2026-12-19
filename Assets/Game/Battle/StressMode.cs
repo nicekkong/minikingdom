@@ -7,8 +7,8 @@ using UnityEngine.Rendering;
 namespace MiniKingdom.Game
 {
     /// <summary>
-    /// 무거운 전투를 켜 둔 채 설정을 바꿔 가며 프레임을 재고, 끝나면 표를 화면에 남긴다.
-    /// 같은 내용을 기기 기록에도 적는다: adb logcat -s MK_STRESS
+    /// 무거운 전투를 켜 둔 채 설정을 바꿔 가며 프레임을 재고, 끝나면 앱을 닫을 때까지 표를 화면에 남긴다.
+    /// 컴퓨터에 연결했을 때를 위해 같은 내용을 기기 기록에도 적는다: adb logcat -s MK_STRESS
     /// </summary>
     [DefaultExecutionOrder(-20)] // 전투(-10)가 나아가기 전에 적을 채운다
     public class StressMode : MonoBehaviour
@@ -141,6 +141,7 @@ namespace MiniKingdom.Game
         {
             Done = true;
             _runner.Paused = true; // 사진을 찍는 동안 폰이 더 뜨거워지지 않게 한다
+            FindAnyObjectByType<GameFlow>().enabled = false; // 뒤로 가기를 눌러도 앱을 닫을 때까지 표가 남는다
             _panel.ShowTable(DeviceLines(), _results);
             Log("done");
         }
@@ -158,6 +159,7 @@ namespace MiniKingdom.Game
 
         static string[] DeviceLines() => new[]
         {
+            Strings.Stress.Version(Application.version),
             $"{SystemInfo.deviceModel} / {SystemInfo.graphicsDeviceName} / {SystemInfo.graphicsDeviceType}",
             string.Format(CultureInfo.InvariantCulture, "{0} x {1} / {2:0.#}Hz / {3}MB / {4}", Screen.width, Screen.height,
                 Screen.currentResolution.refreshRateRatio.value, SystemInfo.systemMemorySize, SystemInfo.operatingSystem),

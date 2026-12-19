@@ -464,14 +464,18 @@ namespace MiniKingdom.Game.Tests
         }
 
         [Test]
-        public void Android_manifest_gets_only_the_vibrate_permission()
+        public void Android_manifest_asks_to_vibrate_and_refuses_the_internet()
         {
-            var add = System.Type.GetType("MiniKingdom.EditorTools.VibratePermission, Assembly-CSharp-Editor", true)
-                .GetMethod("Add", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
-            var manifest = System.Xml.Linq.XDocument.Parse("<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"><application/></manifest>");
-            Assert.That(add.Invoke(null, new object[] { manifest }), Is.True);
-            Assert.That(add.Invoke(null, new object[] { manifest }), Is.False, "두 번 넣지 않는다");
-            Assert.That(manifest.Root.Elements("uses-permission").Single().FirstAttribute.Value, Is.EqualTo("android.permission.VIBRATE"));
+            var apply = System.Type.GetType("MiniKingdom.EditorTools.AndroidPermissions, Assembly-CSharp-Editor", true)
+                .GetMethod("Apply", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            var manifest = System.Xml.Linq.XDocument.Parse("<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"><uses-permission android:name=\"android.permission.INTERNET\"/><application/></manifest>");
+            for (int i = 0; i < 2; i++) apply.Invoke(null, new object[] { manifest });
+            System.Xml.Linq.XNamespace android = "http://schemas.android.com/apk/res/android", tools = "http://schemas.android.com/tools";
+            var permissions = manifest.Root.Elements("uses-permission").ToDictionary(e => (string)e.Attribute(android + "name"), e => (string)e.Attribute(tools + "node"));
+            Assert.That(permissions, Is.EqualTo(new Dictionary<string, string>
+            {
+                { "android.permission.VIBRATE", null }, { "android.permission.INTERNET", "remove" }, { "android.permission.ACCESS_NETWORK_STATE", "remove" },
+            }));
             Assert.That(UnityEditor.PlayerSettings.Android.forceInternetPermission, Is.False);
         }
 

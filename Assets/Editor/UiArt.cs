@@ -81,7 +81,12 @@ namespace MiniKingdom.EditorTools
             importer.mipmapEnabled = mipmaps;
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.filterMode = mipmaps ? FilterMode.Trilinear : FilterMode.Bilinear;
-            importer.textureCompression = TextureImporterCompression.CompressedHQ; // 안드로이드에서는 ASTC 4x4
+            importer.textureCompression = TextureImporterCompression.CompressedHQ;
+            // 크기가 4의 배수가 아니면 기본 형식(ETC2)으로는 압축되지 않는다. ASTC는 크기를 가리지 않고, 4x4면 눈으로 구별되지 않는다.
+            importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+            {
+                name = "Android", overridden = true, maxTextureSize = 2048, format = TextureImporterFormat.ASTC_4x4, compressionQuality = 100,
+            });
             importer.maxTextureSize = 2048;
             var settings = new TextureImporterSettings();
             importer.ReadTextureSettings(settings);

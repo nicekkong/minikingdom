@@ -43,9 +43,10 @@ namespace MiniKingdom.Game.PlayTests
                 Assert.That(r.Average, Is.GreaterThan(0f));
                 Assert.That(r.FewestEnemies, Is.GreaterThanOrEqualTo(82));
             }
-            yield return null;
+            for (int i = 0; i < 60; i++) yield return null;
             string[] shown = stress.GetComponentsInChildren<TMP_Text>().Select(t => t.text).ToArray();
-            Assert.That(shown, Does.Contain(Strings.Stress.Title).And.Contain(Strings.Stress.NoEnemyShadows).And.Contain(SystemInfo.deviceModel + " / " + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceType));
+            Assert.That(shown, Does.Contain(Strings.Stress.Title).And.Contain(Strings.Stress.NoEnemyShadows).And.Contain(SystemInfo.deviceModel + " / " + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceType).And.Contain(Strings.Stress.Version(Application.version)));
+            Assert.That(_flow.enabled, Is.False, "뒤로 가기로 표가 사라지지 않는다");
         }
     }
 }
