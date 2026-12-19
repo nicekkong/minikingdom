@@ -24,9 +24,12 @@ namespace MiniKingdom.EditorTools
 
         static readonly string[] LoopingClips = { "Walking", "Running" };
 
+        static int _reimported;
+
         [MenuItem("MiniKingdom/Import Art")]
         public static void Run()
         {
+            _reimported = 0;
             AssetDatabase.Refresh();
             foreach (string path in new[] { MedievalTexture, SkeletonTexture, RogueTexture }) ImportPalette(path);
             string meadowTexture = GeneratedTextures.BuildMeadowPalette(MedievalTexture, AverageLinearTint());
@@ -39,20 +42,28 @@ namespace MiniKingdom.EditorTools
             glow.EnableKeyword("_EMISSION");
             glow.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             glow.SetColor("_EmissionColor", new Color(1f, .75f, .1f) * 2f);
+            // 불꽃은 빛을 받지 않고 스스로 밝다. 1보다 조금 큰 값은 Bloom이 번지게 한다.
+            Material flame = EnsureMaterial("Flame", "Universal Render Pipeline/Unlit");
+            flame.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(SkeletonTexture));
+            flame.SetColor("_BaseColor", new Color(1.5f, 1.35f, 1.2f));
             Material adventurer = EnsureLit("Adventurer", RogueTexture);
             for (int i = 0; i < GrassTints.Length; i++)
                 EnsureLit($"Grass_{i + 1}", MedievalTexture).SetColor("_BaseColor", GrassTints[i]);
             AssetDatabase.SaveAssets();
 
             foreach (string path in ModelPaths(KayKitDir + "/Medieval")) ImportStaticModel(path, _ => medieval);
-            foreach (string path in ModelPaths(KayKitDir + "/Adventurers")) ImportStaticModel(path, _ => adventurer);
+            foreach (string path in ModelPaths(KayKitDir + "/Adventurers"))
+            {
+                if (IsCharacter(path)) ImportCharacter(path, _ => adventurer);
+                else ImportStaticModel(path, _ => adventurer);
+            }
             foreach (string path in ModelPaths(KayKitDir + "/Skeletons"))
             {
                 Func<string, Material> pick = name => name.IndexOf("glow", StringComparison.OrdinalIgnoreCase) >= 0 ? glow : skeleton;
                 if (IsCharacter(path)) ImportCharacter(path, pick);
                 else ImportStaticModel(path, pick);
             }
-            Debug.Log("[MK] ArtImport.Run 완료");
+            Debug.Log($"[MK] ArtImport.Run 완료 (다시 가져온 파일 {_reimported}개)");
         }
 
         public static Material GrassMaterial(int index) => LoadMaterial($"Grass_{index % GrassTints.Length + 1}");
@@ -97,7 +108,8 @@ namespace MiniKingdom.EditorTools
         static bool IsCharacter(string path)
         {
             string name = Path.GetFileNameWithoutExtension(path);
-            return name == "Skeleton_Minion" || name == "Skeleton_Rogue" || name == "Skeleton_Warrior" || name == "Skeleton_Mage";
+            return name == "Skeleton_Minion" || name == "Skeleton_Rogue" || name == "Skeleton_Warrior" || name == "Skeleton_Mage"
+                   || name == "RogueHooded";
         }
 
         static Color AverageLinearTint()
@@ -112,48 +124,56 @@ namespace MiniKingdom.EditorTools
             if (!File.Exists(path)) throw new FileNotFoundException("[MK] 텍스처가 없다: " + path);
             AssetDatabase.ImportAsset(path);
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            string before = EditorJsonUtility.ToJson(importer);
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.mipmapEnabled = true;
             importer.maxTextureSize = 1024;
-            SaveIfChanged(importer);
+            SaveIfChanged(importer, before);
         }
 
         static void ImportStaticModel(string path, Func<string, Material> pick)
         {
             var importer = (ModelImporter)AssetImporter.GetAtPath(path);
+            string before = EditorJsonUtility.ToJson(importer);
             importer.animationType = ModelImporterAnimationType.None;
             importer.importAnimation = false;
-            ApplyCommon(importer);
+            ApplyCommon(importer, before);
             RemapMaterials(importer, pick);
         }
 
         static void ImportCharacter(string path, Func<string, Material> pick)
         {
             var importer = (ModelImporter)AssetImporter.GetAtPath(path);
+            string before = EditorJsonUtility.ToJson(importer);
             importer.animationType = ModelImporterAnimationType.Generic;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             importer.importAnimation = true;
-            ApplyCommon(importer);
+            ApplyCommon(importer, before);
 
             ModelImporterClipAnimation[] clips = importer.defaultClipAnimations;
             if (clips.Length == 0) Debug.LogError("[MK] 동작을 찾지 못했다: " + path);
             foreach (ModelImporterClipAnimation clip in clips)
                 clip.loopTime = LoopingClips.Any(word => clip.name.Contains(word));
-            importer.clipAnimations = clips;
-            RemapMaterials(importer, pick);
+            bool clipsChanged = !HasSameLoops(importer.clipAnimations, clips);
+            if (clipsChanged) importer.clipAnimations = clips;
+            RemapMaterials(importer, pick, clipsChanged);
         }
 
-        static void ApplyCommon(ModelImporter importer)
+        static bool HasSameLoops(ModelImporterClipAnimation[] saved, ModelImporterClipAnimation[] wanted) =>
+            saved.Select(c => (c.name, c.loopTime)).SequenceEqual(wanted.Select(c => (c.name, c.loopTime)));
+
+        static void ApplyCommon(ModelImporter importer, string before)
         {
             importer.importCameras = false;
             importer.importLights = false;
             importer.importBlendShapes = false;
             importer.isReadable = false;
             importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
-            SaveIfChanged(importer);
+            SaveIfChanged(importer, before);
         }
 
-        static void RemapMaterials(ModelImporter importer, Func<string, Material> pick)
+        /// <summary>재질을 연결한다. 바뀐 것이 있거나 mustSave이면 저장하고 다시 가져온다.</summary>
+        static void RemapMaterials(ModelImporter importer, Func<string, Material> pick, bool mustSave = false)
         {
             // 이미 바꿔 건 재질은 모델 안에 남아 있지 않으므로 기존 연결 목록도 함께 본다.
             var names = new SortedSet<string>(StringComparer.Ordinal);
@@ -163,7 +183,7 @@ namespace MiniKingdom.EditorTools
                 if (id.type == typeof(Material)) names.Add(id.name);
             if (names.Count == 0) Debug.LogError("[MK] 재질을 찾지 못했다: " + importer.assetPath);
 
-            bool changed = false;
+            bool changed = mustSave;
             foreach (string name in names)
             {
                 var id = new AssetImporter.SourceAssetIdentifier(typeof(Material), name);
@@ -172,12 +192,20 @@ namespace MiniKingdom.EditorTools
                 importer.AddRemap(id, target);
                 changed = true;
             }
-            if (changed) importer.SaveAndReimport();
+            if (changed) Reimport(importer);
         }
 
-        static void SaveIfChanged(AssetImporter importer)
+        // 같은 값을 다시 넣어도 바뀐 것으로 표시되므로, 저장된 내용끼리 비교한다.
+        static void SaveIfChanged(AssetImporter importer, string before)
         {
-            if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+            if (EditorJsonUtility.ToJson(importer) != before) Reimport(importer);
+            else EditorUtility.ClearDirty(importer);
+        }
+
+        static void Reimport(AssetImporter importer)
+        {
+            importer.SaveAndReimport();
+            _reimported++;
         }
     }
 }

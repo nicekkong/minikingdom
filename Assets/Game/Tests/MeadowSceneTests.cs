@@ -60,6 +60,27 @@ namespace MiniKingdom.Game.Tests
                 Assert.That(GameObject.Find(name) != null, Is.True, name);
         }
 
+        [Test]
+        public void Road_mesh_follows_the_path_enemies_walk()
+        {
+            var road = GameObject.Find("Board/Road").GetComponent<MeshFilter>();
+            Vector3[] v = road.sharedMesh.vertices;
+            float covered = 0f;
+            Vector3 previous = Vector3.zero;
+            for (int i = 0; i < v.Length; i += 2)
+            {
+                Vector3 centre = road.transform.TransformPoint((v[i] + v[i + 1]) * 0.5f);
+                // 끝점 바깥으로 늘린 부분은 건너뛴다.
+                bool beforeStart = Vector3.Dot(centre - Ground(Map.Path.PointAt(0f)), Ground(Map.Path.DirectionAt(0f))) < 0f && i < v.Length / 4;
+                bool afterEnd = Vector3.Dot(centre - Ground(Map.Path.PointAt(Map.Path.Length)), Ground(Map.Path.DirectionAt(Map.Path.Length))) > 0f && i > v.Length * 3 / 4;
+                if (beforeStart || afterEnd) continue;
+                Assert.That(Map.Path.DistanceTo(new Vec2(centre.x, centre.z)), Is.LessThan(0.05f), centre.ToString());
+                if (covered > 0f || previous != Vector3.zero) covered += Vector3.Distance(previous, centre);
+                previous = centre;
+            }
+            Assert.That(covered, Is.EqualTo(Map.Path.Length).Within(0.3f), "길 전체를 덮어야 한다");
+        }
+
         [TestCase(16f / 9f)]
         [TestCase(20f / 9f)]
         public void Whole_road_and_castle_stay_between_hud_and_cards(float aspect)
@@ -75,6 +96,8 @@ namespace MiniKingdom.Game.Tests
             }
         }
 
+        static Vector3 Ground(Vec2 p) => new Vector3(p.X, 0f, p.Y);
+
         static IEnumerable<Vector3> RoadAndCastle()
         {
             for (float d = 0f; d <= Map.Path.Length; d += 0.25f)
@@ -85,12 +108,7 @@ namespace MiniKingdom.Game.Tests
                 yield return new Vector3(p.X, 0f, p.Y) - side;
             }
             Transform castle = GameObject.Find("Obstacles").transform.GetChild(0);
-            foreach (MeshFilter filter in castle.GetComponentsInChildren<MeshFilter>())
-            {
-                Bounds b = filter.sharedMesh.bounds;
-                yield return filter.transform.TransformPoint(new Vector3(b.center.x, b.max.y, b.center.z));
-                yield return filter.transform.TransformPoint(new Vector3(b.center.x, b.min.y, b.center.z));
-            }
+            foreach (Vector3 v in castle.GetComponentsInChildren<MeshFilter>().SelectMany(WorldVertices)) yield return v;
         }
 
         // 회전한 모델의 bounds는 실제보다 크므로 꼭짓점으로 잰다.

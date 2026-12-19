@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using MiniKingdom.Core;
+using MiniKingdom.Game;
 using UnityEditor;
 using UnityEngine;
 
@@ -141,10 +142,8 @@ namespace MiniKingdom.EditorTools
 
         static Vector2 Extended(MapPath path, float d)
         {
-            Vec2 p = path.PointAt(d);
-            float beyond = d < 0f ? d : Mathf.Max(0f, d - path.Length);
-            if (beyond != 0f) p += path.DirectionAt(d) * beyond;
-            return new Vector2(p.X, p.Y);
+            Vector3 p = RoadShape.PointAt(path, d);
+            return new Vector2(p.x, p.z);
         }
 
         // ---- 탁자 ----
@@ -206,6 +205,38 @@ namespace MiniKingdom.EditorTools
             if (value >= 2) { yield return new Vector2(1, 1); yield return new Vector2(-1, -1); }
             if (value >= 4) { yield return new Vector2(1, -1); yield return new Vector2(-1, 1); }
             if (value == 6) { yield return new Vector2(0, 1); yield return new Vector2(0, -1); }
+        }
+
+        // ---- 불꽃 ----
+
+        /// <summary>
+        /// 높이 1인 각진 불꽃. 색은 해골 색표의 노랑-주황 칸에서 아래가 밝고 끝이 붉게 가져온다.
+        /// </summary>
+        public static Mesh Flame(string name)
+        {
+            const int sides = 6;
+            const float u = .17f;
+            // 높이, 반지름, 끝이 휘는 정도, 색표의 세로 위치
+            var rings = new[]
+            {
+                new Vector4(0f, .13f, 0f, .235f), new Vector4(.16f, .24f, 0f, .215f), new Vector4(.40f, .21f, .02f, .165f),
+                new Vector4(.68f, .10f, .07f, .12f), new Vector4(1f, 0f, .02f, .075f),
+            };
+            var b = new MeshBuffer();
+            for (int r = 0; r + 1 < rings.Length; r++)
+            for (int i = 0; i < sides; i++)
+            {
+                Vector4 low = rings[r], high = rings[r + 1];
+                Vector2 lowUv = new Vector2(u, low.w), highUv = new Vector2(u, high.w);
+                b.Quad(OnRing(low, i, r), OnRing(high, i, r + 1), OnRing(high, i + 1, r + 1), OnRing(low, i + 1, r), lowUv, highUv, highUv, lowUv);
+            }
+            return b.Save(name);
+
+            Vector3 OnRing(Vector4 ring, int i, int level)
+            {
+                float angle = (i + level * 0.5f) * 2f * Mathf.PI / sides;
+                return new Vector3(Mathf.Cos(angle) * ring.y + ring.z, ring.x, Mathf.Sin(angle) * ring.y);
+            }
         }
 
         // ---- 메시 저장 ----

@@ -23,6 +23,7 @@ namespace MiniKingdom.EditorTools
         const float TableHeight = -0.75f;
         const float RoadHeight = 0.015f;
         const float RoadMeshHalfWidth = 0.60f; // 길 절반 폭 0.45에 부드러운 가장자리를 더한 값
+        const int EntranceRow = 2;
         const float CastleScale = 1.06f;
         const float CastleHeight = 3.98f;
 
@@ -31,6 +32,7 @@ namespace MiniKingdom.EditorTools
         [MenuItem("MiniKingdom/Build Meadow Scene")]
         public static void Build()
         {
+            _models = null; // 지난 실행 뒤에 파일이 더해졌을 수 있다
             ArtImport.Run();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -39,6 +41,7 @@ namespace MiniKingdom.EditorTools
             BuildBoard();
             BuildObstacles();
             BuildScenery();
+            BuildEntrance();
             BuildDetails();
             BuildTableProps();
             BuildCamera();
@@ -138,7 +141,8 @@ namespace MiniKingdom.EditorTools
             }
             Vec2 castle = Map.Obstacles[0].Center;
             float r = Map.Obstacles[0].Radius;
-            points.Add(new Vector3(castle.X, CastleHeight * CastleScale + 0.1f, castle.Y));
+            foreach (float side in new[] { -0.35f, 0.35f })
+                points.Add(new Vector3(castle.X + side, CastleHeight * CastleScale + 0.1f, castle.Y + 0.35f));
             points.Add(new Vector3(castle.X + r, 0f, castle.Y - r));
             points.Add(new Vector3(castle.X + r, 2f, castle.Y));
             return points.ToArray();
@@ -153,19 +157,18 @@ namespace MiniKingdom.EditorTools
             for (int row = -3; row <= 3; row++)
             {
                 bool odd = row % 2 != 0;
-                for (int column = odd ? -5 : -4; column <= 4; column++)
+                int first = odd || row == EntranceRow ? -5 : -4; // 적이 나오는 동굴이 설 자리로 한 칸을 더 둔다
+                for (int column = first; column <= 4; column++)
                 {
                     float x = column * MeadowVillage.TileWidth + (odd ? MeadowVillage.TileWidth * 0.5f : 0f);
                     float z = row * MeadowVillage.RowHeight;
                     centres.Add(new Vector2(x, z));
-                    GameObject tile = Place(board, "hex_grass", x, z, 0f, 1f);
-                    foreach (Renderer r in tile.GetComponentsInChildren<Renderer>())
-                    {
-                        r.sharedMaterial = ArtImport.GrassMaterial(Math.Abs(column * 5 + row * 7 + column * row));
-                        r.shadowCastingMode = ShadowCastingMode.Off;
-                    }
+                    GrassTile(board, x, z, Math.Abs(column * 5 + row * 7 + column * row));
                 }
             }
+
+            Material caveDark = ArtImport.EnsureMaterial("CaveDark", "Universal Render Pipeline/Unlit");
+            caveDark.SetColor("_BaseColor", new Color(.035f, .022f, .03f));
 
             string wood = GeneratedTextures.BuildWood();
             Material tableWood = ArtImport.EnsureLit("TableWood", wood, 0.28f);
@@ -185,10 +188,20 @@ namespace MiniKingdom.EditorTools
             Show(board, "Contact Shadow", BoardGeometry.Skirt("board_shadow", outline, 0.40f, 0.95f, 0f), shadow, TableHeight + 0.01f, castShadow: false);
 
             Material road = Transparent(ArtImport.EnsureLit("Road", GeneratedTextures.BuildRoad(Map.PathHalfWidth, RoadMeshHalfWidth)), 2520);
-            Mesh roadMesh = BoardGeometry.Road("road", Map.Path, RoadMeshHalfWidth, extendStart: 1f, extendEnd: 0.75f, height: 0f, uvLength: 4.8f);
+            Mesh roadMesh = BoardGeometry.Road("road", Map.Path, RoadMeshHalfWidth, extendStart: RoadShape.EntranceLength + 0.25f, extendEnd: 0.75f, height: 0f, uvLength: 4.8f);
             Show(board, "Road", roadMesh, road, RoadHeight, castShadow: false);
 
             Show(board, "Table", BoardGeometry.Table("table", 60f, 16f), tableWood, TableHeight, castShadow: false);
+        }
+
+        static void GrassTile(Transform board, float x, float z, int tint)
+        {
+            GameObject tile = Place(board, "hex_grass", x, z, 0f, 1f);
+            foreach (Renderer r in tile.GetComponentsInChildren<Renderer>())
+            {
+                r.sharedMaterial = ArtImport.GrassMaterial(tint);
+                r.shadowCastingMode = ShadowCastingMode.Off;
+            }
         }
 
         static Material Transparent(Material material, int queue)
@@ -314,9 +327,7 @@ namespace MiniKingdom.EditorTools
             Place(parent, "trees_B_large", 7.0f, 5.50f, 60f, 0.95f);
             Place(parent, "hills_C_trees", 9.0f, 5.45f, 200f, 1.0f);
 
-            // 왼쪽: 적이 들어오는 성문
-            Vec2 entry = Map.Path.PointAt(0f);
-            Place(parent, "wall_straight_gate", entry.X - 0.55f, entry.Y, 90f, 1f);
+            // 왼쪽
             Place(parent, "trees_B_small", -9.1f, 1.75f, 0f, 1.0f);
             Place(parent, "hills_C_trees", -9.1f, -1.75f, 90f, 0.95f);
             Place(parent, "rock_single_E", -8.5f, 0.2f, 40f, 1.5f);
@@ -342,6 +353,67 @@ namespace MiniKingdom.EditorTools
             MakeStatic(parent.gameObject);
         }
 
+        // ---- 적이 나오는 동굴 ----
+
+        /// <summary>바위산에 난 어두운 아치. 화면 쪽으로 비스듬히 돌려 세워 구멍이 보이고, 위에 큰 해골과 붉은 깃발, 횃불을 단다.</summary>
+        static void BuildEntrance()
+        {
+            var parent = new GameObject("Entrance").transform;
+            Vector3 mouth = RoadShape.PointAt(Map.Path, -RoadShape.EntranceLength);
+            Vector3 outward = RoadShape.DirectionAt(Map.Path, -RoadShape.EntranceLength, 0.05f);
+            parent.SetPositionAndRotation(mouth, Quaternion.LookRotation(outward));
+
+            GameObject arch = Place(parent, "wall_straight_gate", 0f, -0.28f, 0f, 1.12f);
+            PrefabUtility.UnpackPrefabInstance(arch, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            foreach (Transform door in arch.transform.Cast<Transform>().ToArray()) UnityEngine.Object.DestroyImmediate(door.gameObject);
+
+            var dark = new BoardGeometry.MeshBuffer();
+            dark.Quad(new Vector3(.62f, 0f, 0f), new Vector3(.62f, 1.06f, 0f), new Vector3(-.62f, 1.06f, 0f), new Vector3(-.62f, 0f, 0f), Black, Black, Black, Black);
+            Attach(parent, "Darkness", dark.Save("cave_dark"), "CaveDark", new Vector3(0f, 0f, -0.30f), Quaternion.identity, Vector3.one);
+
+            Attach(parent, "Skull", SkullMesh(), "Skeleton", new Vector3(0f, 1.12f, 0.16f), Quaternion.Euler(-28f, 0f, 0f), Vector3.one * 0.62f);
+
+            Mesh flame = BoardGeometry.Flame("flame");
+            foreach (float side in new[] { -1f, 1f })
+            {
+                Place(parent, "flag_red", side * 0.86f, 0.06f, 90f, 2.9f).transform.localPosition += Vector3.up * 1.02f;
+                GameObject torch = Place(parent, "barrel", side * 0.77f, 0.25f, 0f, 1.3f);
+                Attach(parent, "Flame", flame, "Flame", torch.transform.localPosition + Vector3.up * 0.24f, Quaternion.Euler(0f, side * 50f, 0f), new Vector3(.58f, .52f, .58f));
+            }
+
+            // 아치 뒤와 옆을 바위로 메워 산에 뚫린 굴처럼 보이게 한다.
+            Place(parent, "mountain_A_grass_trees", -0.25f, -1.35f, 100f, 0.9f);
+            Place(parent, "rock_single_E", 1.22f, -0.30f, 30f, 2.6f);
+            Place(parent, "rock_single_E", -1.22f, -0.35f, 200f, 2.8f);
+            MakeStatic(parent.gameObject);
+        }
+
+        static void Attach(Transform parent, string name, Mesh mesh, string material, Vector3 at, Quaternion rotation, Vector3 scale)
+        {
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = at;
+            go.transform.localRotation = rotation;
+            go.transform.localScale = scale;
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            go.GetComponent<MeshRenderer>().sharedMaterial = ArtImport.LoadMaterial(material);
+        }
+
+        /// <summary>해골 병사의 머리만 떼어 낸 모양. 원점은 턱 아래다.</summary>
+        static Mesh SkullMesh()
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(ArtImport.KayKitDir + "/Skeletons/Skeleton_Minion.fbx");
+            GameObject model = UnityEngine.Object.Instantiate(asset);
+            foreach (Renderer part in model.GetComponentsInChildren<Renderer>())
+                if (!part.name.EndsWith("_Head") && !part.name.EndsWith("_Jaw")) UnityEngine.Object.DestroyImmediate(part.gameObject);
+            var root = new GameObject();
+            model.transform.SetParent(root.transform, false);
+            model.transform.localPosition = new Vector3(0f, -1.19f, 0f);
+            Mesh mesh = MeshBaker.Combine(GeneratedTextures.Dir + "/skull.asset", root, out _);
+            UnityEngine.Object.DestroyImmediate(root);
+            return mesh;
+        }
+
         // ---- 꽃, 풀잎, 조약돌 ----
 
         // 색표에서 쓰는 칸(UV)
@@ -350,6 +422,7 @@ namespace MiniKingdom.EditorTools
         static readonly Vector2 White = new Vector2(.1875f, .97f);
         static readonly Vector2 Yellow = new Vector2(.4375f, .73f);
         static readonly Vector2 Coral = new Vector2(.9375f, .46f);
+        static readonly Vector2 Black = new Vector2(.0625f, .80f);
         static readonly Vector2 Stone = new Vector2(.3125f, .45f);
 
         static void BuildDetails()
@@ -384,7 +457,9 @@ namespace MiniKingdom.EditorTools
         {
             var at = new Vec2(p.x, p.y);
             if (Mathf.Abs(p.x) > 9f - 0.2f && Mathf.Abs(Mathf.Repeat(p.y / MeadowVillage.RowHeight + 0.5f, 2f) - 1.5f) > 0.3f) return false;
+            Vector3 mouth = RoadShape.PointAt(Map.Path, -RoadShape.EntranceLength);
             return Map.Path.DistanceTo(at) > RoadMeshHalfWidth + 0.06f
+                   && Vector2.Distance(p, new Vector2(mouth.x, mouth.z)) > 1.3f
                    && Map.Obstacles.All(o => Vec2.Distance(o.Center, at) > o.Radius + 0.05f);
         }
 
@@ -441,8 +516,8 @@ namespace MiniKingdom.EditorTools
             var parent = new GameObject("Table Props").transform;
             Mesh die = BoardGeometry.Die("die", White, new Vector2(.8125f, .40f));
             Material material = ArtImport.LoadMaterial("Medieval");
-            Die(parent, die, material, new Vector2(-11.6f, 3.1f), 0.95f, Quaternion.Euler(0f, 24f, 0f));
-            Die(parent, die, material, new Vector2(-12.3f, 4.75f), 0.95f, Quaternion.Euler(90f, -38f, 0f));
+            Die(parent, die, material, new Vector2(-11.5f, 0.7f), 0.95f, Quaternion.Euler(0f, 24f, 0f));
+            Die(parent, die, material, new Vector2(-12.7f, 2.2f), 0.95f, Quaternion.Euler(90f, -38f, 0f));
 
             // 아직 놓지 않은 여분 타일
             for (int i = 0; i < 3; i++)

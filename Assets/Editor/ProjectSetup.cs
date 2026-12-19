@@ -19,8 +19,8 @@ namespace MiniKingdom.EditorTools
         {
             ApplyPlayerSettings();
             ApplyInputSystem();
-            var high = EnsureUrpAsset("URP_High", msaa: 4, shadowResolution: 2048, shadowDistance: 40f, renderScale: 1f);
-            var low = EnsureUrpAsset("URP_Low", msaa: 1, shadowResolution: 1024, shadowDistance: 20f, renderScale: 0.75f);
+            var high = EnsureUrpAsset("URP_High", msaa: 4, shadowResolution: 2048, shadowDistance: 40f, renderScale: 1f, softShadows: true);
+            var low = EnsureUrpAsset("URP_Low", msaa: 1, shadowResolution: 1024, shadowDistance: 20f, renderScale: 0.75f, softShadows: false);
             AssignPipelines(high, low);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -62,7 +62,7 @@ namespace MiniKingdom.EditorTools
             }
         }
 
-        static UniversalRenderPipelineAsset EnsureUrpAsset(string name, int msaa, int shadowResolution, float shadowDistance, float renderScale)
+        static UniversalRenderPipelineAsset EnsureUrpAsset(string name, int msaa, int shadowResolution, float shadowDistance, float renderScale, bool softShadows)
         {
             if (!AssetDatabase.IsValidFolder(SettingsDir)) AssetDatabase.CreateFolder("Assets", "Settings");
 
@@ -91,10 +91,21 @@ namespace MiniKingdom.EditorTools
             asset.mainLightShadowmapResolution = shadowResolution;
             asset.shadowDistance = shadowDistance;
             asset.renderScale = renderScale;
+            SetSoftShadows(asset, softShadows);
             EditorUtility.SetDirty(asset);
             AssetDatabase.SaveAssetIfDirty(renderer);
             AssetDatabase.SaveAssetIfDirty(asset);
             return asset;
+        }
+
+        // 부드러운 그림자 설정은 코드에서 쓸 수 있는 속성이 없어 저장된 값을 직접 바꾼다.
+        static void SetSoftShadows(UniversalRenderPipelineAsset asset, bool enabled)
+        {
+            var so = new SerializedObject(asset);
+            SerializedProperty property = so.FindProperty("m_SoftShadowsSupported");
+            if (property == null) { Debug.LogError("[MK] m_SoftShadowsSupported 속성을 찾지 못했다."); return; }
+            property.boolValue = enabled;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         // 가장 낮은 품질 단계만 Low, 나머지는 High를 쓴다.
