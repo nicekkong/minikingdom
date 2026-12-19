@@ -17,6 +17,7 @@ namespace MiniKingdom.EditorTools
     {
         public const string ScenePath = "Assets/Scenes/Meadow.unity";
         const string VolumePath = "Assets/Settings/MeadowVolume.asset";
+        const string NoBloomPath = "Assets/Settings/NoBloomVolume.asset";
 
         const float CameraPitch = 54f;
         const float CameraFieldOfView = 32f;
@@ -77,12 +78,7 @@ namespace MiniKingdom.EditorTools
 
         static void BuildVolume()
         {
-            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumePath);
-            if (profile == null)
-            {
-                profile = ScriptableObject.CreateInstance<VolumeProfile>();
-                AssetDatabase.CreateAsset(profile, VolumePath);
-            }
+            VolumeProfile profile = Profile(VolumePath);
             var bloom = Effect<Bloom>(profile);
             bloom.threshold.Override(1.0f);
             bloom.intensity.Override(0.35f);
@@ -101,6 +97,26 @@ namespace MiniKingdom.EditorTools
             var volume = new GameObject("Post Processing").AddComponent<Volume>();
             volume.isGlobal = true;
             volume.sharedProfile = profile;
+
+            // 낮은 화질에서만 켜져 Bloom을 덮어쓴다.
+            VolumeProfile plain = Profile(NoBloomPath);
+            Effect<Bloom>(plain).intensity.Override(0f);
+            EditorUtility.SetDirty(plain);
+            var noBloom = new GameObject("No Bloom").AddComponent<Volume>();
+            noBloom.isGlobal = true;
+            noBloom.priority = 1f;
+            noBloom.sharedProfile = plain;
+            noBloom.enabled = false;
+            PrefabBuilder.Assign(volume.gameObject.AddComponent<GraphicsQuality>(), ("_noBloom", noBloom));
+        }
+
+        static VolumeProfile Profile(string path)
+        {
+            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+            if (profile != null) return profile;
+            profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profile, path);
+            return profile;
         }
 
         static T Effect<T>(VolumeProfile profile) where T : VolumeComponent

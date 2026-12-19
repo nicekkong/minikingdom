@@ -18,6 +18,7 @@ namespace MiniKingdom.Game
         Vector3[] _velocities;
         Vector3[] _spins;
         float _age;
+        int _count; // 이번에 쓰는 조각 수. 낮은 화질에서는 절반이다.
 
         public bool Finished => _age >= Seconds;
 
@@ -36,10 +37,12 @@ namespace MiniKingdom.Game
             Prepare();
             _age = 0f;
             transform.SetPositionAndRotation(position, rotation);
-            _roguePiece.SetActive(kind == EnemyKind.Rogue);
+            _count = GameSettings.HighQuality ? _pieces.Length : _pieces.Length / 2;
             for (int i = 0; i < _pieces.Length; i++)
+                _pieces[i].gameObject.SetActive(i < _count && (_pieces[i].gameObject != _roguePiece || kind == EnemyKind.Rogue));
+            for (int i = 0; i < _count; i++)
             {
-                float angle = (i + 0.5f * EnemyView.Spread(seed, i)) * 2f * Mathf.PI / _pieces.Length;
+                float angle = (i + 0.5f * EnemyView.Spread(seed, i)) * 2f * Mathf.PI / _count;
                 float speed = 0.9f + 0.35f * EnemyView.Spread(seed, i + 7);
                 _velocities[i] = new Vector3(Mathf.Cos(angle) * speed, 2.2f + 0.6f * EnemyView.Spread(seed, i + 13), Mathf.Sin(angle) * speed);
                 _spins[i] = new Vector3(420f * EnemyView.Spread(seed, i + 3), 300f * EnemyView.Spread(seed, i + 5), 380f);
@@ -51,7 +54,7 @@ namespace MiniKingdom.Game
         {
             _age += deltaTime;
             float size = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ShrinkFrom, Seconds, _age));
-            for (int i = 0; i < _pieces.Length; i++)
+            for (int i = 0; i < _count; i++)
             {
                 Vector3 v = _velocities[i];
                 float height = Mathf.Max(0.03f, 0.18f + v.y * _age - 0.5f * Gravity * _age * _age);

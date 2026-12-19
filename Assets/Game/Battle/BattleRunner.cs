@@ -43,6 +43,19 @@ namespace MiniKingdom.Game
             }
         }
 
+        /// <summary>이번 전투를 시작할 때의 목숨.</summary>
+        public int StartLives
+        {
+            get
+            {
+                if (_battle == null) Restart();
+                return _config.StartLives;
+            }
+        }
+
+        /// <summary>이번 전투에서 쓰러뜨린 적의 수.</summary>
+        public int Kills { get; private set; }
+
         /// <summary>배속. 1 또는 2.</summary>
         public int Speed
         {
@@ -77,6 +90,14 @@ namespace MiniKingdom.Game
             _clock = new BattleClock();
             _events.Clear();
             Paused = false;
+            Speed = 1;
+            Kills = 0;
+        }
+
+        /// <summary>앱이 뒤로 가면 멈춘다. 돌아와도 저절로 다시 움직이지 않는다. 끝난 전투는 멈출 것이 없다.</summary>
+        public void HandleAppPause(bool paused)
+        {
+            if (paused && !Finished) Paused = true;
         }
 
         /// <summary>deltaTime초만큼 진행한다. Update가 매 프레임 부르며, 테스트와 화면 저장에서는 직접 부른다.</summary>
@@ -102,6 +123,7 @@ namespace MiniKingdom.Game
             battle.DrainEvents(_events);
             for (int i = 0; i < _events.Count; i++)
             {
+                if (_events[i].Type == BattleEventType.EnemyDied) Kills++;
                 OnBattleEvent?.Invoke(_events[i]);
                 if (_battle != battle) return false;
             }

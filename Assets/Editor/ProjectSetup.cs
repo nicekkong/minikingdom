@@ -19,8 +19,9 @@ namespace MiniKingdom.EditorTools
         {
             ApplyPlayerSettings();
             ApplyInputSystem();
+            ApplyBackButton();
             var high = EnsureUrpAsset("URP_High", msaa: 4, shadowResolution: 2048, shadowDistance: 40f, renderScale: 1f, softShadows: true);
-            var low = EnsureUrpAsset("URP_Low", msaa: 1, shadowResolution: 1024, shadowDistance: 20f, renderScale: 0.75f, softShadows: false);
+            var low = EnsureUrpAsset("URP_Low", msaa: 1, shadowResolution: 1024, shadowDistance: 32f, renderScale: 0.8f, softShadows: false);
             AssignPipelines(high, low);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -60,6 +61,16 @@ namespace MiniKingdom.EditorTools
                 prop.intValue = 1;
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
+        }
+
+        // 켜 두면 최신 안드로이드에서 뒤로 가기가 키 입력으로 오지 않을 수 있다. 게임이 직접 처리한다(GameFlow.Back).
+        static void ApplyBackButton()
+        {
+            var so = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
+            SerializedProperty property = so.FindProperty("androidPredictiveBackSupport");
+            if (property == null) { Debug.LogError("[MK] androidPredictiveBackSupport 속성을 찾지 못했다."); return; }
+            property.boolValue = false;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static UniversalRenderPipelineAsset EnsureUrpAsset(string name, int msaa, int shadowResolution, float shadowDistance, float renderScale, bool softShadows)
@@ -117,6 +128,10 @@ namespace MiniKingdom.EditorTools
             {
                 QualitySettings.SetQualityLevel(i, false);
                 QualitySettings.renderPipeline = i == 0 ? low : high;
+                if (i > 0) continue;
+                // 글과 아이콘이 흐려지거나 관절이 찢어져 보이지 않게 한다.
+                QualitySettings.globalTextureMipmapLimit = 0;
+                QualitySettings.skinWeights = SkinWeights.TwoBones;
             }
             QualitySettings.SetQualityLevel(current, false);
         }
