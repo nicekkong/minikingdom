@@ -16,6 +16,7 @@ namespace MiniKingdom.EditorTools
     {
         public const string FontPath = "Assets/Fonts/Jua SDF.asset";
         public const string OutlinePath = "Assets/Fonts/Jua SDF Outline.mat";
+        public const string ThickPath = "Assets/Fonts/Jua SDF Thick.mat";
         const string SourcePath = "Assets/Fonts/Jua-Regular.ttf";
         const string StringsPath = "Assets/Game/UI/Strings.cs";
         const string TmpDir = "Assets/TextMesh Pro";
@@ -36,8 +37,8 @@ namespace MiniKingdom.EditorTools
             Debug.Log($"[MK] UiFont.ImportEssentials 완료: {File.Exists(SettingsPath)}");
         }
 
-        /// <summary>글꼴과 테두리 재질을 만들고, 화면에 나오는 글자를 모두 미리 넣는다.</summary>
-        public static TMP_FontAsset Build(out Material outline)
+        /// <summary>글꼴과 재질을 만들고, 화면에 나오는 글자를 모두 미리 넣는다. thick은 제목 글자 뒤에 깔 굵은 글자다.</summary>
+        public static TMP_FontAsset Build(out Material outline, out Material thick)
         {
             var settings = AssetDatabase.LoadAssetAtPath<TMP_Settings>(SettingsPath);
             if (settings == null) throw new InvalidOperationException("[MK] 먼저 UiFont.ImportEssentials를 실행해야 한다.");
@@ -62,14 +63,7 @@ namespace MiniKingdom.EditorTools
                 EditorUtility.SetDirty(font);
             }
 
-            outline = AssetDatabase.LoadAssetAtPath<Material>(OutlinePath);
-            if (outline == null)
-            {
-                outline = new Material(font.material);
-                AssetDatabase.CreateAsset(outline, OutlinePath);
-            }
-            outline.shader = font.material.shader;
-            outline.SetTexture("_MainTex", font.atlasTexture);
+            outline = EnsureMaterial(OutlinePath, font);
             outline.EnableKeyword("OUTLINE_ON");
             outline.EnableKeyword("UNDERLAY_ON");
             outline.SetColor("_OutlineColor", new Color(.17f, .07f, .02f));
@@ -82,9 +76,27 @@ namespace MiniKingdom.EditorTools
             outline.SetFloat("_UnderlaySoftness", 0.15f);
             EditorUtility.SetDirty(outline);
 
+            thick = EnsureMaterial(ThickPath, font);
+            thick.SetFloat("_FaceDilate", 0.95f);
+            thick.SetFloat("_OutlineWidth", 0f);
+            EditorUtility.SetDirty(thick);
+
             UseOnlyJua(settings, font);
             AssetDatabase.SaveAssets();
             return font;
+        }
+
+        static Material EnsureMaterial(string path, TMP_FontAsset font)
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(font.material);
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.shader = font.material.shader;
+            material.SetTexture("_MainTex", font.atlasTexture);
+            return material;
         }
 
         /// <summary>Strings.cs의 따옴표 안 글자와 숫자, 기호.</summary>

@@ -234,6 +234,7 @@ namespace MiniKingdom.EditorTools
             public readonly BattleRunner Runner;
             public readonly PlacementController Placement;
             public readonly TowerMenu Menu;
+            public readonly GameFlow Flow;
             readonly BattleViews _views;
             readonly Hud _hud;
             readonly Camera _world, _ui;
@@ -249,6 +250,7 @@ namespace MiniKingdom.EditorTools
                 _hud = Object.FindAnyObjectByType<Hud>();
                 Placement = Object.FindAnyObjectByType<PlacementController>();
                 Menu = Object.FindAnyObjectByType<TowerMenu>();
+                Flow = Object.FindAnyObjectByType<GameFlow>();
                 _views.Connect();
                 if (gold > 0)
                 {
@@ -277,9 +279,8 @@ namespace MiniKingdom.EditorTools
                 canvas.worldCamera = _ui;
                 canvas.planeDistance = 10f;
                 canvas.scaleFactor = size.y / 1080f;
-                var safe = Object.FindAnyObjectByType<SafeArea>();
                 float notch = size.x * 9 > size.y * 17 ? 90f : 0f;
-                safe.Apply(new Rect(notch, 0f, size.x - notch, size.y), size);
+                foreach (SafeArea safe in Object.FindObjectsByType<SafeArea>(FindObjectsInactive.Include)) safe.Apply(new Rect(notch, 0f, size.x - notch, size.y), size);
                 Canvas.ForceUpdateCanvases();
             }
 
@@ -312,6 +313,22 @@ namespace MiniKingdom.EditorTools
                 }
             }
 
+            /// <summary>금화를 넉넉히 주고 이 타워들만으로 끝까지 싸운 뒤 결과 화면을 띄운다.</summary>
+            public void Finish((TowerKind kind, Vec2 at, Tier tier)[] towers)
+            {
+                BattleConfig slice = MeadowVillage.CreateSlice();
+                Runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, 5000, slice.StartLives));
+                foreach (var plan in towers) Build(plan.kind, plan.at, plan.tier);
+                while (!Runner.Finished)
+                {
+                    if (Runner.Battle.State != BattleState.Fighting) Runner.Battle.StartNextWave();
+                    Runner.Step(BattleClock.Step);
+                }
+                Run(GameFlow.ResultDelay);
+                Flow.Step(GameFlow.ResultDelay);
+                Flow.Sync(true);
+            }
+
             public void Save(string name)
             {
                 Runner.Step(0f);
@@ -319,6 +336,7 @@ namespace MiniKingdom.EditorTools
                 _hud.Refresh(0.4f);
                 Menu.Refresh();
                 foreach (TowerCard card in Object.FindObjectsByType<TowerCard>()) card.Refresh();
+                foreach (UiScreen screen in Object.FindObjectsByType<UiScreen>()) if (screen.IsOpen) screen.Show(true, true);
                 Canvas.ForceUpdateCanvases();
 
                 Color[] world = ReadLinear(_world, _size), ui = ReadLinear(_ui, _size);
@@ -346,6 +364,91 @@ namespace MiniKingdom.EditorTools
             }
         }
 
+        // ---- 시작, 일시정지, 설정, 확인, 결과 ----
+
+        /// <summary>screen_*.png. 화면은 실제 GameFlow가 정한 대로 띄운다.</summary>
+        [MenuItem("MiniKingdom/Capture Screens")]
+        public static void Screens()
+        {
+            GameSettings.UseKeys("capture."); // 저장된 설정과 상관없이 늘 같은 그림
+            try
+            {
+                foreach (Vector2Int size in Sizes) Screens(size);
+            }
+            finally
+            {
+                GameSettings.UseKeys(GameSettings.DefaultKeys);
+            }
+            Debug.Log("[MK] Capture.Screens 완료");
+        }
+
+        /// <summary>낮은 화질에서 본 전투. 그림자가 남아 있고 글이 또렷한지 본다.</summary>
+        [MenuItem("MiniKingdom/Capture Low Quality")]
+        public static void LowQuality()
+        {
+            int level = QualitySettings.GetQualityLevel();
+            GameSettings.UseKeys("capture.low.");
+            try
+            {
+                GameSettings.HighQuality = false;
+                using (var ui = new HudStage(Sizes[0]))
+                {
+                    Object.FindAnyObjectByType<GraphicsQuality>().Apply();
+                    ui.Build(TowerKind.Archer, new Vec2(-0.5f, 1.6f), Tier.Base);
+                    ui.Build(TowerKind.Catapult, new Vec2(2.2f, -1.0f), Tier.Base);
+                    ui.Runner.Battle.StartNextWave();
+                    ui.Run(11f);
+                    ui.Save("low_quality_1920x1080");
+                }
+            }
+            finally
+            {
+                GameSettings.DeleteAll();
+                GameSettings.UseKeys(GameSettings.DefaultKeys);
+                QualitySettings.SetQualityLevel(level, true);
+            }
+            Debug.Log("[MK] Capture.LowQuality 완료");
+        }
+
+        static void Screens(Vector2Int size)
+        {
+            string at = $"{size.x}x{size.y}";
+            using (var ui = new HudStage(size))
+            {
+                ui.Flow.Sync(true);
+                ui.Save("screen_start_" + at);
+                ui.Flow.StartBattle();
+                ui.Flow.Sync(true);
+                ui.Build(TowerKind.Archer, new Vec2(-0.5f, 1.6f), Tier.Base);
+                ui.Build(TowerKind.Catapult, new Vec2(2.2f, -1.0f), Tier.Base);
+                ui.Runner.Battle.StartNextWave();
+                ui.Run(11f);
+                ui.Flow.Back();
+                ui.Flow.Sync(false);
+                ui.Save("screen_pause_" + at);
+                ui.Flow.OpenSettings();
+                ui.Flow.Sync(false);
+                ui.Save("screen_settings_" + at);
+                ui.Flow.Back();
+                Object.FindAnyObjectByType<SettingsPanel>().Show(false, true);
+                Object.FindAnyObjectByType<ConfirmDialog>(FindObjectsInactive.Include).Ask(Strings.AskRestart, Strings.ProgressIsLost, Strings.Restart, null);
+                ui.Flow.Sync(false);
+                ui.Save("screen_confirm_" + at);
+            }
+            using (var ui = new HudStage(size))
+            {
+                ui.Flow.StartBattle();
+                ui.Finish(new[] { (TowerKind.Archer, new Vec2(-0.5f, 1.6f), Tier.FinalA), (TowerKind.Catapult, new Vec2(-2.0f, -1.0f), Tier.FinalB), (TowerKind.Catapult, new Vec2(2.2f, -1.0f), Tier.BranchA) });
+                ui.Save("screen_won_" + at);
+            }
+            using (var ui = new HudStage(size))
+            {
+                ui.Flow.StartBattle();
+                ui.Finish(new[] { (TowerKind.Archer, new Vec2(-0.5f, 1.6f), Tier.BranchA), (TowerKind.Archer, new Vec2(2.2f, -1.0f), Tier.Reinforced) });
+                ui.Save("screen_lost_" + at);
+            }
+        }
+
         // ---- 카드에 쓰는 타워 그림 ----
 
         /// <summary>타워 12개를 배경 없이 찍어 UI 그림으로 저장한다. UiBuilder.Build보다 먼저 한 번 실행한다.</summary>
@@ -354,29 +457,91 @@ namespace MiniKingdom.EditorTools
         {
             OpenStudio(out Transform stage);
             foreach (Transform child in stage) child.gameObject.SetActive(false);
+            Camera camera = PortraitCamera();
+            foreach (TowerView prefab in PrefabBuilder.Towers())
+            {
+                GameObject tower = Stand(stage, prefab.gameObject, Vector3.zero, 24f);
+                foreach (Transform part in tower.transform)
+                    if (part.name != "Body") part.localRotation = Quaternion.Euler(0f, 165f, 0f);
+                SavePortrait(camera, tower, $"{prefab.Kind}_{prefab.Tier}", 12f, 256);
+                Object.DestroyImmediate(tower);
+            }
+            AssetDatabase.Refresh();
+            Debug.Log("[MK] Capture.Portraits 완료");
+        }
+
+        static Camera PortraitCamera()
+        {
             Camera camera = Camera.main;
             camera.GetUniversalAdditionalCameraData().renderPostProcessing = false;
             camera.GetUniversalAdditionalCameraData().renderShadows = false;
             camera.transform.rotation = Quaternion.Euler(26f, 0f, 0f);
             camera.fieldOfView = 20f;
             Directory.CreateDirectory(UiArt.PortraitDir);
-            foreach (TowerView prefab in PrefabBuilder.Towers())
+            return camera;
+        }
+
+        static void SavePortrait(Camera camera, GameObject subject, string name, float distance, int outputSize)
+        {
+            Renderer[] parts = subject.GetComponentsInChildren<Renderer>();
+            Bounds bounds = parts[0].bounds;
+            foreach (Renderer part in parts) bounds.Encapsulate(part.bounds);
+            camera.transform.position = bounds.center - camera.transform.forward * distance;
+            File.WriteAllBytes($"{UiArt.PortraitDir}/{name}.png", Cutout(camera, outputSize * 4, outputSize));
+        }
+
+        /// <summary>시작 화면의 성, 이겼을 때의 성, 졌을 때의 해골 문. UiBuilder.Build보다 먼저 한 번 실행한다.</summary>
+        [MenuItem("MiniKingdom/Capture Illustrations")]
+        public static void Illustrations()
+        {
+            OpenStudio(out Transform stage);
+            foreach (Transform child in stage) child.gameObject.SetActive(false);
+            Camera camera = PortraitCamera();
+
+            Transform castle = Group(stage, "Castle");
+            Model(castle, "building_castle_blue", Vector3.zero, 200f, 1f);
+            SavePortrait(camera, castle.gameObject, "Castle", 24f, 512);
+
+            // 금빛 깃발을 올린 성과 지켜 낸 궁수들
+            Model(castle, "flag_yellow", new Vector3(0f, 3.25f, 0f), -90f, 4.2f);
+            foreach (float side in new[] { -1f, 1f })
             {
-                GameObject tower = Stand(stage, prefab.gameObject, Vector3.zero, 24f);
+                Model(castle, "flag_yellow", new Vector3(side * 1.22f, 1.15f, -0.75f), side * -90f, 3.6f);
+                GameObject tower = Stand(castle, PrefabBuilder.Load<TowerView>(side < 0f ? "Towers/Archer_Reinforced" : "Towers/Archer_FinalB").gameObject, new Vector3(side * 1.05f, 0f, -1.35f), 24f);
                 foreach (Transform part in tower.transform)
                     if (part.name != "Body") part.localRotation = Quaternion.Euler(0f, 165f, 0f);
-                Bounds bounds = default;
-                foreach (Renderer part in tower.GetComponentsInChildren<Renderer>())
-                {
-                    if (bounds.size == Vector3.zero) bounds = part.bounds;
-                    else bounds.Encapsulate(part.bounds);
-                }
-                camera.transform.position = bounds.center - camera.transform.forward * 12f;
-                File.WriteAllBytes($"{UiArt.PortraitDir}/{prefab.Kind}_{prefab.Tier}.png", Cutout(camera, 1024, 256));
-                Object.DestroyImmediate(tower);
             }
+            SavePortrait(camera, castle.gameObject, "Castle_Won", 24f, 768);
+            Object.DestroyImmediate(castle.gameObject);
+
+            // 장면에 있는 동굴 문을 그대로 쓰고 앞에 적을 세운다.
+            GameObject entrance = stage.gameObject.scene.GetRootGameObjects().Single(root => root.name == "Entrance");
+            Transform gate = Group(stage, "Gate");
+            GameObject copy = Object.Instantiate(entrance, gate);
+            copy.SetActive(true);
+            copy.transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(0f, 168f, 0f));
+            EnemyView[] enemies = PrefabBuilder.Enemies();
+            Pose(Stand(gate, enemies[0].gameObject, new Vector3(-0.55f, 0f, -1.05f), 195f), "Move", 0.2f);
+            Pose(Stand(gate, enemies[1].gameObject, new Vector3(0.10f, 0f, -1.45f), 178f), "Move", 0.45f);
+            Pose(Stand(gate, enemies[0].gameObject, new Vector3(0.72f, 0f, -1.00f), 165f), "Move", 0.7f);
+            SavePortrait(camera, gate.gameObject, "Gate_Lost", 18f, 768);
+
             AssetDatabase.Refresh();
-            Debug.Log("[MK] Capture.Portraits 완료");
+            Debug.Log("[MK] Capture.Illustrations 완료");
+        }
+
+        static Transform Group(Transform stage, string name)
+        {
+            Transform group = new GameObject(name).transform;
+            group.SetParent(stage, false);
+            return group;
+        }
+
+        static void Model(Transform parent, string model, Vector3 at, float yaw, float scale)
+        {
+            GameObject go = PrefabBuilder.Spawn(model, parent);
+            go.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
+            go.transform.localScale = Vector3.one * scale;
         }
 
         // 검은 배경과 흰 배경으로 두 번 찍으면 그 차이에서 투명도를 알 수 있다. 내용에 맞춰 정사각형으로 자른다.

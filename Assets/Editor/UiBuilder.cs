@@ -16,7 +16,7 @@ using Object = UnityEngine.Object;
 namespace MiniKingdom.EditorTools
 {
     /// <summary>초원 마을 장면에 HUD, 타워 카드, 타워 메뉴, 배치 미리보기를 붙인다. 있으면 지우고 다시 만든다.</summary>
-    public static class UiBuilder
+    public static partial class UiBuilder
     {
         public const string RootName = "UI";
         const string PlacementName = "Placement";
@@ -32,7 +32,7 @@ namespace MiniKingdom.EditorTools
         static readonly Vector2 TopLeft = new Vector2(0f, 1f), TopRight = new Vector2(1f, 1f), BottomRight = new Vector2(1f, 0f), Top = new Vector2(.5f, 1f), Bottom = new Vector2(.5f, 0f);
 
         static TMP_FontAsset _font;
-        static Material _outlined;
+        static Material _outlined, _thick;
         static Sprite _paper, _carving, _coin;
 
         [MenuItem("MiniKingdom/Build UI")]
@@ -43,7 +43,7 @@ namespace MiniKingdom.EditorTools
             foreach (GameObject root in scene.GetRootGameObjects())
                 if (root.name == RootName || root.name == PlacementName || root.name == EventsName) Object.DestroyImmediate(root);
 
-            _font = UiFont.Build(out _outlined);
+            _font = UiFont.Build(out _outlined, out _thick);
             _paper = UiArt.ImportSprite(KenneyRpg + "panel_beigeLight.png", Vector4.one * 12f, false);
             _carving = UiArt.ImportSprite(KenneyBorders + "panel-border-005.png", Vector4.one * 30f, false);
             _coin = UiArt.Coin();
@@ -109,7 +109,7 @@ namespace MiniKingdom.EditorTools
         static void BuildCanvas(PlacementController placement, GameObject[] ghosts, RangeRing placementRing, RangeRing menuRing)
         {
             var runner = Object.FindAnyObjectByType<BattleRunner>();
-            var root = new GameObject(RootName, typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(Hud), typeof(TowerMenu)) { layer = UiLayer };
+            var root = new GameObject(RootName, typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(Hud), typeof(TowerMenu), typeof(GameFlow)) { layer = UiLayer };
             var canvas = root.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = root.GetComponent<CanvasScaler>();
@@ -124,6 +124,7 @@ namespace MiniKingdom.EditorTools
             HitArea(tap.gameObject, Vector4.zero);
             RectTransform safe = Stretch(root.transform, "Safe Area", 0f);
             safe.gameObject.AddComponent<SafeArea>();
+            var hudScreen = safe.gameObject.AddComponent<UiScreen>();
 
             // 왼쪽 위: 목숨과 금화
             RectTransform purse = Wood(safe, "Purse", TopLeft, new Vector2(20f, -12f), new Vector2(400f, 104f), 24, 104, 3);
@@ -142,7 +143,7 @@ namespace MiniKingdom.EditorTools
             var topTouch = new Vector4(22f, 30f, 22f, 12f);
             Sprite brown = UiArt.Plaque("button_brown", 104, 104, 24, 0xA4652E, 0x5E3314);
             UiButton pause = Button(safe, "Pause", TopRight, new Vector2(-24f, -12f), new Vector2(104f, 104f), brown, topTouch);
-            Image pauseIcon = Picture(pause.transform, "Icon", UiArt.Pause(), Centre, new Vector2(0f, 5f), 62f);
+            Picture(pause.transform, "Icon", UiArt.Pause(), Centre, new Vector2(0f, 5f), 62f);
             UiButton speed = Button(safe, "Speed", TopRight, new Vector2(-172f, -12f), new Vector2(104f, 104f), brown, topTouch);
             Image speedIcon = Picture(speed.transform, "Icon", UiArt.SpeedOne(), Centre, new Vector2(0f, 20f), 52f);
             TMP_Text speedText = Label(speed.transform, "Text", "", 32f, Cream, TextAlignmentOptions.Center, Centre, new Vector2(0f, -24f), new Vector2(100f, 40f), middle: true);
@@ -181,12 +182,13 @@ namespace MiniKingdom.EditorTools
             tag.gameObject.SetActive(false);
 
             BuildMenu(root, safe, tap.gameObject, runner, placement, hud, menu, menuRing);
+            BuildScreens(root, hudScreen, runner, placement, menu);
 
             PrefabBuilder.Assign(placement, ("_runner", runner), ("_camera", Camera.main), ("_ghosts", ghosts), ("_ring", placementRing),
                 ("_canvas", canvas), ("_cancelArea", tray), ("_tag", tag), ("_tagText", tagText));
             PrefabBuilder.Assign(hud, ("_runner", runner), ("_placement", placement), ("_lives", lives), ("_gold", goldText), ("_goldGroup", gold), ("_wave", wave),
                 ("_speed", speed), ("_speedText", speedText), ("_speedIcon", speedIcon), ("_speedOne", UiArt.SpeedOne()), ("_speedTwo", UiArt.SpeedTwo()),
-                ("_pause", pause), ("_pauseIcon", pauseIcon), ("_pauseSprite", UiArt.Pause()), ("_playSprite", UiArt.Play()),
+                ("_pause", pause),
                 ("_next", next), ("_startFace", startFace.gameObject), ("_countdownFace", countdownFace.gameObject), ("_startPulse", startFace), ("_glow", glow),
                 ("_seconds", seconds), ("_bonus", bonus), ("_hint", hint.gameObject));
             foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = UiLayer;

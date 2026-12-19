@@ -3,85 +3,23 @@ using System.Collections;
 using System.Linq;
 using MiniKingdom.Core;
 using NUnit.Framework;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace MiniKingdom.Game.PlayTests
 {
-    /// <summary>가상 터치스크린으로 실제 입력 경로(Input System, EventSystem, 버튼)를 따라 플레이한다.</summary>
-    public class UiPlayTests
+    /// <summary>전투 중의 손가락 조작. 시작 버튼을 누른 다음부터다.</summary>
+    public class UiPlayTests : TouchPlayTests
     {
-        const float AfterGuard = 0.6f;
-        static readonly Vec2 Spot = new Vec2(-3f, 1.7f);
-
-        Touchscreen _touch;
-        InputSettings.BackgroundBehavior _background;
-        InputSettings.EditorInputBehaviorInPlayMode _editorInput;
-        BattleRunner _runner;
-        TowerMenu _menu;
-        PlacementController _placement;
-
         [UnitySetUp]
-        public IEnumerator Load()
+        public IEnumerator EnterBattle()
         {
-            // 배치 모드에는 포커스를 가진 창이 없다.
-            _background = InputSystem.settings.backgroundBehavior;
-            _editorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
-            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-            _touch = InputSystem.AddDevice<Touchscreen>();
-            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/Meadow.unity", new LoadSceneParameters(LoadSceneMode.Single));
-            yield return null;
-            yield return null;
-            _runner = Object.FindAnyObjectByType<BattleRunner>();
-            _menu = Object.FindAnyObjectByType<TowerMenu>();
-            _placement = Object.FindAnyObjectByType<PlacementController>();
-        }
-
-        [TearDown]
-        public void Unload()
-        {
-            InputSystem.RemoveDevice(_touch);
-            InputSystem.settings.backgroundBehavior = _background;
-            InputSystem.settings.editorInputBehaviorInPlayMode = _editorInput;
-        }
-
-        IEnumerator Touch(int finger, TouchPhase phase, Vector2 at)
-        {
-            InputSystem.QueueStateEvent(_touch, new TouchState { touchId = finger, phase = phase, position = at });
-            yield return null;
-            yield return null;
-        }
-
-        IEnumerator Tap(Vector2 at)
-        {
-            yield return Touch(9, TouchPhase.Began, at);
-            yield return Touch(9, TouchPhase.Ended, at);
-        }
-
-        static Vector2 Centre(string name)
-        {
-            var rect = (RectTransform)GameObject.Find(name).transform;
-            return rect.TransformPoint(rect.rect.center); // 겹쳐 그리는 캔버스는 월드 좌표가 화면 픽셀이다
-        }
-
-        static Vector2 FingerFor(Vec2 spot)
-        {
-            Vector2 at = Camera.main.WorldToScreenPoint(new Vector3(spot.X, 0f, spot.Y));
-            return at - new Vector2(0f, PlacementController.Lift * Camera.main.pixelHeight);
-        }
-
-        IEnumerator DragStart(int finger, string card, Vec2 to)
-        {
-            Vector2 from = Centre(card), target = FingerFor(to);
-            yield return Touch(finger, TouchPhase.Began, from);
-            for (int i = 1; i <= 5; i++) yield return Touch(finger, TouchPhase.Moved, Vector2.Lerp(from, target, i / 5f));
+            _flow.StartBattle();
+            yield return Wait(AfterFade);
         }
 
         [UnityTest]
@@ -110,7 +48,7 @@ namespace MiniKingdom.Game.PlayTests
             yield return Tap(Camera.main.WorldToScreenPoint(new Vector3(Spot.X, 0.6f, Spot.Y)));
             Assert.That(_menu.Tower, Is.SameAs(tower));
             yield return new WaitForSecondsRealtime(AfterGuard);
-            _runner.Paused = true; // 처치 보상이 섞이지 않게 멈추고 금화를 잰다
+            Time.timeScale = 0f; // 처치 보상이 섞이지 않게 시간을 세우고 금화를 잰다
             yield return null;
             int gold = battle.Gold;
             yield return Tap(Centre("Upgrade"));
@@ -193,15 +131,16 @@ namespace MiniKingdom.Game.PlayTests
         }
 
         [UnityTest]
-        public IEnumerator Next_wave_button_does_nothing_while_paused()
+        public IEnumerator Double_tap_on_the_tower_keeps_the_menu_open()
         {
-            yield return Tap(Centre("Pause"));
-            Assert.That(_runner.Paused, Is.True);
-            yield return Tap(Centre("Next Wave"));
-            Assert.That(_runner.Battle.State, Is.EqualTo(BattleState.Preparing));
-            yield return Tap(Centre("Pause"));
-            yield return Tap(Centre("Next Wave"));
-            Assert.That(_runner.Battle.State, Is.EqualTo(BattleState.Fighting));
+            Tower tower = RichTower();
+            yield return Tap(TowerOnScreen());
+            Assert.That(_menu.Tower, Is.SameAs(tower));
+            yield return Tap(TowerOnScreen());
+            Assert.That(_menu.Tower, Is.SameAs(tower), "곧바로 이어진 누름은 닫지 않는다");
+            yield return Wait(AfterGuard);
+            yield return Tap(TowerOnScreen());
+            Assert.That(_menu.IsOpen, Is.False, "기다렸다가 누르면 닫는다");
         }
 
         [UnityTest]

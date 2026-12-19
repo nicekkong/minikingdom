@@ -7,7 +7,7 @@ using UnityEngine;
 namespace MiniKingdom.EditorTools
 {
     /// <summary>나무 판, 버튼, 아이콘 그림을 코드로 그린다. 같은 입력이면 늘 같은 파일이 나온다.</summary>
-    public static class UiArt
+    public static partial class UiArt
     {
         public const string Dir = "Assets/Art/UI/Generated";
         public const string PortraitDir = "Assets/Art/UI/Portraits";

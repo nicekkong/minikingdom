@@ -28,9 +28,6 @@ namespace MiniKingdom.Game
         [SerializeField] Sprite _speedOne;
         [SerializeField] Sprite _speedTwo;
         [SerializeField] UiButton _pause;
-        [SerializeField] Image _pauseIcon;
-        [SerializeField] Sprite _pauseSprite;
-        [SerializeField] Sprite _playSprite;
         [Header("다음 웨이브")]
         [SerializeField] UiButton _next;
         [SerializeField] GameObject _startFace;
@@ -45,13 +42,12 @@ namespace MiniKingdom.Game
         Vector2 _goldRest;
         bool _ready;
         int _shownLives, _shownGold, _shownWave, _shownWaves, _shownSpeed, _shownSeconds, _shownBonus;
-        bool _shownPaused;
         float _shakeLeft, _hintLeft, _pulseTime;
 
         void Awake()
         {
             _speed.onClick.AddListener(() => _runner.Speed = _runner.Speed == 1 ? 2 : 1);
-            _pause.onClick.AddListener(() => _runner.Paused = !_runner.Paused);
+            _pause.onClick.AddListener(() => { if (!_runner.Finished) _runner.Paused = true; });
             _next.onClick.AddListener(CallNextWave);
         }
 
@@ -86,11 +82,6 @@ namespace MiniKingdom.Game
             {
                 _speedText.text = Strings.Speed(_shownSpeed);
                 _speedIcon.sprite = _shownSpeed == 1 ? _speedOne : _speedTwo;
-            }
-            if (_shownPaused != _runner.Paused)
-            {
-                _shownPaused = _runner.Paused;
-                _pauseIcon.sprite = _shownPaused ? _playSprite : _pauseSprite;
             }
             RefreshNext(battle, deltaTime);
             RefreshHint(battle, deltaTime);

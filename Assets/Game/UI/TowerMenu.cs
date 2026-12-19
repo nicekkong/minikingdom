@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace MiniKingdom.Game
 {
     /// <summary>판을 눌러 고른 타워 옆에 업그레이드, 우선순위, 판매를 보여 준다.</summary>
-    public class TowerMenu : MonoBehaviour, IPointerClickHandler
+    public class TowerMenu : MonoBehaviour, IPointerDownHandler, IPointerClickHandler
     {
         const float TowerHeight = 1.7f;   // 누를 수 있는 타워의 높이(월드)
         const float Gap = 96f;            // 타워 중심에서 메뉴까지
@@ -47,6 +47,8 @@ namespace MiniKingdom.Game
         Tower _tower;
         Tier _shownTier;
         float _acceptFrom;
+        float _openedAt;
+        float _pressedAt;
 
         public bool IsOpen => _tower != null;
         public Tower Tower => _tower;
@@ -63,17 +65,23 @@ namespace MiniKingdom.Game
 
         // ---- 판 누르기 ----
 
+        public void OnPointerDown(PointerEventData pointer) => _pressedAt = Time.unscaledTime;
+
         public void OnPointerClick(PointerEventData pointer)
         {
             // 메뉴나 HUD의 빈 곳을 누른 것도 여기로 올라오므로 판을 누른 것만 받는다.
             if (pointer.pointerPressRaycast.gameObject != _tapSurface || pointer.button != PointerEventData.InputButton.Left) return;
-            if (!_placement.Active) Tap(pointer.position);
+            if (!_placement.Active) Tap(pointer.position, _pressedAt);
         }
 
-        /// <summary>화면의 한 점을 누른다. 가까운 타워가 있으면 열고, 없거나 이미 고른 타워면 닫는다.</summary>
-        public void Tap(Vector2 point)
+        /// <summary>
+        /// 화면의 한 점을 누른다. 가까운 타워가 있으면 열고, 없거나 이미 고른 타워면 닫는다.
+        /// 메뉴를 연 타워를 곧바로 다시 누른 것(pressedAt)은 두 번 누름이므로 무시한다.
+        /// </summary>
+        public void Tap(Vector2 point, float pressedAt = float.PositiveInfinity)
         {
             Tower tower = TowerAt(point);
+            if (tower != null && tower == _tower && pressedAt < _openedAt + RepeatGuard) return;
             if (tower == null || tower == _tower) Close();
             else Open(tower);
         }
@@ -102,7 +110,8 @@ namespace MiniKingdom.Game
             if (_runner.Finished) return;
             _battle = _runner.Battle;
             _tower = tower;
-            _acceptFrom = Time.unscaledTime + RepeatGuard;
+            _openedAt = Time.unscaledTime;
+            _acceptFrom = _openedAt + RepeatGuard;
             _panel.gameObject.SetActive(true);
             Fill();
             Place();

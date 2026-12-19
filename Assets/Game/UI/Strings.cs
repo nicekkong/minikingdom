@@ -5,7 +5,47 @@ namespace MiniKingdom.Game
     /// <summary>화면에 나오는 모든 글. 수치는 여기에 적지 않고 TowerCatalog에서 읽는다.</summary>
     public static class Strings
     {
+        /// <summary>게임 이름(가제). 시작 화면의 제목은 UiBuilder.Build가 이 글로 만든다.</summary>
+        public const string Title = "미니어처 왕국";
+        public const string MapName = "초원 마을";
         public const string Start = "시작";
+
+        public const string Paused = "일시정지";
+        public const string Resume = "계속하기";
+        public const string Restart = "다시 하기";
+        public const string Settings = "설정";
+        public const string Home = "처음으로";
+
+        public const string Music = "음악";
+        public const string Sfx = "효과음";
+        public const string Haptics = "진동";
+        public const string QualityLabel = "화질";
+
+        public const string Cancel = "취소";
+        public const string AskRestart = "처음부터 다시 할까요?";
+        public const string AskHome = "전투를 그만둘까요?";
+        public const string ProgressIsLost = "지금까지의 진행은 사라져요";
+        public const string Leave = "그만두기";
+        public const string AskQuit = "게임을 끝낼까요?";
+        public const string SeeYou = "왕국은 여기서 기다릴게요";
+        public const string Quit = "끝내기";
+
+        public const string Won = "승리!";
+        public const string WonLine = "초원 마을을 지켜 냈어요";
+        public const string WonPerfectly = "한 마리도 놓치지 않았어요!";
+        public const string Lost = "성이 무너졌어요";
+        public const string WaveReached = "도달한 웨이브";
+        public const string WavesHeld = "막아 낸 웨이브";
+        public const string Kills = "쓰러뜨린 적";
+        public const string LivesLeft = "남은 목숨";
+
+        /// <summary>waves: 이기려면 더 막아야 했던 웨이브 수(진 웨이브 포함).</summary>
+        public static string LostLine(int waves) => waves <= 1 ? "마지막 웨이브였어요. 한 번만 더!" : $"웨이브 {waves}개만 더 막으면 이겨요!";
+        public static string Of(int value, int total) => $"{value}/{total}";
+        public static string Percent(float value) => $"{UnityEngine.Mathf.RoundToInt(value * 100f)}";
+        public static string OnOff(bool on) => on ? "켬" : "끔";
+        public static string Quality(bool high) => high ? "높음" : "낮음";
+
         public const string NextWave = "다음 웨이브";
         public const string DragHintTop = "카드를 끌어";
         public const string DragHintBottom = "판 위에 놓으세요";

@@ -47,6 +47,7 @@ UI 그림은 다음과 같이 만든다. 직접 고치지 않는다.
 
 | 파일 | 만드는 곳 | 내용 |
 |---|---|---|
-| `Assets/Art/UI/Generated/` | `UiBuilder.Build` (`UiArt.cs`) | 나무 판, 버튼, 아이콘 (외부 그림 없음) |
+| `Assets/Art/UI/Generated/` | `UiBuilder.Build` (`UiArt.cs`, `UiArt.Screens.cs`) | 나무 판, 버튼, 아이콘, 천 띠, 빛, 슬라이더와 스위치 (외부 그림 없음) |
 | `Assets/Art/UI/Portraits/` | `Capture.Portraits` | 위 타워 프리팹(KayKit, CC0)을 배경 없이 찍은 그림 12장 |
-| `Assets/Fonts/Jua SDF.asset`, `Jua SDF Outline.mat` | `UiBuilder.Build` (`UiFont.cs`) | Jua(OFL)로 만든 SDF 글꼴과 테두리 재질 |
+| `Assets/Art/UI/Portraits/Castle.png`, `Castle_Won.png`, `Gate_Lost.png` | `Capture.Illustrations` | 시작 화면과 결과 화면의 성, 해골 문 그림. KayKit 성, 깃발, 바위, 해골 병사(CC0)를 배경 없이 찍은 것 |
+| `Assets/Fonts/Jua SDF.asset`, `Jua SDF Outline.mat`, `Jua SDF Thick.mat` | `UiBuilder.Build` (`UiFont.cs`) | Jua(OFL)로 만든 SDF 글꼴과 테두리, 굵은 글자 재질 |

@@ -48,7 +48,7 @@ namespace MiniKingdom.Game.Tests
             var size = new Vector2(Height * aspect, Height);
             _root.localScale = Vector3.one;
             _root.sizeDelta = size;
-            Object.FindAnyObjectByType<SafeArea>().Apply(new Rect(notch, 0f, size.x - notch, size.y), size);
+            foreach (SafeArea area in _root.GetComponentsInChildren<SafeArea>(true)) area.Apply(new Rect(notch, 0f, size.x - notch, size.y), size);
             _camera.aspect = aspect;
             _camera.GetComponent<BattleCamera>().Fit(aspect);
         }
@@ -128,12 +128,62 @@ namespace MiniKingdom.Game.Tests
             Resize(aspect, 80f);
             Rect safe = InCanvas(Object.FindAnyObjectByType<SafeArea>());
             UiButton[] buttons = _root.GetComponentsInChildren<UiButton>(true);
-            Assert.That(buttons.Length, Is.EqualTo(10));
+            Assert.That(buttons.Length, Is.EqualTo(23));
             foreach (UiButton button in buttons)
             {
                 Rect touch = OnScreenTouch(button, safe);
                 Assert.That(touch.width, Is.GreaterThanOrEqualTo(UiButton.MinTouch - 0.01f), button.name + " 너비");
                 Assert.That(touch.height, Is.GreaterThanOrEqualTo(UiButton.MinTouch - 0.01f), button.name + " 높이");
+            }
+            foreach (Slider slider in _root.GetComponentsInChildren<Slider>(true))
+                Assert.That(TouchArea(InCanvas(slider), slider.GetComponent<Image>().raycastPadding).height, Is.GreaterThanOrEqualTo(UiButton.MinTouch - 0.01f), slider.name);
+        }
+
+        // ---- 시작, 일시정지, 설정, 확인, 결과 화면 ----
+
+        [Test]
+        public void Screens_fit_on_every_phone([ValueSource(nameof(Aspects))] float aspect)
+        {
+            Resize(aspect, 80f);
+            Rect safe = InCanvas(Object.FindAnyObjectByType<SafeArea>());
+            foreach (string name in new[] { "Title Sign", "Pause Panel", "Settings Panel", "Confirm Panel", "Result Panel", "Play", "Title Settings", "Close Settings" })
+            {
+                Rect rect = InCanvas(Find<RectTransform>(name));
+                Assert.That(rect.xMin >= safe.xMin && rect.xMax <= safe.xMax && rect.yMin >= safe.yMin && rect.yMax <= safe.yMax, Is.True, $"{name} {rect} / {safe}");
+            }
+        }
+
+        [Test]
+        public void Title_spells_the_game_name()
+        {
+            string title = string.Concat(Find<RectTransform>("Title Front").GetComponentsInChildren<TMP_Text>(true).Select(t => t.text));
+            Assert.That(title, Is.EqualTo(Strings.Title.Replace(" ", "")));
+        }
+
+        [Test]
+        public void Longest_messages_fit_their_place()
+        {
+            void Fits(string name, params string[] contents)
+            {
+                var text = Find<TextMeshProUGUI>(name);
+                foreach (string content in contents)
+                    Assert.That(text.GetPreferredValues(content).x, Is.LessThanOrEqualTo(text.rectTransform.rect.width), content);
+            }
+            Fits("Question", Strings.AskRestart, Strings.AskHome, Strings.AskQuit);
+            Fits("Detail", Strings.ProgressIsLost, Strings.SeeYou);
+            Fits("Result Line", Strings.WonLine, Strings.WonPerfectly, Strings.LostLine(1), Strings.LostLine(5));
+        }
+
+        [Test]
+        public void Every_screen_blocks_what_is_behind_it()
+        {
+            foreach (string name in new[] { "Title Screen", "Pause Screen", "Settings Screen", "Confirm Screen", "Result Screen" })
+            {
+                var cover = Find<Image>(name);
+                Assert.That(cover.raycastTarget, Is.True, name);
+                Assert.That(InCanvas(cover).size, Is.EqualTo(_root.rect.size), name);
+                Assert.That(cover.transform.GetSiblingIndex(), Is.GreaterThan(Find<RectTransform>("Tower Menu").GetSiblingIndex()), name);
+                Assert.That(cover.gameObject.activeSelf, Is.False, name + ": 저장된 장면에서는 닫혀 있다");
             }
         }
 
