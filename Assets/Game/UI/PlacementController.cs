@@ -1,3 +1,4 @@
+using System;
 using MiniKingdom.Core;
 using TMPro;
 using UnityEngine;
@@ -76,6 +77,9 @@ namespace MiniKingdom.Game
             Show();
         }
 
+        /// <summary>판 위에 놓으려 했지만 지을 수 없었다.</summary>
+        public event Action Refused;
+
         /// <summary>손을 뗀다. 지었으면 true.</summary>
         public bool End(bool overUi, bool insideScreen)
         {
@@ -83,7 +87,10 @@ namespace MiniKingdom.Game
             TowerKind kind = Kind;
             Vec2 at = Position;
             Cancel();
-            return build && _runner.Battle.TryPlace(kind, at, out _);
+            if (!build) return false;
+            if (_runner.Battle.TryPlace(kind, at, out _)) return true;
+            Refused?.Invoke();
+            return false;
         }
 
         public void Cancel()

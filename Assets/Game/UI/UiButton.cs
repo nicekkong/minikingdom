@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -20,6 +21,9 @@ namespace MiniKingdom.Game
         /// <summary>마지막으로 누르기 시작한 때(Time.unscaledTime). 뗀 때가 아니다.</summary>
         public float PressedAt { get; private set; } = float.NegativeInfinity;
 
+        /// <summary>어느 버튼이든 눌렸을 때. 버튼이 할 일을 하기 바로 앞에 온다.</summary>
+        public static event Action<UiButton> Clicked;
+
         public bool Dimmed
         {
             get => _dimmed;
@@ -35,6 +39,13 @@ namespace MiniKingdom.Game
         {
             base.OnPointerDown(pointer);
             PressedAt = Time.unscaledTime;
+        }
+
+        public override void OnPointerClick(PointerEventData pointer)
+        {
+            // 누른 일의 결과로 흐려지거나 꺼질 수 있으므로 먼저 알린다.
+            if (pointer.button == PointerEventData.InputButton.Left && IsActive() && IsInteractable()) Clicked?.Invoke(this);
+            base.OnPointerClick(pointer);
         }
 
         protected override void OnEnable()

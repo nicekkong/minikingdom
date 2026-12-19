@@ -1,6 +1,6 @@
 # 에셋 목록
 
-모든 라이선스는 받은 묶음 안의 라이선스 파일로 확인했다(2026-12-19).
+모든 라이선스는 받은 묶음 안의 라이선스 파일로 확인했다(2026-12-19). 소리는 받은 페이지의 라이선스 칸이 CC0인 것을 하나씩 확인했다(2026-12-19).
 
 ## 외부 에셋
 
@@ -12,9 +12,21 @@
 | Jua 글꼴 | The Jua Project Authors (2018) | https://github.com/google/fonts/tree/main/ofl/jua | SIL Open Font License 1.1 | `Assets/Fonts/` (`OFL.txt`) |
 | Fantasy UI Borders 1.0 | Kenney (kenney.nl) | https://opengameart.org/sites/default/files/kenney_fantasy-ui-borders.zip | CC0 1.0 | `Assets/Art/UI/KenneyBorders/` (`License.txt`) |
 | UI Pack: RPG Extension | Kenney Vleugels (kenney.nl) | https://opengameart.org/sites/default/files/UIpack_RPG.zip | CC0 1.0 | `Assets/Art/UI/KenneyRpg/` (`license.txt`) |
+| 50 RPG sound effects | Kenney (kenney.nl) | https://opengameart.org/content/50-rpg-sound-effects | CC0 1.0 | `Assets/Audio/` (아래 "소리" 표) |
+| 80 CC0 RPG SFX | rubberduck | https://opengameart.org/content/80-cc0-rpg-sfx | CC0 1.0 | `Assets/Audio/` (아래 "소리" 표) |
+| 100 CC0 SFX | rubberduck | https://opengameart.org/content/100-cc0-sfx | CC0 1.0 | `Assets/Audio/` (아래 "소리" 표) |
+| Interface Sounds | Kenney (kenney.nl) | https://opengameart.org/content/interface-sounds | CC0 1.0 | `Assets/Audio/` (아래 "소리" 표) |
+| Bones Rattle | congusbongus (blukotek의 freesound 249319, CC0를 고친 것) | https://opengameart.org/content/bones-rattle | CC0 1.0 | `Assets/Audio/` (아래 "소리" 표) |
+| Swishes Sound Pack | artisticdude | https://opengameart.org/content/swishes-sound-pack | CC0 1.0 | `Assets/Audio/` (아래 "소리" 표) |
+| Happy and sad tuba fanfare | Trex0n | https://opengameart.org/content/happy-and-sad-tuba-fanfare | CC0 1.0 | `Assets/Audio/` (아래 "소리" 표) |
+| Fireplace Sound Loop | PagDev | https://opengameart.org/content/fireplace-sound-loop | CC0 1.0 | `Assets/Audio/` (아래 "소리" 표) |
+| Medieval: Battle | RandomMind | https://opengameart.org/content/medieval-battle | CC0 1.0 | `Assets/Audio/` (아래 "소리" 표) |
+| Medieval: Minstrel Dance | RandomMind | https://opengameart.org/content/medieval-minstrel-dance | CC0 1.0 | `Assets/Audio/` (아래 "소리" 표) |
+| Medieval: Victory Theme | RandomMind | https://opengameart.org/content/medieval-victory-theme | CC0 1.0 | `Assets/Audio/` (아래 "소리" 표) |
+| Medieval: Defeat Theme | RandomMind | https://opengameart.org/content/medieval-defeat-theme | CC0 1.0 | `Assets/Audio/` (아래 "소리" 표) |
 | TextMeshPro 필수 리소스 (셰이더와 설정) | Unity Technologies | Unity 패키지 `com.unity.ugui` 2.0.0의 `Package Resources/TMP Essential Resources.unitypackage` | Unity Companion License | `Assets/TextMesh Pro/` (`LICENSE.md`) |
 
-CC0는 출처 표시가 필수는 아니지만 크레딧에 Kay Lousberg와 Kenney를 적는다. Jua는 글꼴 파일만 따로 팔 수 없고, 배포할 때 `OFL.txt`를 함께 둔다.
+CC0는 출처 표시가 필수는 아니지만 크레딧에 Kay Lousberg, Kenney, RandomMind, rubberduck, artisticdude, congusbongus, blukotek, Trex0n, PagDev를 적는다. Jua는 글꼴 파일만 따로 팔 수 없고, 배포할 때 `OFL.txt`를 함께 둔다.
 
 ### 가져온 파일
 
@@ -30,6 +42,32 @@ CC0는 출처 표시가 필수는 아니지만 크레딧에 Kay Lousberg와 Kenn
 - Kenney UI Pack RPG: `panel_beigeLight.png`, `arrowBrown_right.png`
 - TextMeshPro: 함께 들어 있던 글꼴(Liberation Sans)과 그림 문자는 쓰지 않으므로 지웠다.
 
+### 소리
+
+`tools/audio/bake.py`가 위 묶음에서 잘라 겹치고 크기를 맞추어 만든다. 효과음은 `Assets/Audio/Sfx/`, 음악은 `Assets/Audio/Music/`에 있다. 모두 CC0다.
+
+| 파일 | 쓴 원본 |
+|---|---|
+| `Place_1.wav`, `Place_2.wav` | 80 CC0 RPG SFX `wood_03`, `wood_05` + Kenney RPG `footstep08`, `footstep06` |
+| `Upgrade_1.wav` | 80 CC0 RPG SFX `wood_02`, `wood_05`, `wood_03`, `item_gem_04` + Interface Sounds `confirmation_002` |
+| `Sell_1.wav` | Kenney RPG `handleCoins` + 80 CC0 RPG SFX `wood_05` |
+| `ArrowFire_1.wav`, `ArrowFire_2.wav`, `ArrowFire_3.wav`, `ArrowFire_4.wav` | Swishes `swish-10`~`swish-13` + Interface Sounds `pluck_001`, `pluck_002` |
+| `ArrowHit_1.wav`, `ArrowHit_2.wav`, `ArrowHit_3.wav` | 100 CC0 SFX `hit_01`, `hit_02`, 80 CC0 RPG SFX `wood_02` + Bones Rattle `0` |
+| `CatapultFire_1.wav`, `CatapultFire_2.wav` | 100 CC0 SFX `door_close_03`, `door_close_04` + Swishes `swish-8`, `swish-9` |
+| `BoulderHit_1.wav`, `BoulderHit_2.wav`, `BoulderHit_3.wav` | 100 CC0 SFX `slam_02`, `slam_03`, `slam_04` + 80 CC0 RPG SFX `stones_01`, `stones_04`, `stones_03` |
+| `FireBurn_1.wav`, `FireBurn_2.wav` | 80 CC0 RPG SFX `spell_fire_06`, `spell_fire_01` |
+| `FireLoop.wav` | Fireplace Sound Loop `fire.wav`의 5초 |
+| `EnemyDie_1.wav`, `EnemyDie_2.wav`, `EnemyDie_3.wav`, `EnemyDie_4.wav` | Bones Rattle `0`~`9`를 네 개씩 겹친 것 |
+| `Leak_1.wav` | 100 CC0 SFX `gong_02` 두 번 + `slam_02` |
+| `WaveStart_1.wav` | Happy and sad tuba fanfare `fanfarehappy` |
+| `WaveClear_1.wav` | Interface Sounds `confirmation_004` + 80 CC0 RPG SFX `item_coins_02` |
+| `Button_1.wav` | 100 CC0 SFX `switch_01` |
+| `Denied_1.wav` | Interface Sounds `error_004` |
+| `Menu.flac` | Medieval: Minstrel Dance (120박에서 반복) |
+| `Battle.flac` | Medieval: Battle (120박에서 반복) |
+| `Win.flac` | Medieval: Victory Theme의 앞 6.7초 |
+| `Lose.flac` | Medieval: Defeat Theme의 앞 7.1초 |
+
 ## 코드로 만든 것
 
 `Assets/Art/Generated/`의 파일은 `MeadowSceneBuilder.Build`가 만든다. 직접 고치지 않는다.
@@ -38,16 +76,17 @@ CC0는 출처 표시가 필수는 아니지만 크레딧에 Kay Lousberg와 Kenn
 |---|---|
 | `meadow_palette.png` | KayKit `hexagons_medieval.png`(CC0)에서 잔디와 나뭇잎 칸의 색만 바꾼 것 |
 | `wood_planks.png`, `road.png`, `soft_shadow.png`, `scorch.png` | 나무, 길, 그림자, 그을린 자리 텍스처 (외부 그림 없음) |
-| `board_frame`, `board_shadow`, `road`, `table`, `die`, `meadow_details`, `cave_dark`, `flame`, `bone`, `ground_quad` (`.asset`) | 판 테두리, 그림자 띠, 길, 탁자, 주사위, 꽃과 풀, 동굴 안쪽, 불꽃, 뼈, 바닥 사각형 모양 |
+| `board_frame`, `board_shadow`, `road`, `table`, `die`, `meadow_details`, `cave_dark`, `flame`, `bone`, `ground_quad`, `arrow_tail`, `fx_piece`, `fx_coin` (`.asset`) | 판 테두리, 그림자 띠, 길, 탁자, 주사위, 꽃과 풀, 동굴 안쪽, 불꽃, 뼈, 바닥 사각형, 화살 꼬리, 파편, 금화 자리 모양 |
+| `fx_puff.png`, `fx_ring.png`, `fx_spark.png`, `fx_tail.png` | 먼지, 바닥 고리, 반짝임, 화살 꼬리 (외부 그림 없음) |
 | `skull.asset` | KayKit `Skeleton_Minion.fbx`(CC0)의 머리 부분만 떼어 낸 것 |
 
-`Assets/Prefabs/`의 파일은 `PrefabBuilder.Build`가 만든다. `Meshes/`의 메시는 위 KayKit 모델(CC0)을 합치고 단순하게 하거나 색표 위치만 바꾼 것이다.
+`Assets/Prefabs/`의 파일은 `PrefabBuilder.Build`가 만든다(`RewardPopup`은 `FxBuilder.Build`). 소리 목록 `Assets/Audio/SoundBank.asset`도 `FxBuilder.Build`가 만든다. 장면 전체는 `FxBuilder.BuildAll` 하나로 만든다. `Meshes/`의 메시는 위 KayKit 모델(CC0)을 합치고 단순하게 하거나 색표 위치만 바꾼 것이다.
 
 UI 그림은 다음과 같이 만든다. 직접 고치지 않는다.
 
 | 파일 | 만드는 곳 | 내용 |
 |---|---|---|
-| `Assets/Art/UI/Generated/` | `UiBuilder.Build` (`UiArt.cs`, `UiArt.Screens.cs`) | 나무 판, 버튼, 아이콘, 천 띠, 빛, 슬라이더와 스위치 (외부 그림 없음) |
+| `Assets/Art/UI/Generated/` | `UiBuilder.Build` (`UiArt.cs`, `UiArt.Screens.cs`, `UiArt.Fx.cs`) | 나무 판, 버튼, 아이콘, 천 띠, 빛, 슬라이더와 스위치, 밧줄, 붉은 가장자리 (외부 그림 없음) |
 | `Assets/Art/UI/Portraits/` | `Capture.Portraits` | 위 타워 프리팹(KayKit, CC0)을 배경 없이 찍은 그림 12장 |
 | `Assets/Art/UI/Portraits/Castle.png`, `Castle_Won.png`, `Gate_Lost.png` | `Capture.Illustrations` | 시작 화면과 결과 화면의 성, 해골 문 그림. KayKit 성, 깃발, 바위, 해골 병사(CC0)를 배경 없이 찍은 것 |
 | `Assets/Fonts/Jua SDF.asset`, `Jua SDF Outline.mat`, `Jua SDF Thick.mat` | `UiBuilder.Build` (`UiFont.cs`) | Jua(OFL)로 만든 SDF 글꼴과 테두리, 굵은 글자 재질 |

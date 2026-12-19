@@ -1,0 +1,114 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 521afe7fdff6f453d90095db56e55b1b, type: 3}
+  m_Name: SoundBank
+  m_EditorClassIdentifier: MiniKingdom.Game::MiniKingdom.Game.SoundBank
+  _entries:
+  - Sfx: 0
+    Clips:
+    - {fileID: 8300000, guid: ab260dd8f90fe47669e223930adb6285, type: 3}
+    - {fileID: 8300000, guid: cd198c8f2ac0d4c6882be6bd7cea088a, type: 3}
+    Volume: 0.51
+    PitchSpread: 0
+  - Sfx: 1
+    Clips:
+    - {fileID: 8300000, guid: 260a414fefe714dec8cfaad1423b4912, type: 3}
+    Volume: 0.38
+    PitchSpread: 0
+  - Sfx: 2
+    Clips:
+    - {fileID: 8300000, guid: 67f1cb3a61ecc4566a57adfe1683f09c, type: 3}
+    Volume: 0.48
+    PitchSpread: 0
+  - Sfx: 3
+    Clips:
+    - {fileID: 8300000, guid: 11dd13e291d6e4644b04a8a927efca4b, type: 3}
+    - {fileID: 8300000, guid: 96213f7ea55fd483fa03408ae71879f7, type: 3}
+    - {fileID: 8300000, guid: 4edaa3d7480e948fd918bcf9401c9c8b, type: 3}
+    - {fileID: 8300000, guid: 70e8a6cc7e9d148e396dcb465ae610de, type: 3}
+    Volume: 0.21
+    PitchSpread: 0.08
+  - Sfx: 4
+    Clips:
+    - {fileID: 8300000, guid: 70228a85d8e344b218b488645a10754a, type: 3}
+    - {fileID: 8300000, guid: 722b82feec4124105b32435bb639673c, type: 3}
+    - {fileID: 8300000, guid: 6578bd7c6c7504dc387922b21f990c14, type: 3}
+    Volume: 0.26
+    PitchSpread: 0.08
+  - Sfx: 5
+    Clips:
+    - {fileID: 8300000, guid: 71aeb2ff1e9e2461cb67cb3699e6114a, type: 3}
+    - {fileID: 8300000, guid: 9472d4675f9f64881aa9e10e98e15b83, type: 3}
+    Volume: 0.26
+    PitchSpread: 0
+  - Sfx: 6
+    Clips:
+    - {fileID: 8300000, guid: 79602721383f3452eb6c5d3dbf83c584, type: 3}
+    - {fileID: 8300000, guid: 50b621eb09f144a49af3bb9b07274e8b, type: 3}
+    - {fileID: 8300000, guid: 0d9018c2a45f8451db7ebc9ca978b3ec, type: 3}
+    Volume: 0.75
+    PitchSpread: 0
+  - Sfx: 7
+    Clips:
+    - {fileID: 8300000, guid: cae4e8f62df6e4bcc9b317565b5211fa, type: 3}
+    - {fileID: 8300000, guid: 1aa2e41beba1e471e9c023d7d0f5448f, type: 3}
+    Volume: 0.41
+    PitchSpread: 0
+  - Sfx: 8
+    Clips:
+    - {fileID: 8300000, guid: d5dcb905f47ee4e8fb9f39b110f78b7c, type: 3}
+    - {fileID: 8300000, guid: 2a9bd15554d844a0383abc36ba0759e8, type: 3}
+    - {fileID: 8300000, guid: 47d0724ab9bb948f0980af23bacd4b56, type: 3}
+    - {fileID: 8300000, guid: db69a207b0cc744e6ad83fce709ebcc7, type: 3}
+    Volume: 0.37
+    PitchSpread: 0
+  - Sfx: 9
+    Clips:
+    - {fileID: 8300000, guid: ae1396765489f4fecb685c57072011f0, type: 3}
+    Volume: 0.92
+    PitchSpread: 0
+  - Sfx: 10
+    Clips:
+    - {fileID: 8300000, guid: 4af6ea6f2d4924cc189e6d07ba482ecc, type: 3}
+    Volume: 0.58
+    PitchSpread: 0
+  - Sfx: 11
+    Clips:
+    - {fileID: 8300000, guid: 94c97f810bd944032b03677a13e98d29, type: 3}
+    Volume: 0.23
+    PitchSpread: 0
+  - Sfx: 12
+    Clips:
+    - {fileID: 8300000, guid: c507685698faa46f0be0dfb2216e3f61, type: 3}
+    Volume: 0.8
+    PitchSpread: 0
+  - Sfx: 13
+    Clips:
+    - {fileID: 8300000, guid: d6f11c46bbdc24c67b02a454ac302638, type: 3}
+    Volume: 1
+    PitchSpread: 0
+  - Sfx: 14
+    Clips:
+    - {fileID: 8300000, guid: ff45fc782a1494c2782ca4d9e96c507f, type: 3}
+    Volume: 0.86
+    PitchSpread: 0
+  - Sfx: 15
+    Clips:
+    - {fileID: 8300000, guid: a5f1f503a203e467db429663f01e8ba0, type: 3}
+    Volume: 0.47
+    PitchSpread: 0
+  _menuMusic: {fileID: 8300000, guid: ed92bf3283dde4f658dd07802cf88d8a, type: 3}
+  _battleMusic: {fileID: 8300000, guid: fa2e71f3877e0411ab515e815b8e6095, type: 3}
+  _fireLoop: {fileID: 8300000, guid: e6c13dd327d234a90ae8d02f1609f262, type: 3}
+  _menuVolume: 0.71
+  _battleVolume: 0.68
+  _fireVolume: 0.14

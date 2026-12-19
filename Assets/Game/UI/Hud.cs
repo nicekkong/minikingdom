@@ -1,3 +1,4 @@
+using System;
 using MiniKingdom.Core;
 using TMPro;
 using UnityEngine;
@@ -66,7 +67,13 @@ namespace MiniKingdom.Game
         void Update() => Refresh(Time.unscaledDeltaTime);
 
         /// <summary>금화가 모자랄 때 금화 표시를 흔든다.</summary>
-        public void DenyGold() => _shakeLeft = ShakeSeconds;
+        public void DenyGold()
+        {
+            _shakeLeft = ShakeSeconds;
+            GoldDenied?.Invoke();
+        }
+
+        public event Action GoldDenied;
 
         public void ShowDragHint() => _hintLeft = HintSeconds;
 
