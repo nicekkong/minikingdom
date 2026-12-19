@@ -108,5 +108,26 @@ namespace MiniKingdom.Game
                 default: return "타워와 겹쳐요";
             }
         }
+
+#if MK_STRESS || UNITY_EDITOR
+        /// <summary>부하 시험에만 나오는 글. 일반 버전에는 들어가지 않는다.</summary>
+        public static class Stress
+        {
+            public const string Title = "부하 시험 결과";
+            public const string High = "높음";
+            public const string Low = "낮음";
+            public const string NoEnemyShadows = "높음, 적 그림자 끔";
+            public static readonly string[] Columns = { "화질", "평균 fps", "하위 1%", "최악 ms", "CPU 메인", "CPU 렌더", "GPU", "발열" };
+            public static readonly string[] Notes =
+            {
+                "목표: 평균 58, 하위 1% 45 이상. 화면은 60fps로 묶여 있어요.",
+                "CPU와 GPU는 한 프레임에 일한 시간(ms)이에요. 16.7보다 작을수록 여유가 있어요.",
+                "이 화면을 사진으로 찍어 주세요.",
+            };
+
+            public static string Progress(int index, int total, string name, bool measuring, int seconds, int enemies) =>
+                $"부하 시험 {index}/{total}: {name}, {(measuring ? "재는 중" : "준비 중")} {seconds}초, 적 {enemies}";
+        }
+#endif
     }
 }

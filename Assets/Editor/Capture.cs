@@ -470,6 +470,56 @@ namespace MiniKingdom.EditorTools
             }
         }
 
+        // ---- 부하 시험 ----
+
+        /// <summary>stress_*.png. 부하 시험의 전투와 마지막 표. 표의 숫자는 모양을 보려고 지어낸 것이다.</summary>
+        [MenuItem("MiniKingdom/Capture Stress")]
+        public static void Stress()
+        {
+            GameSettings.UseKeys("capture.");
+            try
+            {
+                foreach (Vector2Int size in new[] { Sizes[0], Sizes[1] })
+                    using (var ui = new HudStage(size))
+                    {
+                        var stress = new StressBattle();
+                        ui.Runner.Begin(stress.Config);
+                        stress.Prepare(ui.Runner.Battle);
+                        ui.Run(3f);
+                        var holder = new GameObject("Stress");
+                        var panel = new StressPanel(holder.transform);
+                        // 게임 화면처럼 UI 카메라로 옮겨 그린다.
+                        Canvas game = Object.FindAnyObjectByType<Hud>().GetComponent<Canvas>(), canvas = holder.GetComponentInChildren<Canvas>();
+                        canvas.GetComponent<UnityEngine.UI.CanvasScaler>().enabled = false;
+                        canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                        canvas.worldCamera = game.worldCamera;
+                        canvas.planeDistance = 5f;
+                        canvas.scaleFactor = game.scaleFactor;
+                        panel.ShowProgress(Strings.Stress.Progress(1, 3, Strings.Stress.High, true, 12, ui.Runner.Battle.Enemies.Count));
+                        Layer();
+                        ui.Save($"stress_battle_{size.x}x{size.y}");
+                        panel.ShowTable(new[] { "Samsung SM-X000N (예시) / Adreno (TM) 000 / Vulkan", "2400 x 1080 / 120Hz / 7200MB / Android OS 16 / API-36 (EXAMPLE/EXAMPLE.000)" }, new[]
+                        {
+                            new StressMode.Result { Name = Strings.Stress.High, Average = 59.8f, Low = 41.2f, Worst = 34.1f, Main = 9.4f, Render = 5.2f, Gpu = 11.7f, ThermalAfter = 1 },
+                            new StressMode.Result { Name = Strings.Stress.Low, Average = 60f, Low = 55.1f, Worst = 18.9f, Main = 8.1f, Render = 4.4f, Gpu = 5.3f, ThermalBefore = 1, ThermalAfter = 1 },
+                            new StressMode.Result { Name = Strings.Stress.NoEnemyShadows, Average = 57.1f, Low = 48f, Worst = 100.2f, ThermalBefore = -1 },
+                        });
+                        Layer();
+                        ui.Save($"stress_table_{size.x}x{size.y}");
+
+                        void Layer()
+                        {
+                            foreach (Transform t in holder.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = game.gameObject.layer;
+                        }
+                    }
+            }
+            finally
+            {
+                GameSettings.UseKeys(GameSettings.DefaultKeys);
+            }
+            Debug.Log("[MK] Capture.Stress 완료");
+        }
+
         // ---- 시작, 일시정지, 설정, 확인, 결과 ----
 
         /// <summary>screen_*.png. 화면은 실제 GameFlow가 정한 대로 띄운다.</summary>
@@ -634,6 +684,27 @@ namespace MiniKingdom.EditorTools
 
             AssetDatabase.Refresh();
             Debug.Log("[MK] Capture.Illustrations 완료");
+        }
+
+        /// <summary>앱 아이콘: 잔디 타일 위에 선 파란 성</summary>
+        [MenuItem("MiniKingdom/Capture App Icon")]
+        public static void AppIcon()
+        {
+            OpenStudio(out Transform stage);
+            foreach (Transform child in stage) child.gameObject.SetActive(false);
+            Camera camera = PortraitCamera();
+            Transform group = Group(stage, "Icon");
+            Model(group, "hex_grass", Vector3.zero, 30f, 1.75f);
+            group.GetChild(0).localScale = Vector3.Scale(group.GetChild(0).localScale, new Vector3(1f, .32f, 1f));
+            Model(group, "building_castle_blue", Vector3.zero, 200f, 1.25f);
+            Model(group, "tree_single_A", new Vector3(-1.32f, 0f, -0.55f), 20f, 1.5f);
+            Model(group, "tree_single_A", new Vector3(1.38f, 0f, -0.35f), 80f, 1.7f);
+            Model(group, "tree_single_B", new Vector3(1.0f, 0f, -0.95f), 140f, 1.2f);
+            Bounds bounds = new Bounds(group.position, Vector3.zero);
+            foreach (Renderer part in group.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(part.bounds);
+            camera.transform.position = bounds.center - camera.transform.forward * 24f;
+            EditorTools.AppIcon.Save(Cutout(camera, 2048, 512));
+            Debug.Log("[MK] Capture.AppIcon 완료");
         }
 
         static Transform Group(Transform stage, string name)
