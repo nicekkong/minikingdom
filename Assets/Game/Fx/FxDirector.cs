@@ -14,6 +14,7 @@ namespace MiniKingdom.Game
         const float LeakSoundGap = 0.3f;
         const float BuzzGap = 0.5f;
         const float CrashShakeSeconds = 0.15f;
+        const float CrashShakeGap = 0.45f;
 
         enum CueKind { Landed, Assembled }
 
@@ -45,6 +46,8 @@ namespace MiniKingdom.Game
         static readonly Color32 GoldRing = new Color32(255, 214, 96, 230);
         static readonly Color32 Spark = new Color32(255, 222, 130, 255);
         static readonly Color32[] Sparks = { Spark };
+        static readonly Color32 HitSpark = new Color32(255, 138, 28, 255); // 맞은 적의 흰 번쩍임과 구별되는 짙은 주황
+        static readonly Color32[] HitSparks = { HitSpark };
         static readonly Color32[] Embers = { new Color32(255, 150, 50, 255), new Color32(255, 206, 90, 255) };
         static readonly Color32[] Rubble = { new Color32(138, 138, 146, 255), new Color32(110, 108, 118, 255), new Color32(150, 104, 62, 255), new Color32(176, 170, 164, 255) };
         static readonly Color32[] Parts = { new Color32(176, 116, 62, 255), new Color32(156, 156, 166, 255), new Color32(206, 148, 84, 255), new Color32(196, 196, 204, 255) };
@@ -237,8 +240,8 @@ namespace MiniKingdom.Game
             DustRing(at, 10, 0.16f, splash * 2.4f, Soil);
             Ring(at, splash * 2f, 0.26f, RingTint);
             Burst(_debris, at + Vector3.up * 0.08f, 10, splash * 2.1f, 4.2f, 0.17f, 0.6f, Rubble);
-            // 투석기가 여럿이어도 화면이 계속 떨리지 않게, 앞의 흔들림이 끝난 뒤에만 다시 흔든다.
-            if (_sinceCrash >= CrashShakeSeconds)
+            // 투석기가 여럿이어도 화면이 계속 떨리지 않게, 흔들림 사이에 쉬는 틈을 둔다.
+            if (_sinceCrash >= CrashShakeGap)
             {
                 _camera.Shake(0.08f, CrashShakeSeconds);
                 _sinceCrash = 0f;
@@ -249,8 +252,8 @@ namespace MiniKingdom.Game
         void Pierce(Vector3 enemy)
         {
             Vector3 at = InFront(enemy + Vector3.up * ChestHeight, 0.8f);
-            Emit(_sparks, at, Vector3.zero, 1.0f, 0.13f, Spark);
-            Burst(_sparks, at, 4, 2.4f, 1.0f, 0.30f, 0.20f, Sparks);
+            Emit(_sparks, at, Vector3.zero, 1.5f, 0.14f, HitSpark);
+            Burst(_sparks, at, 5, 3.2f, 1.2f, 0.42f, 0.22f, HitSparks);
             _sound.Play(Sfx.ArrowHit, at);
         }
 

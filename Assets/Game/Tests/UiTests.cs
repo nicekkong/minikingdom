@@ -320,6 +320,19 @@ namespace MiniKingdom.Game.Tests
         // ---- 동작 ----
 
         [Test]
+        public void Five_digit_gold_fits_the_panel()
+        {
+            BattleConfig slice = MeadowVillage.CreateSlice();
+            _runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, 88888, 20));
+            _hud.Refresh(0f);
+            TMP_Text gold = _root.Find("Safe Area/Purse/Gold/Amount").GetComponent<TMP_Text>();
+            Assert.That(gold.text, Is.EqualTo("88888"));
+            Assert.That(gold.preferredWidth, Is.LessThanOrEqualTo(gold.rectTransform.rect.width));
+            Rect text = InCanvas(gold), panel = InCanvas(_root.Find("Safe Area/Purse"));
+            Assert.That(panel.xMax - text.xMax, Is.GreaterThanOrEqualTo(18f));
+        }
+
+        [Test]
         public void Hud_follows_the_battle()
         {
             _hud.Refresh(0f);

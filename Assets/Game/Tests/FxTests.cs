@@ -271,6 +271,27 @@ namespace MiniKingdom.Game.Tests
             Assert.That(_rewards.Created, Is.EqualTo(RewardPopups.Max));
         }
 
+        [Test]
+        public void Late_reward_joins_a_readable_number()
+        {
+            for (int i = 0; i < RewardPopups.Max - 1; i++) _rewards.Show(5, new Vector3(i * 3f, 0f, 0f));
+            _rewards.Refresh(0.6f);
+            _rewards.Show(5, new Vector3(100f, 0f, 0f));
+            _rewards.Show(7, Vector3.zero);
+            Assert.That(Texts(), Does.Contain("+12"), "바로 옆이라도 사라져 가는 것보다 새것에 더한다");
+
+            _rewards.Refresh(0.2f);
+            _rewards.Refresh(0.3f);
+            _rewards.Clear();
+            for (int i = 0; i < RewardPopups.Max; i++) _rewards.Show(5, new Vector3(i * 3f, 0f, 0f));
+            _rewards.Refresh(0.8f);
+            _rewards.Show(9, Vector3.zero);
+            _rewards.Refresh(0.3f);
+            Assert.That((_rewards.Count, _rewards.Total), Is.EqualTo((1, 14)), "모두 사라져 갈 때 더한 것은 조금 더 남는다");
+
+            string[] Texts() => _rewards.GetComponentsInChildren<TMPro.TMP_Text>().Select(t => t.text).ToArray();
+        }
+
         // ---- 성에 닿음 ----
 
         [Test]
@@ -309,13 +330,18 @@ namespace MiniKingdom.Game.Tests
             _runner.Battle.StartNextWave();
             var camera = Camera.main.GetComponent<BattleCamera>();
             float farthest = 0f;
+            int shaking = 0, hits = 0;
+            _runner.OnBattleEvent += e => { if (e.Type == BattleEventType.ProjectileImpact) hits++; };
             for (int i = 0; i < 60 * 12; i++)
             {
                 Frame();
                 camera.Step(BattleClock.Step);
                 farthest = Mathf.Max(farthest, Vector3.Distance(camera.transform.position, camera.RestPosition));
+                if (camera.transform.position != camera.RestPosition) shaking++;
             }
             Assert.That(farthest, Is.InRange(0.02f, 0.0801f));
+            Assert.That(hits, Is.GreaterThan(10));
+            Assert.That(shaking / 720f, Is.LessThan(0.36f), "흔들림 사이에 쉬는 틈이 있다");
         }
 
         // ---- 팻말 ----
@@ -422,6 +448,19 @@ namespace MiniKingdom.Game.Tests
             Assert.That(_sign.Text, Is.Not.EqualTo(Strings.WaveCleared));
             Frames(2f);
             Assert.That(_sound.MenuTrack.volume + _sound.BattleTrack.volume, Is.LessThan(0.15f));
+            _sound.Frame(600f);
+            Assert.That(_sound.Playing(Sfx.Win), Is.EqualTo(1), "앱이 뒤에 있던 시간이 승리 음악을 끊지 않는다");
+        }
+
+        [Test]
+        public void Music_stopped_by_the_device_comes_back()
+        {
+            _sound.Step(5f);
+            if (!_sound.MenuTrack.isPlaying) Assert.Ignore("소리 장치가 없는 환경");
+            _sound.MenuTrack.Stop();
+            for (int i = 0; i < 40; i++) _sound.Step(BattleClock.Step);
+            Assert.That(_sound.MenuTrack.isPlaying, Is.True);
+            Assert.That(_sound.BattleTrack.isPlaying, Is.False, "꺼 둔 음악까지 켜지는 않는다");
         }
 
         [Test]

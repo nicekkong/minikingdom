@@ -23,7 +23,7 @@ namespace MiniKingdom.Game
         [SerializeField] TMP_Text _bonusText;
         [SerializeField] float _hiddenHeight = 320f;
         [Tooltip("보상을 함께 보일 때 글을 올리는 높이")]
-        [SerializeField] float _titleLift = 19f;
+        [SerializeField] float _titleLift = 14f;
 
         float _age;
 

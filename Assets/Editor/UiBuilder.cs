@@ -128,12 +128,12 @@ namespace MiniKingdom.EditorTools
             var hudScreen = safe.gameObject.AddComponent<UiScreen>();
 
             // 왼쪽 위: 목숨과 금화
-            RectTransform purse = Wood(safe, "Purse", TopLeft, new Vector2(20f, -12f), new Vector2(400f, 104f), 24, 104, 3);
+            RectTransform purse = Wood(safe, "Purse", TopLeft, new Vector2(20f, -12f), new Vector2(450f, 104f), 24, 104, 3);
             Picture(purse, "Heart", UiArt.Heart(), new Vector2(0f, .5f), new Vector2(56f, 0f), 62f);
             TMP_Text lives = Label(purse, "Lives", "", 54f, Cream, TextAlignmentOptions.Left, new Vector2(0f, .5f), new Vector2(94f, 0f), new Vector2(86f, 70f));
-            RectTransform gold = Area(purse, "Gold", new Vector2(0f, .5f), new Vector2(0f, .5f), new Vector2(184f, 0f), new Vector2(200f, 84f));
+            RectTransform gold = Area(purse, "Gold", new Vector2(0f, .5f), new Vector2(0f, .5f), new Vector2(184f, 0f), new Vector2(246f, 84f));
             Picture(gold, "Coin", _coin, new Vector2(0f, .5f), new Vector2(34f, 0f), 66f);
-            TMP_Text goldText = Label(gold, "Amount", "", 54f, new Color(1f, .87f, .42f), TextAlignmentOptions.Left, new Vector2(0f, .5f), new Vector2(74f, 0f), new Vector2(126f, 70f));
+            TMP_Text goldText = Label(gold, "Amount", "", 54f, new Color(1f, .87f, .42f), TextAlignmentOptions.Left, new Vector2(0f, .5f), new Vector2(74f, 0f), new Vector2(168f, 70f));
 
             BuildWaveSign(safe);
 

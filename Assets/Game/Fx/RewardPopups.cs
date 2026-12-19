@@ -37,14 +37,20 @@ namespace MiniKingdom.Game
         {
             RewardPopup near = null;
             float best = float.MaxValue;
+            bool full = _shown.Count >= Max; // 자리가 다 찼으면 멀더라도 더해서 받은 돈이 빠지지 않게 한다
             foreach (RewardPopup popup in _shown)
             {
                 float distance = Vector3.Distance(popup.Origin, at);
-                // 자리가 다 찼으면 멀더라도 가장 가까운 것에 더해 받은 돈이 빠지지 않게 한다.
-                bool joins = popup.Age < MergeSeconds && distance < MergeDistance || _shown.Count >= Max;
-                if (!joins || distance >= best) continue;
+                if (popup.Age >= MergeSeconds || distance >= (full ? best : Mathf.Min(best, MergeDistance))) continue;
                 best = distance;
                 near = popup;
+            }
+            // 자리가 다 찼는데 모두 사라져 가면 그나마 새것에 더하고, 읽을 수 있게 조금 더 보여 준다.
+            if (near == null && full)
+            {
+                near = _shown[0];
+                foreach (RewardPopup popup in _shown) if (popup.Age < near.Age) near = popup;
+                near.StayFor(MergeSeconds);
             }
             if (near != null)
             {

@@ -42,6 +42,9 @@ namespace MiniKingdom.Game
             _text.transform.localPosition = new Vector3(left + 0.35f, 0f, 0f);
         }
 
+        /// <summary>적어도 seconds초 동안은 더 보이게 한다.</summary>
+        public void StayFor(float seconds) => Age = Mathf.Min(Age, Seconds - seconds);
+
         public void Refresh(float deltaTime, Transform view)
         {
             Age += deltaTime;

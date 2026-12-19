@@ -27,16 +27,16 @@ namespace MiniKingdom.EditorTools
                 RectTransform rope = Area(board, "Rope", Top, Top, new Vector2(x, -60f), new Vector2(18f, 110f));
                 Draw(rope.gameObject, UiArt.Rope());
             }
-            RectTransform plank = Area(board, "Plank", Top, Top, new Vector2(0f, -146f), new Vector2(460f, 138f));
-            Skin(plank, UiArt.WoodPanel("wood_wave_banner", 460, 138, 30, 69, 33));
+            RectTransform plank = Area(board, "Plank", Top, Top, new Vector2(0f, -120f), new Vector2(460f, 116f));
+            Skin(plank, UiArt.WoodPanel("wood_wave_banner", 460, 116, 28, 58, 33));
             Image carving = Draw(Stretch(plank, "Carving", 12f).gameObject, _carving);
             carving.type = Image.Type.Sliced;
             carving.pixelsPerUnitMultiplier = 1.5f;
             carving.color = new Color(.16f, .07f, .02f, .42f);
-            TMP_Text title = Label(plank, "Title", "", 62f, Cream, TextAlignmentOptions.Center, Centre, Vector2.zero, new Vector2(430f, 80f), middle: true);
-            RectTransform bonus = Area(plank, "Bonus", Centre, Centre, new Vector2(0f, -35f), new Vector2(200f, 52f));
-            Picture(bonus, "Coin", _coin, Centre, new Vector2(-46f, 0f), 46f);
-            TMP_Text amount = Label(bonus, "Amount", "", 42f, new Color(1f, .87f, .42f), TextAlignmentOptions.Left, Centre, new Vector2(48f, 0f), new Vector2(130f, 52f), middle: true);
+            TMP_Text title = Label(plank, "Title", "", 56f, Cream, TextAlignmentOptions.Center, Centre, Vector2.zero, new Vector2(430f, 80f), middle: true);
+            RectTransform bonus = Area(plank, "Bonus", Centre, Centre, new Vector2(0f, -29f), new Vector2(200f, 46f));
+            Picture(bonus, "Coin", _coin, Centre, new Vector2(-46f, 0f), 40f);
+            TMP_Text amount = Label(bonus, "Amount", "", 38f, new Color(1f, .87f, .42f), TextAlignmentOptions.Left, Centre, new Vector2(48f, 0f), new Vector2(130f, 46f), middle: true);
             PrefabBuilder.Assign(holder.gameObject.AddComponent<WaveSign>(), ("_board", board), ("_title", title), ("_bonus", bonus.gameObject), ("_bonusText", amount));
             holder.gameObject.SetActive(false);
         }

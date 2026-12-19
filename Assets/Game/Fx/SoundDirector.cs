@@ -19,6 +19,8 @@ namespace MiniKingdom.Game
         const float PausedDuck = 0.45f;
         const float ThemeDuck = 0.12f;      // 승패 음악과 배경 음악은 조가 달라 거의 들리지 않게 낮춘다
         const float FireFadeSeconds = 0.3f;
+        const float LongestStep = 0.1f;     // 앱이 뒤에 있던 시간은 소리의 시간으로 치지 않는다
+        const float ReviveSeconds = 0.5f;
 
         class Voice
         {
@@ -41,6 +43,7 @@ namespace MiniKingdom.Game
         AudioSource _menu, _battleTrack, _fire;
         float _menuShare, _battleShare, _fireShare;
         float _duck = 1f;
+        float _sinceRevive;
         bool _frozen;
         Battle _battle;
 
@@ -70,7 +73,9 @@ namespace MiniKingdom.Game
 
         void OnDenied() => Play(Sfx.Denied);
 
-        void LateUpdate() => Step(Time.unscaledDeltaTime);
+        void LateUpdate() => Frame(Time.unscaledDeltaTime);
+
+        internal void Frame(float realSeconds) => Step(Mathf.Min(realSeconds, LongestStep));
 
         /// <summary>효과음을 낸다. at이 있으면 화면에서 보이는 쪽으로 조금 치우친다. 너무 잦거나 자리가 없으면 내지 않고 false.</summary>
         public bool Play(Sfx sfx, Vector3? at = null)
@@ -163,6 +168,19 @@ namespace MiniKingdom.Game
             }
             StepFire(deltaTime);
             StepMusic(deltaTime);
+            Revive(deltaTime);
+        }
+
+        // 이어폰을 꽂거나 빼면 기기가 모든 소리를 끊는다. 울리고 있어야 할 음악과 타는 소리를 다시 튼다.
+        // 파일을 여는 동안 거듭 틀지 않게 가끔만 본다.
+        void Revive(float deltaTime)
+        {
+            _sinceRevive += deltaTime;
+            if (_sinceRevive < ReviveSeconds) return;
+            _sinceRevive = 0f;
+            if (_menuShare > 0f && !_menu.isPlaying) _menu.Play();
+            if (_battleShare > 0f && !_battleTrack.isPlaying) _battleTrack.Play();
+            if (_fireShare > 0f && !_frozen && !_fire.isPlaying) _fire.Play();
         }
 
         /// <summary>전투가 새로 시작했으면 지난 전투의 소리를 모두 끈다.</summary>
