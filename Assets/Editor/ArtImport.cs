@@ -1,0 +1,183 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+namespace MiniKingdom.EditorTools
+{
+    /// <summary>KayKit 모델의 가져오기 설정과 공용 재질을 맞춘다. 여러 번 실행해도 결과가 같다.</summary>
+    public static class ArtImport
+    {
+        public const string KayKitDir = "Assets/Art/KayKit";
+        public const string MaterialDir = "Assets/Art/Materials";
+        const string MedievalTexture = KayKitDir + "/Medieval/hexagons_medieval.png";
+        const string SkeletonTexture = KayKitDir + "/Skeletons/skeleton_texture.png";
+        const string RogueTexture = KayKitDir + "/Adventurers/rogue_texture.png";
+
+        /// <summary>잔디 타일 색조 3종. 전용 텍스처의 초록은 이 셋의 평균이다.</summary>
+        static readonly Color[] GrassTints =
+        {
+            new Color(.56f, .80f, .50f), new Color(.50f, .76f, .48f), new Color(.60f, .82f, .50f),
+        };
+
+        static readonly string[] LoopingClips = { "Walking", "Running" };
+
+        [MenuItem("MiniKingdom/Import Art")]
+        public static void Run()
+        {
+            AssetDatabase.Refresh();
+            foreach (string path in new[] { MedievalTexture, SkeletonTexture, RogueTexture }) ImportPalette(path);
+            string meadowTexture = GeneratedTextures.BuildMeadowPalette(MedievalTexture, AverageLinearTint());
+            ImportPalette(meadowTexture);
+
+            Material medieval = EnsureLit("Medieval", meadowTexture);
+            Material skeleton = EnsureLit("Skeleton", SkeletonTexture);
+            Material glow = EnsureLit("SkeletonGlow", null);
+            glow.SetColor("_BaseColor", new Color(1f, .85f, .2f));
+            glow.EnableKeyword("_EMISSION");
+            glow.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            glow.SetColor("_EmissionColor", new Color(1f, .75f, .1f) * 2f);
+            Material adventurer = EnsureLit("Adventurer", RogueTexture);
+            for (int i = 0; i < GrassTints.Length; i++)
+                EnsureLit($"Grass_{i + 1}", MedievalTexture).SetColor("_BaseColor", GrassTints[i]);
+            AssetDatabase.SaveAssets();
+
+            foreach (string path in ModelPaths(KayKitDir + "/Medieval")) ImportStaticModel(path, _ => medieval);
+            foreach (string path in ModelPaths(KayKitDir + "/Adventurers")) ImportStaticModel(path, _ => adventurer);
+            foreach (string path in ModelPaths(KayKitDir + "/Skeletons"))
+            {
+                Func<string, Material> pick = name => name.IndexOf("glow", StringComparison.OrdinalIgnoreCase) >= 0 ? glow : skeleton;
+                if (IsCharacter(path)) ImportCharacter(path, pick);
+                else ImportStaticModel(path, pick);
+            }
+            Debug.Log("[MK] ArtImport.Run 완료");
+        }
+
+        public static Material GrassMaterial(int index) => LoadMaterial($"Grass_{index % GrassTints.Length + 1}");
+
+        public static Material LoadMaterial(string name) =>
+            AssetDatabase.LoadAssetAtPath<Material>($"{MaterialDir}/{name}.mat");
+
+        public static IEnumerable<string> ModelPaths(string dir) =>
+            Directory.GetFiles(dir, "*.fbx", SearchOption.AllDirectories).Select(p => p.Replace('\\', '/')).OrderBy(p => p, StringComparer.Ordinal);
+
+        /// <summary>URP Lit 재질을 만들거나 다시 쓴다.</summary>
+        public static Material EnsureLit(string name, string texturePath, float smoothness = 0.08f)
+        {
+            Material material = EnsureMaterial(name, "Universal Render Pipeline/Lit");
+            if (texturePath != null) material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath));
+            material.SetColor("_BaseColor", Color.white);
+            material.SetFloat("_Smoothness", smoothness);
+            material.SetFloat("_Metallic", 0f);
+            // 거울 반사는 장난감 느낌에 필요 없고 모바일에서 비싸다.
+            material.SetFloat("_EnvironmentReflections", 0f);
+            material.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+            return material;
+        }
+
+        public static Material EnsureMaterial(string name, string shaderName)
+        {
+            Directory.CreateDirectory(MaterialDir);
+            string path = $"{MaterialDir}/{name}.mat";
+            Shader shader = Shader.Find(shaderName);
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.shader = shader;
+            material.enableInstancing = true;
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static bool IsCharacter(string path)
+        {
+            string name = Path.GetFileNameWithoutExtension(path);
+            return name == "Skeleton_Minion" || name == "Skeleton_Rogue" || name == "Skeleton_Warrior" || name == "Skeleton_Mage";
+        }
+
+        static Color AverageLinearTint()
+        {
+            Color sum = Color.clear;
+            foreach (Color tint in GrassTints) sum += tint.linear;
+            return sum / GrassTints.Length;
+        }
+
+        static void ImportPalette(string path)
+        {
+            if (!File.Exists(path)) throw new FileNotFoundException("[MK] 텍스처가 없다: " + path);
+            AssetDatabase.ImportAsset(path);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.mipmapEnabled = true;
+            importer.maxTextureSize = 1024;
+            SaveIfChanged(importer);
+        }
+
+        static void ImportStaticModel(string path, Func<string, Material> pick)
+        {
+            var importer = (ModelImporter)AssetImporter.GetAtPath(path);
+            importer.animationType = ModelImporterAnimationType.None;
+            importer.importAnimation = false;
+            ApplyCommon(importer);
+            RemapMaterials(importer, pick);
+        }
+
+        static void ImportCharacter(string path, Func<string, Material> pick)
+        {
+            var importer = (ModelImporter)AssetImporter.GetAtPath(path);
+            importer.animationType = ModelImporterAnimationType.Generic;
+            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            importer.importAnimation = true;
+            ApplyCommon(importer);
+
+            ModelImporterClipAnimation[] clips = importer.defaultClipAnimations;
+            if (clips.Length == 0) Debug.LogError("[MK] 동작을 찾지 못했다: " + path);
+            foreach (ModelImporterClipAnimation clip in clips)
+                clip.loopTime = LoopingClips.Any(word => clip.name.Contains(word));
+            importer.clipAnimations = clips;
+            RemapMaterials(importer, pick);
+        }
+
+        static void ApplyCommon(ModelImporter importer)
+        {
+            importer.importCameras = false;
+            importer.importLights = false;
+            importer.importBlendShapes = false;
+            importer.isReadable = false;
+            importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+            SaveIfChanged(importer);
+        }
+
+        static void RemapMaterials(ModelImporter importer, Func<string, Material> pick)
+        {
+            // 이미 바꿔 건 재질은 모델 안에 남아 있지 않으므로 기존 연결 목록도 함께 본다.
+            var names = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (Material material in AssetDatabase.LoadAllAssetsAtPath(importer.assetPath).OfType<Material>()) names.Add(material.name);
+            var map = importer.GetExternalObjectMap();
+            foreach (AssetImporter.SourceAssetIdentifier id in map.Keys)
+                if (id.type == typeof(Material)) names.Add(id.name);
+            if (names.Count == 0) Debug.LogError("[MK] 재질을 찾지 못했다: " + importer.assetPath);
+
+            bool changed = false;
+            foreach (string name in names)
+            {
+                var id = new AssetImporter.SourceAssetIdentifier(typeof(Material), name);
+                Material target = pick(name);
+                if (map.TryGetValue(id, out UnityEngine.Object current) && current == target) continue;
+                importer.AddRemap(id, target);
+                changed = true;
+            }
+            if (changed) importer.SaveAndReimport();
+        }
+
+        static void SaveIfChanged(AssetImporter importer)
+        {
+            if (EditorUtility.IsDirty(importer)) importer.SaveAndReimport();
+        }
+    }
+}

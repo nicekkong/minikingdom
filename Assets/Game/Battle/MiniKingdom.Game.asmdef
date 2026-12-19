@@ -1,0 +1,16 @@
+{
+    "name": "MiniKingdom.Game",
+    "rootNamespace": "MiniKingdom.Game",
+    "references": [
+        "MiniKingdom.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

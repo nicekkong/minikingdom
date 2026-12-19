@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 사용법: tools/unity.sh <메서드 이름>   예) tools/unity.sh ProjectSetup.Apply
 #         tools/unity.sh test           EditMode 테스트 실행
+#         tools/unity.sh Capture.Scene  화면 저장(그래픽 장치를 켜고 실행)
 set -u
 UNITY="${UNITY_PATH:-/Applications/Unity/Hub/Editor/6000.4.3f1/Unity.app/Contents/MacOS/Unity}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -44,7 +45,11 @@ if [ "$1" = "test" ]; then
   exit "$code"
 fi
 
-"$UNITY" -batchmode -nographics -quit -projectPath "$ROOT" -executeMethod "MiniKingdom.EditorTools.$1" -logFile "$LOG"
+# 화면을 그려야 하는 Capture 메서드만 그래픽 장치를 켠다.
+graphics="-nographics"
+case "$1" in Capture.*) graphics="" ;; esac
+
+"$UNITY" -batchmode $graphics -quit -projectPath "$ROOT" -executeMethod "MiniKingdom.EditorTools.$1" -logFile "$LOG"
 code=$?
 grep -E "error CS|Exception|\[MK\]" "$LOG" | grep -v "Exceptions\.json" || true
 exit "$code"
