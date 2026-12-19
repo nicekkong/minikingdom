@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # 사용법: tools/unity.sh <메서드 이름>   예) tools/unity.sh ProjectSetup.Apply
 #         tools/unity.sh test           EditMode 테스트 실행
+#         tools/unity.sh playtest       PlayMode 테스트 실행(장면을 실제로 재생)
 #         tools/unity.sh Capture.Scene  화면 저장(그래픽 장치를 켜고 실행)
 set -u
 UNITY="${UNITY_PATH:-/Applications/Unity/Hub/Editor/6000.4.3f1/Unity.app/Contents/MacOS/Unity}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LOG="$ROOT/Logs/unity-batch.log"
-RESULT="$ROOT/Logs/editmode-results.xml"
+platform=EditMode
+[ "${1:-}" = "playtest" ] && platform=PlayMode
+RESULT="$ROOT/Logs/$(echo "$platform" | tr '[:upper:]' '[:lower:]')-results.xml"
 
 if [ $# -lt 1 ]; then
-  echo "사용법: tools/unity.sh <메서드 이름 | test>"
+  echo "사용법: tools/unity.sh <메서드 이름 | test | playtest>"
   exit 2
 fi
 if [ ! -x "$UNITY" ]; then
@@ -28,8 +31,8 @@ fi
 mkdir -p "$ROOT/Logs"
 rm -f "$LOG" "$RESULT"
 
-if [ "$1" = "test" ]; then
-  "$UNITY" -batchmode -nographics -projectPath "$ROOT" -runTests -testPlatform EditMode \
+if [ "$1" = "test" ] || [ "$1" = "playtest" ]; then
+  "$UNITY" -batchmode -nographics -projectPath "$ROOT" -runTests -testPlatform "$platform" \
     -testResults "$RESULT" -logFile "$LOG"
   code=$?
   grep -E "error CS|Exception|\[MK\]" "$LOG" | grep -v "Exceptions\.json" || true

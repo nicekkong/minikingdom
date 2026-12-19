@@ -27,8 +27,8 @@ namespace MiniKingdom.Game
         readonly Dictionary<EnemyKind, ViewPool<EnemyView>> _enemyPools = new Dictionary<EnemyKind, ViewPool<EnemyView>>();
         readonly Dictionary<TowerKind, ViewPool<ProjectileView>> _projectilePools = new Dictionary<TowerKind, ViewPool<ProjectileView>>();
         readonly Dictionary<(TowerKind, Tier), ViewPool<TowerView>> _towerPools = new Dictionary<(TowerKind, Tier), ViewPool<TowerView>>();
-        readonly List<EnemyView> _finishing = new List<EnemyView>();
-        readonly List<BoneBurst> _bursts = new List<BoneBurst>();
+        readonly List<EnemyView> _finishing = new List<EnemyView>(64);
+        readonly List<BoneBurst> _bursts = new List<BoneBurst>(64);
         ViewPool<FireView> _firePool;
         ViewPool<BoneBurst> _burstPool;
         ViewSet<int, EnemyView> _enemies;
@@ -58,11 +58,27 @@ namespace MiniKingdom.Game
 
         void OnEnable() => Connect();
 
-        void OnDisable()
+        void OnDisable() => Disconnect();
+
+        /// <summary>전투 알림을 그만 듣는다.</summary>
+        public void Disconnect()
         {
             if (!_connected) return;
             _runner.OnBattleEvent -= Handle;
             _connected = false;
+        }
+
+        // 편집 모드에서는 불리지 않으므로 장면 파일에 만들어 둔 것이 저장되지 않는다.
+        void Start() => Prewarm();
+
+        /// <summary>큰 웨이브 도중에 새로 만들지 않도록 미리 만들어 둔다. 타워는 세울 때 하나씩 만들어도 된다.</summary>
+        public void Prewarm()
+        {
+            Connect();
+            foreach (KeyValuePair<EnemyKind, ViewPool<EnemyView>> pool in _enemyPools) pool.Value.Prewarm(pool.Key == EnemyKind.Minion ? 60 : 20);
+            foreach (KeyValuePair<TowerKind, ViewPool<ProjectileView>> pool in _projectilePools) pool.Value.Prewarm(pool.Key == TowerKind.Archer ? 30 : 8);
+            _firePool.Prewarm(4);
+            _burstPool.Prewarm(12);
         }
 
         void LateUpdate() => Refresh(Time.deltaTime);
@@ -84,10 +100,14 @@ namespace MiniKingdom.Game
             float timeScale = _runner.TimeScale;
             float elapsed = deltaTime * timeScale;
 
-            RefreshEnemies(_runner.Finished ? 0f : timeScale, elapsed);
+            RefreshEnemies(timeScale, elapsed);
             RefreshTowers(elapsed);
-            RefreshProjectiles(elapsed);
-            RefreshFires(elapsed);
+            if (_runner.Finished) WindDown(elapsed);
+            else
+            {
+                RefreshProjectiles(elapsed);
+                RefreshFires(elapsed);
+            }
             FinishEnemies(timeScale, elapsed);
             RefreshBursts(elapsed);
         }
@@ -142,6 +162,7 @@ namespace MiniKingdom.Game
         {
             MapPath path = _runner.Map.Path;
             IReadOnlyList<Enemy> enemies = _battle.Enemies;
+            bool finished = _runner.Finished;
             _enemies.BeginRound();
             _bars.Begin(_camera.transform);
             for (int i = 0; i < enemies.Count; i++)
@@ -155,7 +176,8 @@ namespace MiniKingdom.Game
                     view.Show(enemy, path);
                     _enemies.Add(enemy.Id, view);
                 }
-                view.Follow(enemy, timeScale, elapsed);
+                if (finished) view.Stand(timeScale, elapsed);
+                else view.Follow(enemy, timeScale, elapsed);
                 if (enemy.Hp < enemy.Def.Hp)
                     _bars.Add(view.transform.position + Vector3.up * (view.Height + BarGap), enemy.Hp / enemy.Def.Hp);
             }
@@ -234,6 +256,21 @@ namespace MiniKingdom.Game
             _fires.EndRound();
         }
 
+        // 전투가 끝나면 계산도 멈춰 투사체와 불이 목록에 남는다. 목록은 더 보지 않고 화면에 있던 것만 마무리한다.
+        void WindDown(float elapsed)
+        {
+            for (int i = _projectiles.Count - 1; i >= 0; i--)
+            {
+                _projectiles[i].Coast(elapsed);
+                if (_projectiles[i].Landed) _projectiles.ReleaseAt(i);
+            }
+            for (int i = _fires.Count - 1; i >= 0; i--)
+            {
+                _fires[i].DieDown(elapsed);
+                if (_fires[i].Out) _fires.ReleaseAt(i);
+            }
+        }
+
         void FinishEnemies(float timeScale, float elapsed)
         {
             for (int i = _finishing.Count - 1; i >= 0; i--)
@@ -271,7 +308,12 @@ namespace MiniKingdom.Game
             foreach (ProjectileView prefab in _projectilePrefabs) _projectilePools.Add(prefab.Kind, PoolOf(prefab, _projectileParent));
             foreach (TowerView prefab in _towerPrefabs) _towerPools.Add((prefab.Kind, prefab.Tier), PoolOf(prefab, _towerParent));
             _firePool = PoolOf(_firePrefab, _fxParent);
-            _burstPool = PoolOf(_burstPrefab, _fxParent);
+            _burstPool = new ViewPool<BoneBurst>(() =>
+            {
+                BoneBurst burst = Instantiate(_burstPrefab, _fxParent);
+                burst.Prepare();
+                return burst;
+            });
 
             _enemies = new ViewSet<int, EnemyView>(view => _enemyPools[view.Kind].Release(view));
             _towers = new ViewSet<int, TowerView>(ReleaseTower);

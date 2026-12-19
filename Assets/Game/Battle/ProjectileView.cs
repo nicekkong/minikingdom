@@ -19,8 +19,14 @@ namespace MiniKingdom.Game
         float _modelSize;
         float _arc;
         float _spin;
+        Vector3 _ground;       // 높이를 뺀 지금 자리
+        Vector3 _goal;
+        Vector3 _targetOffset;
+        float _flown;          // 돌이 날아간 비율
 
         public TowerKind Kind => _kind;
+        /// <summary>떨어질 자리에 닿았다. Coast로 움직일 때만 쓴다.</summary>
+        public bool Landed { get; private set; }
 
         /// <summary>muzzle: 실제로 보이는 발사 위치. tier: 쏜 타워의 단계(돌의 크기와 불꽃을 정한다).</summary>
         public void Show(Projectile projectile, Vector3 muzzle, Tier tier)
@@ -32,6 +38,7 @@ namespace MiniKingdom.Game
             _startOffset.y = 0f;
             _startDistance = Mathf.Max(0.01f, Vector3.Distance(at, Ground(projectile.To)));
             _spin = 0f;
+            Landed = false;
             transform.position = muzzle;
             _model.localRotation = Quaternion.identity;
             if (_kind == TowerKind.Archer) return;
@@ -45,17 +52,42 @@ namespace MiniKingdom.Game
         /// <summary>targetOffset: 쫓는 적의 겉모습이 계산 위치에서 벗어난 만큼.</summary>
         public void Refresh(Projectile projectile, Vector3 targetOffset, float deltaTime)
         {
-            float t = _kind == TowerKind.Archer
-                ? Mathf.Clamp01(1f - Vector3.Distance(Ground(projectile.Position), Ground(projectile.To)) / _startDistance)
-                : projectile.Progress;
-            Vector3 next = Ground(projectile.Position) + _startOffset * (1f - t) + targetOffset * t;
+            _ground = Ground(projectile.Position);
+            _goal = Ground(projectile.To);
+            _targetOffset = targetOffset;
+            _flown = projectile.Progress;
+            Move(deltaTime);
+        }
+
+        /// <summary>전투 계산이 끝난 뒤 남은 길을 스스로 마저 날아간다.</summary>
+        public void Coast(float deltaTime)
+        {
+            if (_kind == TowerKind.Archer)
+            {
+                _ground = Vector3.MoveTowards(_ground, _goal, TowerCatalog.ArrowSpeed * deltaTime);
+                Landed = _ground == _goal;
+            }
+            else
+            {
+                float before = _flown;
+                _flown = Mathf.Min(1f, _flown + deltaTime / TowerCatalog.BoulderFlightTime);
+                if (before < 1f) _ground = Vector3.Lerp(_ground, _goal, (_flown - before) / (1f - before));
+                Landed = _flown >= 1f;
+            }
+            Move(deltaTime);
+        }
+
+        void Move(float deltaTime)
+        {
+            float t = _kind == TowerKind.Archer ? Mathf.Clamp01(1f - Vector3.Distance(_ground, _goal) / _startDistance) : _flown;
+            Vector3 next = _ground + _startOffset * (1f - t) + _targetOffset * t;
             next.y = _kind == TowerKind.Archer
                 ? Mathf.Lerp(_startHeight, ChestHeight, t)
                 : Mathf.Lerp(_startHeight, 0.1f, t) + 4f * _arc * t * (1f - t);
 
             Vector3 moved = next - transform.position;
             if (moved.sqrMagnitude > 1e-6f) transform.rotation = Quaternion.LookRotation(moved);
-            else if (t <= 0f) transform.rotation = Quaternion.LookRotation(Ground(projectile.To) + Vector3.up * ChestHeight - next);
+            else if (t <= 0f) transform.rotation = Quaternion.LookRotation(_goal + Vector3.up * ChestHeight - next);
             transform.position = next;
 
             if (_kind != TowerKind.Catapult) return;

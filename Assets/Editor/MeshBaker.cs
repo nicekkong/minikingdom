@@ -206,18 +206,27 @@ namespace MiniKingdom.EditorTools
             return existing;
         }
 
-        /// <summary>모델이 쓰는 색표 위치를 바꾼다. 원본은 그대로 두고 복사본을 쓴다.</summary>
-        public static void Recolor(GameObject model, Func<Vector2, Vector2> change)
+        /// <summary>모델이 쓰는 색표 위치를 바꾼다. 원본은 그대로 두고 복사본을 쓴다. 돌려준 복사본은 다 구운 뒤 Discard로 지운다.</summary>
+        public static List<Mesh> Recolor(GameObject model, Func<Vector2, Vector2> change)
         {
+            var copies = new List<Mesh>();
             foreach (Renderer renderer in model.GetComponentsInChildren<Renderer>())
             {
                 var skinned = renderer as SkinnedMeshRenderer;
                 var filter = renderer.GetComponent<MeshFilter>();
                 Mesh copy = Object.Instantiate(skinned != null ? skinned.sharedMesh : filter.sharedMesh);
                 copy.uv = copy.uv.Select(change).ToArray();
+                copies.Add(copy);
                 if (skinned != null) skinned.sharedMesh = copy;
                 else filter.sharedMesh = copy;
             }
+            return copies;
+        }
+
+        public static void Discard(List<Mesh> copies)
+        {
+            foreach (Mesh copy in copies) Object.DestroyImmediate(copy);
+            copies.Clear();
         }
 
         // 재질이 쓰지 않는 자료(탄젠트, 둘째 UV, 색)를 버려 메모리를 줄인다.

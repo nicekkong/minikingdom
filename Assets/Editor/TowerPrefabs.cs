@@ -113,10 +113,11 @@ namespace MiniKingdom.EditorTools
             AnimationClip aim = AssetDatabase.LoadAllAssetsAtPath(ArtImport.KayKitDir + "/Adventurers/RogueHooded.fbx")
                 .OfType<AnimationClip>().First(c => c.name == "2H_Ranged_Aiming");
             aim.SampleAnimation(model, 0.3f);
+            var recolored = new List<Mesh>();
             if (cloth.HasValue)
             {
                 // 초록 칸(왼쪽 두 열, 위에서 둘째와 셋째 줄)의 명암을 새 칸으로 옮긴다.
-                MeshBaker.Recolor(model, uv =>
+                recolored = MeshBaker.Recolor(model, uv =>
                 {
                     bool green = uv.x < .25f && uv.y > .5f && uv.y < .75f || uv.x > .125f && uv.x < .25f && uv.y > .25f && uv.y < .5f;
                     if (!green) return uv;
@@ -126,6 +127,7 @@ namespace MiniKingdom.EditorTools
             var root = new GameObject("figure");
             model.transform.SetParent(root.transform, false);
             Mesh mesh = MeshBaker.Combine($"{PrefabBuilder.MeshDir}/{name}.asset", root, out _, ArcherTriangles);
+            MeshBaker.Discard(recolored);
             Object.DestroyImmediate(root);
             return mesh;
         }

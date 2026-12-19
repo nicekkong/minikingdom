@@ -67,7 +67,7 @@ namespace MiniKingdom.EditorTools
         static void BuildEnemy(EnemyKind kind, string modelName, string moveClip, float height, float modelHeight)
         {
             string modelPath = ModelPath(modelName);
-            AnimationClip move = Clip(modelPath, moveClip), death = Clip(modelPath, "Death_C_Skeletons");
+            AnimationClip move = Clip(modelPath, moveClip), idle = Clip(modelPath, "Idle_Combat"), death = Clip(modelPath, "Death_C_Skeletons");
             float scale = height / modelHeight;
 
             GameObject model = Spawn(modelName, null);
@@ -80,10 +80,12 @@ namespace MiniKingdom.EditorTools
                 Hold(model, "Skeleton_Blade", "handslot.r", 0.62f);
                 Hold(model, "Skeleton_Blade", "handslot.l", 0.62f);
             }
+            var recolored = new List<Mesh>();
             foreach (Renderer eyes in model.GetComponentsInChildren<Renderer>().Where(r => r.name.EndsWith("_Eyes")))
-                MeshBaker.Recolor(eyes.gameObject, _ => EyeYellow); // 눈도 같은 재질로 그린다
+                recolored.AddRange(MeshBaker.Recolor(eyes.gameObject, _ => EyeYellow)); // 눈도 같은 재질로 그린다
 
             Mesh mesh = MeshBaker.CombineSkinned($"{MeshDir}/Enemy_{kind}.asset", model, KeepShare, out Transform[] bones);
+            MeshBaker.Discard(recolored);
             foreach (Renderer part in model.GetComponentsInChildren<Renderer>()) Object.DestroyImmediate(part.gameObject);
             KeepOnly(model.transform, bones);
 
@@ -98,7 +100,7 @@ namespace MiniKingdom.EditorTools
             skin.localBounds = new Bounds(new Vector3(0f, 0.5f, 0f), Vector3.one * 3.2f); // 쓰러질 때까지 벗어나지 않는 크기
 
             var animator = model.GetComponent<Animator>();
-            animator.runtimeAnimatorController = Controller(kind, move, death);
+            animator.runtimeAnimatorController = Controller(kind, move, idle, death);
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
 
@@ -160,7 +162,7 @@ namespace MiniKingdom.EditorTools
                 if (t != null && !keep.Contains(t)) Object.DestroyImmediate(t.gameObject);
         }
 
-        static RuntimeAnimatorController Controller(EnemyKind kind, AnimationClip move, AnimationClip death)
+        static RuntimeAnimatorController Controller(EnemyKind kind, AnimationClip move, AnimationClip idle, AnimationClip death)
         {
             Directory.CreateDirectory(Dir);
             string path = $"{Dir}/Enemy_{kind}.controller";
@@ -175,6 +177,7 @@ namespace MiniKingdom.EditorTools
                 return state;
             }
             machine.defaultState = State("Move", move);
+            State("Idle", idle);
             State("Death", death);
             EditorUtility.SetDirty(controller);
             return controller;
@@ -190,12 +193,13 @@ namespace MiniKingdom.EditorTools
             var parts = new GameObject("parts");
             GameObject arrow = Spawn("arrow", parts.transform);
             // 나무 탑과 모래 길 위에서도 보이게 화살대는 밝은 크림색, 깃은 빨강으로 바꾼다.
-            MeshBaker.Recolor(arrow, uv => uv.x < .25f && uv.y > .25f && uv.y < .75f ? new Vector2(.56f, .17f) : uv.x < .5f && uv.y > .75f ? uv : new Vector2(.05f, .47f));
+            List<Mesh> recolored = MeshBaker.Recolor(arrow, uv => uv.x < .25f && uv.y > .25f && uv.y < .75f ? new Vector2(.56f, .17f) : uv.x < .5f && uv.y > .75f ? uv : new Vector2(.05f, .47f));
             arrow.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f) * arrow.transform.localRotation; // 화살촉이 +z
             arrow.transform.localScale = Vector3.Scale(arrow.transform.localScale, new Vector3(1.9f, 0.95f, 1.9f));
 
             var root = new GameObject("Arrow");
             GameObject model = Bake(root.transform, "Model", parts, "Arrow");
+            MeshBaker.Discard(recolored);
             Assign(root.AddComponent<ProjectileView>(), ("_kind", TowerKind.Archer), ("_model", model.transform));
             SavePrefab(root);
         }

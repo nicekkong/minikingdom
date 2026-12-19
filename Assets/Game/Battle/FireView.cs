@@ -14,6 +14,10 @@ namespace MiniKingdom.Game
 
         float _radius;
         float _age;
+        float _timeLeft;
+
+        /// <summary>다 꺼졌다.</summary>
+        public bool Out => _timeLeft <= 0f;
 
         public void Show(FirePatch patch)
         {
@@ -25,8 +29,21 @@ namespace MiniKingdom.Game
 
         public void Refresh(FirePatch patch, float deltaTime)
         {
+            _timeLeft = patch.TimeLeft;
+            Burn(deltaTime);
+        }
+
+        /// <summary>전투 계산이 끝난 뒤 남은 시간과 상관없이 곧 꺼진다.</summary>
+        public void DieDown(float deltaTime)
+        {
+            _timeLeft = Mathf.Min(_timeLeft, FadeSeconds) - deltaTime;
+            Burn(deltaTime);
+        }
+
+        void Burn(float deltaTime)
+        {
             _age += deltaTime;
-            float strength = Mathf.Clamp01(_age / GrowSeconds) * Mathf.Clamp01(patch.TimeLeft / FadeSeconds);
+            float strength = Mathf.Clamp01(_age / GrowSeconds) * Mathf.Clamp01(_timeLeft / FadeSeconds);
             float size = _radius * Mathf.Lerp(0.6f, 1f, strength);
             transform.localScale = new Vector3(size, 1f, size);
             for (int i = 0; i < _flames.Length; i++)

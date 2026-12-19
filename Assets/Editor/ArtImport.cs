@@ -23,7 +23,7 @@ namespace MiniKingdom.EditorTools
             new Color(.56f, .80f, .50f), new Color(.50f, .76f, .48f), new Color(.60f, .82f, .50f),
         };
 
-        static readonly string[] LoopingClips = { "Walking", "Running" };
+        static readonly string[] LoopingClips = { "Walking", "Running", "Idle" };
 
         static int _reimported;
 

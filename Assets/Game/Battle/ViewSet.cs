@@ -16,8 +16,10 @@ namespace MiniKingdom.Game
             public int Seen;
         }
 
-        readonly Dictionary<TKey, int> _index = new Dictionary<TKey, int>();
-        readonly List<Entry> _entries = new List<Entry>();
+        const int Capacity = 128; // 큰 웨이브에서도 목록이 다시 커지지 않을 만큼
+
+        readonly Dictionary<TKey, int> _index = new Dictionary<TKey, int>(Capacity);
+        readonly List<Entry> _entries = new List<Entry>(Capacity);
         readonly Action<TView> _release;
         int _round;
 
@@ -81,7 +83,8 @@ namespace MiniKingdom.Game
             for (int i = _entries.Count - 1; i >= 0; i--) ReleaseAt(i);
         }
 
-        void ReleaseAt(int i)
+        /// <summary>i번째를 치운다. 마지막 것이 그 자리로 오므로 뒤에서부터 돌며 부른다.</summary>
+        public void ReleaseAt(int i)
         {
             TView view = _entries[i].View;
             RemoveAt(i);

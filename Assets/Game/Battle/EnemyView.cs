@@ -16,8 +16,9 @@ namespace MiniKingdom.Game
 
         static readonly int MoveState = Animator.StringToHash("Move");
         static readonly int DeathState = Animator.StringToHash("Death");
+        static readonly int IdleState = Animator.StringToHash("Idle");
 
-        enum Phase { Walking, Collapsing, Leaving }
+        enum Phase { Walking, Standing, Collapsing, Leaving }
 
         [SerializeField] EnemyKind _kind;
         [SerializeField] Transform _model;
@@ -64,8 +65,18 @@ namespace MiniKingdom.Game
             _renderer.sharedMaterial = _material;
             _model.localRotation = Quaternion.identity;
             _model.localScale = _modelScale;
-            _animator.Play(MoveState, 0, 0.5f + 0.5f * Spread(enemy.Id, 1));
+            StartWalking(0.5f + 0.5f * Spread(enemy.Id, 1));
             Walk(enemy.Distance);
+        }
+
+        // 돌려 쓰는 것이 한 프레임 동안 쓰러진 자세로 보이지 않게 걷는 자세를 바로 입힌다.
+        void StartWalking(float from)
+        {
+            AnimatorCullingMode culling = _animator.cullingMode;
+            _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate; // 화면 밖이어도 뼈를 움직이게
+            _animator.Play(MoveState, 0, from);
+            _animator.Update(0f);
+            _animator.cullingMode = culling;
         }
 
         /// <summary>살아 있는 적의 자리를 맞춘다. timeScale은 화면 배속, deltaTime은 배속을 곱한 시간.</summary>
@@ -75,6 +86,18 @@ namespace MiniKingdom.Game
             bool stunned = enemy.StunLeft > 0f;
             SetPlaying(stunned ? 0f : timeScale * _speed * RoadShape.VisualPace(enemy.Distance) / _strideSpeed);
             React(deltaTime, stunned ? Mathf.Sin(enemy.StunLeft * 22f) * 7f : 0f);
+        }
+
+        /// <summary>전투가 끝난 뒤 살아남은 적이 그 자리에 멈춰 선다.</summary>
+        public void Stand(float timeScale, float deltaTime)
+        {
+            if (_phase != Phase.Standing)
+            {
+                _phase = Phase.Standing;
+                _animator.CrossFadeInFixedTime(IdleState, 0.2f, 0);
+            }
+            SetPlaying(timeScale);
+            React(deltaTime, 0f);
         }
 
         public void Hit()
@@ -137,7 +160,7 @@ namespace MiniKingdom.Game
                 Material wanted = _flash > 0f ? _flashMaterial : _material;
                 if (_renderer.sharedMaterial != wanted) _renderer.sharedMaterial = wanted;
             }
-            if (_flinch <= 0f && sway == 0f && _phase == Phase.Walking && _model.localScale == _modelScale)
+            if (_flinch <= 0f && sway == 0f && _phase <= Phase.Standing && _model.localScale == _modelScale)
             {
                 _model.localRotation = Quaternion.identity;
                 return;

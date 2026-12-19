@@ -21,15 +21,19 @@ namespace MiniKingdom.Game
 
         public bool Finished => _age >= Seconds;
 
+        /// <summary>조각마다 쓸 자리를 미리 잡는다.</summary>
+        public void Prepare()
+        {
+            if (_sizes != null) return;
+            _sizes = new Vector3[_pieces.Length];
+            _velocities = new Vector3[_pieces.Length];
+            _spins = new Vector3[_pieces.Length];
+            for (int i = 0; i < _pieces.Length; i++) _sizes[i] = _pieces[i].localScale;
+        }
+
         public void Show(Vector3 position, Quaternion rotation, EnemyKind kind, int seed)
         {
-            if (_sizes == null)
-            {
-                _sizes = new Vector3[_pieces.Length];
-                _velocities = new Vector3[_pieces.Length];
-                _spins = new Vector3[_pieces.Length];
-                for (int i = 0; i < _pieces.Length; i++) _sizes[i] = _pieces[i].localScale;
-            }
+            Prepare();
             _age = 0f;
             transform.SetPositionAndRotation(position, rotation);
             _roguePiece.SetActive(kind == EnemyKind.Rogue);
