@@ -164,8 +164,8 @@ namespace MiniKingdom.EditorTools
             RectTransform glowRect = Stretch(startFace, "Glow", -56f);
             Image glow = Draw(glowRect.gameObject, UiArt.Glow(452, 262));
             Skin(startFace, UiArt.Plaque("button_start", 340, 150, 34, 0xF2951A, 0x9A4308));
-            Picture(startFace, "Icon", UiArt.SpeedOne(), Centre, new Vector2(-88f, 6f), 84f);
-            Label(startFace, "Text", Strings.Start, 72f, Color.white, TextAlignmentOptions.Center, Centre, new Vector2(42f, 6f), new Vector2(190f, 100f), middle: true);
+            Picture(startFace, "Icon", UiArt.SpeedOne(), Centre, new Vector2(-122f, 6f), 60f);
+            Label(startFace, "Text", Strings.StartWave, 50f, Color.white, TextAlignmentOptions.Center, Centre, new Vector2(32f, 6f), new Vector2(248f, 100f), middle: true);
             RectTransform countdownFace = Stretch(next.transform, "Countdown Face", 0f);
             Skin(countdownFace, UiArt.Plaque("button_next", 340, 150, 34, 0x5F9E2C, 0x2F5A12));
             Label(countdownFace, "Title", Strings.NextWave, 40f, Color.white, TextAlignmentOptions.Center, Centre, new Vector2(0f, 38f), new Vector2(320f, 52f), middle: true);

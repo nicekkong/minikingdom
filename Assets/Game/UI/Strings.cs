@@ -9,6 +9,7 @@ namespace MiniKingdom.Game
         public const string Title = "미니어처 왕국";
         public const string MapName = "초원 마을";
         public const string Start = "시작";
+        public const string StartWave = "웨이브 시작";
 
         public const string Paused = "일시정지";
         public const string Resume = "계속하기";

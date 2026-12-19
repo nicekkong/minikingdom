@@ -51,7 +51,7 @@ namespace MiniKingdom.Game
         {
             // 안드로이드의 뒤로 가기는 Esc로 온다.
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Back();
-            Step(Time.unscaledDeltaTime);
+            Step(Mathf.Min(Time.unscaledDeltaTime, UiScreen.LongestStep));
         }
 
         internal void Step(float deltaTime)
@@ -70,15 +70,22 @@ namespace MiniKingdom.Game
             _title.Show(Screen == GameScreen.Title, instant);
             _pause.Show(Screen == GameScreen.Battle && _runner.Paused, instant);
             _result.Show(Screen == GameScreen.Result, instant);
-            _pause.Cover(_settings.IsOpen || _confirm.IsOpen);
+            // 다시 하기나 그만두기를 고르면 일시정지도 함께 닫히므로, 사라지는 동안 다시 드러내지 않는다.
+            if (AskingOrSetting || _pause.IsOpen) _pause.Cover(AskingOrSetting);
         }
+
+        bool AskingOrSetting => _settings.IsOpen || _confirm.IsOpen;
 
         // ---- 흐름 ----
 
-        internal void StartBattle() => Go(GameScreen.Battle);
+        internal void StartBattle()
+        {
+            if (!AskingOrSetting) Go(GameScreen.Battle);
+        }
 
         void Resume()
         {
+            if (AskingOrSetting) return;
             _runner.Paused = false;
             Sync(false);
         }

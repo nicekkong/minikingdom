@@ -275,8 +275,6 @@ namespace MiniKingdom.EditorTools
         public static Sprite Pause() => Icon(p => Mathf.Min(Box(p, V(43, 64), V(13, 36), 6f), Box(p, V(85, 64), V(13, 36), 6f)),
             Hex(0xFFF3D6), Hex(0xE9CB94)).Save("icon_pause", true);
 
-        public static Sprite Play() => Icon(Arrowhead(40, 60), Hex(0xC9F58A), Hex(0x62B62E)).Save("icon_play", true);
-
         /// <summary>판매: 끈으로 묶은 돈주머니</summary>
         public static Sprite Bag()
         {

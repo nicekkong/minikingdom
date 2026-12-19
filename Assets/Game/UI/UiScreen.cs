@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace MiniKingdom.Game
 {
@@ -12,10 +13,14 @@ namespace MiniKingdom.Game
         public const float FadeSeconds = 0.18f;
         /// <summary>열린 뒤 이 시간(초)이 지나야 버튼이 눌린다. 앞 화면을 두 번 누른 것이 새 화면의 버튼을 누르지 않게 한다.</summary>
         public const float InputGuard = 0.3f;
+        /// <summary>한 프레임이 오래 걸려도 움직임은 이만큼(초)까지만 나아간다.</summary>
+        public const float LongestStep = 0.05f;
         const float SmallScale = 0.9f;
 
         [Tooltip("나타날 때 살짝 커지는 부분. 없으면 흐려지기만 한다")]
         [SerializeField] RectTransform _content;
+        [Tooltip("뒤를 어둡게 덮는 그늘. 위에 다른 창이 뜨면 걷는다")]
+        [SerializeField] Graphic _shade;
 
         CanvasGroup _group, _contentGroup;
         float _shown, _openFor, _visible = 1f;
@@ -32,6 +37,11 @@ namespace MiniKingdom.Game
                 _openFor = 0f;
                 if (open)
                 {
+                    if (_shown <= 0f)
+                    {
+                        _covered = false;
+                        _visible = 1f;
+                    }
                     gameObject.SetActive(true);
                     Opened();
                 }
@@ -47,14 +57,14 @@ namespace MiniKingdom.Game
             Step(0f);
         }
 
-        /// <summary>위에 다른 창이 떠 있는 동안 내용만 감춘다. 창이 겹쳐 보이지 않게 하며, 뒤쪽 입력은 계속 막는다.</summary>
+        /// <summary>위에 다른 창이 떠 있는 동안 내용과 그늘을 감춘다. 창도 어둠도 겹치지 않게 하며, 뒤쪽 입력은 계속 막는다.</summary>
         public void Cover(bool covered) => _covered = covered;
 
         protected virtual void Opened() { }
 
         protected virtual void Closed() { }
 
-        protected virtual void Update() => Step(Mathf.Min(Time.unscaledDeltaTime, 0.05f));
+        protected virtual void Update() => Step(Mathf.Min(Time.unscaledDeltaTime, LongestStep));
 
         void Step(float deltaTime)
         {
@@ -72,6 +82,7 @@ namespace MiniKingdom.Game
                 if (_contentGroup == null) _contentGroup = _content.GetComponent<CanvasGroup>();
                 _visible = Mathf.MoveTowards(_visible, _covered ? 0f : 1f, deltaTime / FadeSeconds);
                 _contentGroup.alpha = _visible;
+                if (_shade != null) _shade.canvasRenderer.SetAlpha(_visible);
             }
             if (!IsOpen && _shown <= 0f && gameObject.activeSelf) gameObject.SetActive(false);
         }

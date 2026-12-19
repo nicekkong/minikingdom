@@ -169,6 +169,10 @@ namespace MiniKingdom.Game.Tests
                 foreach (string content in contents)
                     Assert.That(text.GetPreferredValues(content).x, Is.LessThanOrEqualTo(text.rectTransform.rect.width), content);
             }
+            string start = Find<RectTransform>("Start Face").Find("Text").GetComponent<TMP_Text>().text;
+            Assert.That(start, Is.EqualTo("웨이브 시작"));
+            var startText = Find<RectTransform>("Start Face").Find("Text").GetComponent<TMP_Text>();
+            Assert.That(startText.GetPreferredValues(start).x, Is.LessThanOrEqualTo(startText.rectTransform.rect.width));
             Fits("Question", Strings.AskRestart, Strings.AskHome, Strings.AskQuit);
             Fits("Detail", Strings.ProgressIsLost, Strings.SeeYou);
             Fits("Result Line", Strings.WonLine, Strings.WonPerfectly, Strings.LostLine(1), Strings.LostLine(5));

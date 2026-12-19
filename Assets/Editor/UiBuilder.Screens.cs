@@ -172,7 +172,7 @@ namespace MiniKingdom.EditorTools
             UiButton restart = TileButton(panel, "Restart", new Vector2(-236f, -140f), size, tile, UiArt.Again(), Strings.Restart);
             UiButton settings = TileButton(panel, "Pause Settings", new Vector2(0f, -140f), size, tile, UiArt.Gear(), Strings.Settings);
             UiButton home = TileButton(panel, "Home", new Vector2(236f, -140f), size, tile, UiArt.Home(), Strings.Home);
-            PrefabBuilder.Assign(screen, ("_content", content), ("_runner", runner), ("_progress", progress), ("_resume", resume), ("_restart", restart), ("_settings", settings), ("_home", home));
+            PrefabBuilder.Assign(screen, ("_content", content), ("_shade", screen.GetComponent<Image>()), ("_runner", runner), ("_progress", progress), ("_resume", resume), ("_restart", restart), ("_settings", settings), ("_home", home));
             return screen;
         }
 

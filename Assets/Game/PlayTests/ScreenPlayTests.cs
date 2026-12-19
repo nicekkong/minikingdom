@@ -124,6 +124,37 @@ namespace MiniKingdom.Game.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator Pause_panel_does_not_flash_back_after_confirming()
+        {
+            yield return PressStart();
+            _runner.Paused = true;
+            yield return Wait(AfterFade);
+            CanvasGroup content = Screen<PausePanel>().transform.Find("Safe/Content").GetComponent<CanvasGroup>();
+            _flow.OpenSettings();
+            yield return Wait(AfterFade);
+            Assert.That(content.alpha, Is.Zero, "다른 창이 떠 있으면 감춘다");
+            Assert.That(Screen<PausePanel>().GetComponent<CanvasRenderer>().GetAlpha(), Is.Zero, "그늘이 겹쳐 어두워지지 않는다");
+            Screen<PausePanel>().Resume.onClick.Invoke();
+            Assert.That(_runner.Paused, Is.True, "위에 창이 있으면 계속하기는 듣지 않는다");
+            _flow.Back();
+            yield return Wait(AfterFade);
+            Assert.That(content.alpha, Is.EqualTo(1f));
+
+            yield return Press("Restart");
+            yield return Press("Confirm Yes");
+            float shown = 0f;
+            for (float t = 0f; t < AfterFade; t += Time.unscaledDeltaTime)
+            {
+                shown = Mathf.Max(shown, content.alpha);
+                yield return null;
+            }
+            Assert.That(shown, Is.Zero, "사라지는 동안 다시 비치지 않는다");
+            _runner.Paused = true;
+            yield return Wait(AfterFade);
+            Assert.That(content.alpha, Is.EqualTo(1f), "다음에 열면 보인다");
+        }
+
+        [UnityTest]
         public IEnumerator Loss_shows_the_result_then_a_fresh_battle()
         {
             yield return PressStart();
@@ -171,6 +202,8 @@ namespace MiniKingdom.Game.PlayTests
 
             yield return Back();
             Assert.That(Open<ConfirmDialog>(), Is.True, "시작 화면: 끝낼지 묻는다");
+            _flow.StartBattle();
+            Assert.That(_flow.Screen, Is.EqualTo(GameScreen.Title), "묻는 동안에는 시작하지 않는다");
             yield return Back();
             Assert.That(Open<ConfirmDialog>() || quit, Is.False);
 
