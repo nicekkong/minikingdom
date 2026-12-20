@@ -8,6 +8,8 @@ namespace MiniKingdom.Game
         /// <summary>게임 이름(가제). 시작 화면의 제목은 UiBuilder.Build가 이 글로 만든다.</summary>
         public const string Title = "미니어처 왕국";
         public const string MapName = "초원 마을";
+        /// <summary>시작 화면 오른쪽 아래의 만든 사람 표시.</summary>
+        public const string Byline = "by nicekkong@gmail.com";
         public const string Start = "시작";
         public const string StartWave = "웨이브 시작";
 

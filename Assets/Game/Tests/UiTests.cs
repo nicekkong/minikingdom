@@ -154,11 +154,24 @@ namespace MiniKingdom.Game.Tests
         {
             Resize(aspect, Notch(aspect));
             Rect safe = InCanvas(Object.FindAnyObjectByType<SafeArea>());
-            foreach (string name in new[] { "Title Sign", "Pause Panel", "Settings Panel", "Confirm Panel", "Result Panel", "Play", "Title Settings", "Close Settings" })
+            foreach (string name in new[] { "Title Sign", "Pause Panel", "Settings Panel", "Confirm Panel", "Result Panel", "Play", "Title Settings", "Byline", "Close Settings" })
             {
                 Rect rect = InCanvas(Find<RectTransform>(name));
                 Assert.That(rect.xMin >= safe.xMin && rect.xMax <= safe.xMax && rect.yMin >= safe.yMin && rect.yMax <= safe.yMax, Is.True, $"{name} {rect} / {safe}");
             }
+        }
+
+        [Test]
+        public void Byline_sits_small_in_the_bottom_right_of_the_title([ValueSource(nameof(Aspects))] float aspect)
+        {
+            Resize(aspect, Notch(aspect));
+            TMP_Text byline = Find<TMP_Text>("Byline");
+            Rect at = InCanvas(byline);
+            Assert.That(byline.text, Is.EqualTo("by nicekkong@gmail.com"));
+            Assert.That(byline.GetComponentInParent<StartPanel>(true), Is.Not.Null, "시작 화면에만 나온다");
+            Assert.That(byline.raycastTarget, Is.False);
+            Assert.That(byline.GetPreferredValues().x, Is.LessThanOrEqualTo(at.width), "글이 자리를 넘치지 않는다");
+            Assert.That(at.Overlaps(InCanvas(Find<RectTransform>("Play"))), Is.False);
         }
 
         [Test]

@@ -119,6 +119,8 @@ namespace MiniKingdom.EditorTools
             UiButton settings = Button(content, "Title Settings", TopRight, new Vector2(-24f, -20f), new Vector2(112f, 112f), UiArt.Plaque("button_gear", 112, 112, 26, Brown, BrownLip), new Vector4(20f, 20f, 20f, 20f));
             Picture(settings.transform, "Icon", UiArt.Gear(), Centre, new Vector2(0f, 5f), 74f);
 
+            Label(content, "Byline", Strings.Byline, 28f, Cream, TextAlignmentOptions.BottomRight, BottomRight, new Vector2(-36f, 24f), new Vector2(360f, 40f));
+
             PrefabBuilder.Assign(screen, ("_play", play), ("_settings", settings), ("_playPulse", face), ("_glow", glow), ("_logo", logo));
             return screen;
         }
