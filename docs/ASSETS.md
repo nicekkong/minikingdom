@@ -26,7 +26,7 @@
 | Medieval: Defeat Theme | RandomMind | https://opengameart.org/content/medieval-defeat-theme | CC0 1.0 | `Assets/Audio/` (아래 "소리" 표) |
 | TextMeshPro 필수 리소스 (셰이더와 설정) | Unity Technologies | Unity 패키지 `com.unity.ugui` 2.0.0의 `Package Resources/TMP Essential Resources.unitypackage` | Unity Companion License | `Assets/TextMesh Pro/` (`LICENSE.md`) |
 
-CC0는 출처 표시가 필수는 아니지만 크레딧에 Kay Lousberg, Kenney, RandomMind, rubberduck, artisticdude, congusbongus, blukotek, Trex0n, PagDev를 적는다. Jua는 글꼴 파일만 따로 팔 수 없고, 배포할 때 `OFL.txt`를 함께 둔다.
+CC0는 출처 표시가 필수는 아니지만 크레딧에 Kay Lousberg, Kenney, RandomMind, rubberduck, artisticdude, congusbongus, blukotek, Trex0n, PagDev를 적는다. Jua는 글꼴 파일만 따로 팔 수 없고, 배포할 때 `OFL.txt`를 함께 둔다. 그래서 `Assets/StreamingAssets/licenses.txt`에 OFL 전문과 위 제작자 이름을 적어 APK 안에 `assets/licenses.txt`로 넣는다. 글꼴이나 제작자가 바뀌면 함께 고친다. 게임 안의 크레딧 화면은 아직 없다.
 
 ### 가져온 파일
 

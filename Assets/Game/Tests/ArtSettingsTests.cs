@@ -1,3 +1,4 @@
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
@@ -33,6 +34,16 @@ namespace MiniKingdom.Game.Tests
             var material = AssetDatabase.LoadAssetAtPath<Material>($"Assets/Art/Materials/{name}.mat");
             Assert.That(material.IsKeywordEnabled("_EMISSION"), Is.True);
             Assert.That(material.globalIlluminationFlags & MaterialGlobalIlluminationFlags.AnyEmissive, Is.Not.EqualTo(MaterialGlobalIlluminationFlags.None));
+        }
+
+        // OFL은 글꼴이 든 앱마다 라이선스 글을 함께 넣으라고 한다.
+        [Test]
+        public void App_carries_the_font_licence_and_the_credits()
+        {
+            string shipped = File.ReadAllText("Assets/StreamingAssets/licenses.txt");
+            Assert.That(shipped, Does.Contain(File.ReadAllText("Assets/Fonts/OFL.txt").Trim()));
+            foreach (string author in new[] { "Kay Lousberg", "Kenney", "RandomMind", "rubberduck", "artisticdude", "congusbongus", "blukotek", "Trex0n", "PagDev" })
+                Assert.That(shipped, Does.Contain(author));
         }
     }
 }
