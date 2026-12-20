@@ -49,7 +49,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 71aeb2ff1e9e2461cb67cb3699e6114a, type: 3}
     - {fileID: 8300000, guid: 9472d4675f9f64881aa9e10e98e15b83, type: 3}
     Volume: 0.26
-    PitchSpread: 0
+    PitchSpread: 0.05
   - Sfx: 6
     Clips:
     - {fileID: 8300000, guid: 79602721383f3452eb6c5d3dbf83c584, type: 3}
@@ -62,7 +62,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: cae4e8f62df6e4bcc9b317565b5211fa, type: 3}
     - {fileID: 8300000, guid: 1aa2e41beba1e471e9c023d7d0f5448f, type: 3}
     Volume: 0.41
-    PitchSpread: 0
+    PitchSpread: 0.05
   - Sfx: 8
     Clips:
     - {fileID: 8300000, guid: d5dcb905f47ee4e8fb9f39b110f78b7c, type: 3}

@@ -90,7 +90,8 @@ namespace MiniKingdom.EditorTools
                 ? new[] { Clip($"{MusicDir}{sfx}.flac") }
                 : AudioFiles(SfxDir).Where(p => Path.GetFileName(p).StartsWith(sfx + "_", StringComparison.Ordinal)).Select(Clip).ToArray(),
             Volume = Volume(sfx),
-            PitchSpread = sfx == Sfx.ArrowFire || sfx == Sfx.ArrowHit ? 0.08f : 0f,
+            // 자주 나는 소리만 조금씩 다르게 낸다.
+            PitchSpread = sfx == Sfx.ArrowFire || sfx == Sfx.ArrowHit ? 0.08f : sfx == Sfx.CatapultFire || sfx == Sfx.FireBurn ? 0.05f : 0f,
         };
 
         // 파일은 낼 수 있는 만큼 크게 만들어 두었다. tools/audio/bake.py가 적어 준 크기에서 아래 목표(dB)까지 낮춘 배율이다.

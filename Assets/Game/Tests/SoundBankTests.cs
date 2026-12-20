@@ -79,12 +79,12 @@ namespace MiniKingdom.Game.Tests
         }
 
         [Test]
-        public void Only_arrows_change_pitch()
+        public void Only_frequent_shots_change_pitch()
         {
             foreach (Sfx sfx in All)
             {
-                bool arrow = sfx == Sfx.ArrowFire || sfx == Sfx.ArrowHit;
-                Assert.That(Bank.PitchSpread(sfx), Is.EqualTo(arrow ? 0.08f : 0f).Within(1e-5f), sfx.ToString());
+                float spread = sfx == Sfx.ArrowFire || sfx == Sfx.ArrowHit ? 0.08f : sfx == Sfx.CatapultFire || sfx == Sfx.FireBurn ? 0.05f : 0f;
+                Assert.That(Bank.PitchSpread(sfx), Is.EqualTo(spread).Within(1e-5f), sfx.ToString());
             }
         }
     }
