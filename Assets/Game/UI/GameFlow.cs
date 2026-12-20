@@ -27,6 +27,7 @@ namespace MiniKingdom.Game
         [SerializeField] ConfirmDialog _confirm;
 
         float _sinceEnd;
+        int _sleep; // 마지막으로 정한 값. 0은 아직 정하지 않았다는 뜻이다
 
         public GameScreen Screen { get; private set; } = GameScreen.Title;
 
@@ -72,6 +73,16 @@ namespace MiniKingdom.Game
             _result.Show(Screen == GameScreen.Result, instant);
             // 다시 하기나 그만두기를 고르면 일시정지도 함께 닫히므로, 사라지는 동안 다시 드러내지 않는다.
             if (AskingOrSetting || _pause.IsOpen) _pause.Cover(AskingOrSetting);
+            KeepScreenOn(Screen == GameScreen.Battle && !_runner.Paused);
+        }
+
+        // 전투는 손대지 않고 보기만 할 때가 많다. 그동안 화면이 꺼지면 안 된다.
+        void KeepScreenOn(bool on)
+        {
+            int sleep = on ? SleepTimeout.NeverSleep : SleepTimeout.SystemSetting;
+            if (_sleep == sleep) return;
+            _sleep = sleep;
+            UnityEngine.Screen.sleepTimeout = sleep;
         }
 
         bool AskingOrSetting => _settings.IsOpen || _confirm.IsOpen;

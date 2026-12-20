@@ -378,6 +378,38 @@ namespace MiniKingdom.Game.Tests
         void AssertOptions(params string[] names) =>
             Assert.That(_root.GetComponentsInChildren<UpgradeOption>(false).Select(o => o.name), Is.EquivalentTo(names));
 
+        // 보고만 있어도 전투 중에는 화면이 꺼지지 않는다.
+        [Test]
+        public void Screen_stays_on_only_while_a_battle_runs()
+        {
+            var flow = Object.FindAnyObjectByType<GameFlow>();
+            void Expect(int sleep, string when)
+            {
+                flow.Sync(true);
+                Assert.That(Screen.sleepTimeout, Is.EqualTo(sleep), when);
+            }
+            _runner.Restart();
+            Expect(SleepTimeout.SystemSetting, "시작 화면");
+            flow.StartBattle();
+            Expect(SleepTimeout.NeverSleep, "첫 웨이브 전");
+            _runner.Battle.StartNextWave();
+            Expect(SleepTimeout.NeverSleep, "싸우는 중");
+            _runner.Paused = true;
+            Expect(SleepTimeout.SystemSetting, "일시정지");
+            _runner.Paused = false;
+            Expect(SleepTimeout.NeverSleep, "계속하기");
+            BattleConfig slice = MeadowVillage.CreateSlice();
+            _runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, 0, 1));
+            _runner.Battle.StartNextWave();
+            while (!_runner.Finished) _runner.Step(0.1f);
+            flow.Step(GameFlow.ResultDelay * 0.5f);
+            Assert.That(flow.Screen, Is.EqualTo(GameScreen.Battle));
+            Expect(SleepTimeout.NeverSleep, "결과가 뜨기 전");
+            flow.Step(GameFlow.ResultDelay);
+            Assert.That(flow.Screen, Is.EqualTo(GameScreen.Result));
+            Expect(SleepTimeout.SystemSetting, "결과 화면");
+        }
+
         [Test]
         public void Prices_dim_when_gold_runs_out()
         {
