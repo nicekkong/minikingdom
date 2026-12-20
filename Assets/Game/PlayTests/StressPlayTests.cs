@@ -1,11 +1,15 @@
 #if UNITY_EDITOR
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.Rendering;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace MiniKingdom.Game.PlayTests
@@ -31,22 +35,62 @@ namespace MiniKingdom.Game.PlayTests
             stress.WarmUpSeconds = 0.5f;
             stress.MeasureSeconds = 1f;
             bool sawShadowless = false;
+            var progress = new[] { new HashSet<string>(), new HashSet<string>(), new HashSet<string>() };
             while (!stress.Done)
             {
+                if (stress.Measuring) progress[stress.Results.Count].Add(stress.GetComponentInChildren<TMP_Text>().text);
                 if (stress.Results.Count == 2 && Object.FindObjectsByType<EnemyView>().All(e => e.GetComponentInChildren<SkinnedMeshRenderer>().shadowCastingMode == ShadowCastingMode.Off)) sawShadowless = true;
                 yield return null;
             }
             Assert.That(stress.Results.Select(r => r.LogName), Is.EqualTo(new[] { "high", "low", "high_no_enemy_shadows" }));
             Assert.That(sawShadowless, Is.True);
+            Assert.That(progress.Select(p => p.Count), Is.EqualTo(new[] { 1, 1, 1 }), "재는 동안 글이 바뀌지 않는다");
             foreach (StressMode.Result r in stress.Results)
             {
                 Assert.That(r.Average, Is.GreaterThan(0f));
-                Assert.That(r.FewestEnemies, Is.GreaterThanOrEqualTo(82));
+                Assert.That(r.FewestEnemies, Is.GreaterThanOrEqualTo(StressBattle.FewestAllowed));
+                Assert.That(r.AverageEnemies, Is.GreaterThanOrEqualTo(91f));
+                Assert.That(r.FewestTowers, Is.EqualTo(StressBattle.Towers));
             }
             for (int i = 0; i < 60; i++) yield return null;
             string[] shown = stress.GetComponentsInChildren<TMP_Text>().Select(t => t.text).ToArray();
             Assert.That(shown, Does.Contain(Strings.Stress.Title).And.Contain(Strings.Stress.NoEnemyShadows).And.Contain(SystemInfo.deviceModel + " / " + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceType).And.Contain(Strings.Stress.Version(Application.version)));
             Assert.That(_flow.enabled, Is.False, "뒤로 가기로 표가 사라지지 않는다");
+            // 좁은 화면에서는 기준 폭에 맞춰 줄어들므로, 그 폭 안에만 있으면 잘리지 않는다.
+            Assert.That(stress.GetComponentInChildren<CanvasScaler>().screenMatchMode, Is.EqualTo(CanvasScaler.ScreenMatchMode.Expand));
+            foreach (TMP_Text text in stress.GetComponentsInChildren<TMP_Text>())
+                Assert.That(Mathf.Abs(text.rectTransform.anchoredPosition.x) + text.rectTransform.sizeDelta.x * 0.5f, Is.LessThanOrEqualTo(960f), text.text);
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator Nothing_the_player_does_changes_the_stress_battle()
+        {
+            var stress = new GameObject("Stress").AddComponent<StressMode>();
+            stress.WarmUpSeconds = 1f;
+            stress.MeasureSeconds = 30f;
+            yield return Wait(AfterGuard);
+            yield return Tap(Centre("Speed"));
+            Assert.That(_runner.Speed, Is.EqualTo(1));
+            var at = _runner.Battle.Towers[0].Position;
+            yield return Tap(Camera.main.WorldToScreenPoint(new Vector3(at.X, 0f, at.Y)));
+            Assert.That(_menu.IsOpen, Is.False, "메뉴가 열리지 않으니 팔 수 없다");
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Escape));
+                yield return null;
+                yield return null;
+                Assert.That(_runner.Paused, Is.False);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+            }
+            while (!stress.Measuring) yield return null;
+            _runner.Paused = true; // 앱이 뒤로 갔다 온 것과 같다
+            yield return null;
+            yield return null;
+            Assert.That((_runner.Paused, stress.Measuring), Is.EqualTo((false, false)), "저절로 이어 가며 처음부터 다시 잰다");
         }
     }
 }

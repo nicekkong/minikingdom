@@ -27,6 +27,29 @@ namespace MiniKingdom.Game.Tests
         }
 
         [Test]
+        public void Meter_counts_only_the_work_of_the_main_thread()
+        {
+            var meter = new FpsMeter();
+            // Unity의 cpuMainThreadFrameTime에는 기다린 시간이 들어 있지 않다.
+            meter.Add(new FrameTiming { cpuFrameTime = 16.7, cpuMainThreadFrameTime = 9.0, cpuMainThreadPresentWaitTime = 7.7, cpuRenderThreadFrameTime = 5.0, gpuFrameTime = 11.0 });
+            Assert.That(meter.MainMilliseconds, Is.EqualTo(9f).Within(0.001f));
+            Assert.That(meter.RenderMilliseconds, Is.EqualTo(5f).Within(0.001f));
+            Assert.That(meter.GpuMilliseconds, Is.EqualTo(11f).Within(0.001f));
+        }
+
+        // 실제 빌드가 시작되지 않게 검사만 부른다.
+        [Test]
+        public void Build_refuses_an_app_id_left_by_a_broken_stress_build()
+        {
+            var check = System.Type.GetType("MiniKingdom.EditorTools.BuildAndroid, Assembly-CSharp-Editor", true)
+                .GetMethod("RefuseLeftover", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.That(check, Is.Not.Null);
+            Assert.DoesNotThrow(() => check.Invoke(null, new object[] { "com.example.minikingdom.dev" }));
+            var error = Assert.Throws<System.Reflection.TargetInvocationException>(() => check.Invoke(null, new object[] { "com.example.minikingdom.dev.stress" }));
+            Assert.That(error.InnerException, Is.TypeOf<BuildFailedException>());
+        }
+
+        [Test]
         public void Stress_battle_stays_full_and_busy()
         {
             var stress = new StressBattle();
@@ -41,20 +64,22 @@ namespace MiniKingdom.Game.Tests
             int fewest = int.MaxValue;
             var events = new List<BattleEvent>();
             const int seconds = 90;
-            float burning = 0f, walked = 0f;
+            float burning = 0f, walked = 0f, enemies = 0f;
             for (int i = 0; i < seconds * 60; i++)
             {
                 stress.Feed(battle, BattleClock.Step, 1);
                 battle.Tick(BattleClock.Step);
                 fewest = Mathf.Min(fewest, battle.Enemies.Count);
+                enemies += battle.Enemies.Count;
                 burning += battle.Fires.Count;
                 walked += battle.Enemies.Average(e => e.Distance);
             }
             battle.DrainEvents(events);
             int Count(BattleEventType type) => events.Count(e => e.Type == type);
             int died = Count(BattleEventType.EnemyDied), leaked = Count(BattleEventType.EnemyLeaked);
-            TestContext.WriteLine($"{seconds}초: 가장 적을 때 {fewest}, 처치 {died}, 통과 {leaked}, 발사 {Count(BattleEventType.TowerFired)}, 불 평균 {burning / seconds / 60f:0.0}, 평균 거리 {walked / seconds / 60f:0.0}/{MeadowVillage.Map.Path.Length:0.0}");
-            Assert.That(fewest, Is.GreaterThanOrEqualTo(82));
+            TestContext.WriteLine($"{seconds}초: 가장 적을 때 {fewest}, 적 평균 {enemies / seconds / 60f:0.00}, 처치 {died}, 통과 {leaked}, 발사 {Count(BattleEventType.TowerFired)}, 불 평균 {burning / seconds / 60f:0.0}, 평균 거리 {walked / seconds / 60f:0.0}/{MeadowVillage.Map.Path.Length:0.0}");
+            Assert.That(fewest, Is.GreaterThanOrEqualTo(StressBattle.FewestAllowed));
+            Assert.That(enemies / seconds / 60f, Is.GreaterThanOrEqualTo(91f));
             Assert.That(died, Is.GreaterThan(seconds));
             Assert.That(leaked, Is.LessThan(seconds / 2));
             Assert.That(burning, Is.GreaterThan(0f));

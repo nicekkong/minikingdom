@@ -12,6 +12,8 @@ namespace MiniKingdom.Game
     public class StressBattle
     {
         public const int Towers = 25;
+        /// <summary>빈자리를 채우는 사이에 잠깐 줄어도 되는 적의 수. 계산으로는 82까지 준다.</summary>
+        public const int FewestAllowed = 82;
         const float Toughness = 44f;       // 적이 길을 거의 다 걷고 쓰러지게 하는 체력 배율
         const float SpawnGap = 0.06f;      // 같은 종류가 한꺼번에 겹쳐 나오지 않게 하는 틈(초)
         const float RunUpSeconds = 60f;

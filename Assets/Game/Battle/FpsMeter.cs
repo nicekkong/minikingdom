@@ -37,10 +37,14 @@ namespace MiniKingdom.Game
         {
             FrameTimingManager.CaptureFrameTimings();
             if (FrameTimingManager.GetLatestTimings(1, _timing) == 0) return;
-            FrameTiming t = _timing[0];
+            Add(_timing[0]);
+        }
+
+        internal void Add(FrameTiming t)
+        {
             if (t.cpuMainThreadFrameTime > 0.0)
             {
-                _main += Math.Max(0.0, t.cpuMainThreadFrameTime - t.cpuMainThreadPresentWaitTime); // 화면을 기다린 시간은 뺀다
+                _main += t.cpuMainThreadFrameTime; // Unity가 화면과 60fps 제한을 기다린 시간을 이미 뺀 값이다
                 _render += t.cpuRenderThreadFrameTime;
                 _cpuCount++;
             }

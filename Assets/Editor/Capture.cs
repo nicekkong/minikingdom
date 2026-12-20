@@ -479,7 +479,7 @@ namespace MiniKingdom.EditorTools
             GameSettings.UseKeys("capture.");
             try
             {
-                foreach (Vector2Int size in new[] { Sizes[0], Sizes[1] })
+                foreach (Vector2Int size in new[] { Sizes[0], Sizes[1], new Vector2Int(1920, 1200), new Vector2Int(2176, 1812) })
                     using (var ui = new HudStage(size))
                     {
                         var stress = new StressBattle();
@@ -494,15 +494,15 @@ namespace MiniKingdom.EditorTools
                         canvas.renderMode = RenderMode.ScreenSpaceCamera;
                         canvas.worldCamera = game.worldCamera;
                         canvas.planeDistance = 5f;
-                        canvas.scaleFactor = game.scaleFactor;
-                        panel.ShowProgress(Strings.Stress.Progress(1, 3, Strings.Stress.High, true, 12, ui.Runner.Battle.Enemies.Count));
+                        canvas.scaleFactor = Mathf.Min(size.x / StressPanel.Reference.x, size.y / StressPanel.Reference.y); // 꺼 둔 CanvasScaler의 Expand와 같다
+                        panel.ShowProgress(Strings.Stress.Measuring(1, 3, Strings.Stress.High, 25));
                         Layer();
                         ui.Save($"stress_battle_{size.x}x{size.y}");
                         panel.ShowTable(new[] { Strings.Stress.Version("1.0-0000000"), "Samsung SM-X000N (예시) / Adreno (TM) 000 / Vulkan", "2400 x 1080 / 120Hz / 7200MB / Android OS 16 / API-36 (EXAMPLE/EXAMPLE.000)" }, new[]
                         {
-                            new StressMode.Result { Name = Strings.Stress.High, Average = 59.8f, Low = 41.2f, Worst = 34.1f, Main = 9.4f, Render = 5.2f, Gpu = 11.7f, ThermalAfter = 1 },
-                            new StressMode.Result { Name = Strings.Stress.Low, Average = 60f, Low = 55.1f, Worst = 18.9f, Main = 8.1f, Render = 4.4f, Gpu = 5.3f, ThermalBefore = 1, ThermalAfter = 1 },
-                            new StressMode.Result { Name = Strings.Stress.NoEnemyShadows, Average = 57.1f, Low = 48f, Worst = 100.2f, ThermalBefore = -1 },
+                            new StressMode.Result { Name = Strings.Stress.High, Average = 59.8f, Low = 41.2f, Worst = 34.1f, Main = 9.4f, Render = 5.2f, Gpu = 11.7f, FewestEnemies = 88, FewestTowers = 25, ThermalAfter = 1 },
+                            new StressMode.Result { Name = Strings.Stress.Low, Average = 60f, Low = 55.1f, Worst = 18.9f, Main = 8.1f, Render = 4.4f, Gpu = 5.3f, FewestEnemies = 90, FewestTowers = 25, ThermalBefore = 1, ThermalAfter = 1 },
+                            new StressMode.Result { Name = Strings.Stress.NoEnemyShadows, Average = 57.1f, Low = 48f, Worst = 100.2f, FewestEnemies = 61, FewestTowers = 24, ThermalBefore = -1 },
                         });
                         Layer();
                         ui.Save($"stress_table_{size.x}x{size.y}");

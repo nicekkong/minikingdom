@@ -10,9 +10,11 @@ namespace MiniKingdom.Game
     /// <summary>부하 시험의 진행 글과 마지막 결과 표. 화면 캡처 한 장으로 읽을 수 있게 크게 그린다.</summary>
     public class StressPanel
     {
-        const float NameWidth = 440f, CellWidth = 190f;
+        const float NameWidth = 400f, CellWidth = 160f;
+        internal static readonly Vector2 Reference = new Vector2(1920f, 1080f);
         // 게임의 목표: 평균 58fps, 하위 1% 45fps
         const float WantedAverage = 58f, WantedLow = 45f;
+        const int EnoughEnemies = 75; // 이보다 줄었으면 덜 무거웠던 것이라 그 줄은 쓰지 않는다
 
         static readonly Color Cream = new Color(1f, .95f, .83f), Good = new Color(.70f, 1f, .45f), Bad = new Color(1f, .55f, .40f), Soft = new Color(.85f, .74f, .58f);
 
@@ -30,13 +32,13 @@ namespace MiniKingdom.Game
             canvas.sortingOrder = 100;
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 1f;
+            scaler.referenceResolution = Reference;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand; // 16:9보다 좁은 화면에서도 표가 잘리지 않는다
             _root = (RectTransform)go.transform;
             Fill(_root);
             _progress = Label(_root, 0f, 190f, 1700f, 36f, Cream, TextAlignmentOptions.Center);
-            _progress.rectTransform.anchorMin = _progress.rectTransform.anchorMax = new Vector2(.5f, 0f);
-            _progress.rectTransform.anchoredPosition = new Vector2(0f, 225f); // 타워 카드 위
+            _progress.rectTransform.anchorMin = _progress.rectTransform.anchorMax = new Vector2(.5f, 225f / 1080f); // 타워 카드 위. 카드는 화면 높이에 맞춰 커진다
+            _progress.rectTransform.anchoredPosition = Vector2.zero;
         }
 
         public void ShowProgress(string text) => _progress.text = text;
@@ -60,10 +62,23 @@ namespace MiniKingdom.Game
                 {
                     r.Name, Number(r.Average), Number(r.Low), Number(r.Worst), StressMode.Number(r.Main), StressMode.Number(r.Render), StressMode.Number(r.Gpu),
                     r.ThermalBefore < 0 ? "-" : $"{r.ThermalBefore} > {r.ThermalAfter}",
+                    r.FewestEnemies.ToString(CultureInfo.InvariantCulture), r.FewestTowers.ToString(CultureInfo.InvariantCulture),
                 };
-                Row(rect, 90f - i * 100f, cells, 46f, c => c == 1 ? r.Average >= WantedAverage ? Good : Bad : c == 2 ? r.Low >= WantedLow ? Good : Bad : Cream);
+                Row(rect, 90f - i * 100f, cells, 46f, c => CellColor(r, c));
             }
             for (int i = 0; i < Strings.Stress.Notes.Length; i++) Label(rect, 0f, -260f - i * 50f, 1760f, 32f, Soft, TextAlignmentOptions.Center).text = Strings.Stress.Notes[i];
+        }
+
+        static Color CellColor(StressMode.Result r, int column)
+        {
+            switch (column)
+            {
+                case 1: return r.Average >= WantedAverage ? Good : Bad;
+                case 2: return r.Low >= WantedLow ? Good : Bad;
+                case 8: return r.FewestEnemies >= EnoughEnemies ? Cream : Bad;
+                case 9: return r.FewestTowers >= StressBattle.Towers ? Cream : Bad;
+                default: return Cream;
+            }
         }
 
         static void Fill(RectTransform rect)

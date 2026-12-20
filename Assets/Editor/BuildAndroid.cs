@@ -17,7 +17,7 @@ namespace MiniKingdom.EditorTools
     public static class BuildAndroid
     {
         const string GamePath = "Builds/minikingdom-stage1.apk", StressPath = "Builds/minikingdom-stress.apk";
-        const string TestResources = "Assets/Resources";
+        const string TestResources = "Assets/Resources", StressSuffix = ".stress";
 
         [MenuItem("MiniKingdom/Build APK")]
         public static void Apk() => Build(GamePath, false);
@@ -26,9 +26,18 @@ namespace MiniKingdom.EditorTools
         [MenuItem("MiniKingdom/Build Stress APK")]
         public static void StressApk() => Build(StressPath, true);
 
+        // 부하 빌드 도중에 Unity가 죽으면 설정을 되돌리지 못한다. 그 설정으로 다음 앱을 만들지 않는다.
+        internal static void RefuseLeftover(string id)
+        {
+            if (id.EndsWith(StressSuffix, StringComparison.Ordinal))
+                throw new BuildFailedException($"[MK] 앱 ID가 {id}로 남아 있어 빌드하지 않는다. 지난 부하 빌드가 중간에 끊긴 것이다. ProjectSettings/ProjectSettings.asset을 커밋된 내용으로 되돌린 뒤 다시 실행한다.");
+        }
+
         static void Build(string path, bool stress)
         {
-            string id = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android), name = PlayerSettings.productName, version = PlayerSettings.bundleVersion;
+            string id = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
+            RefuseLeftover(id);
+            string name = PlayerSettings.productName, version = PlayerSettings.bundleVersion;
             bool timing = PlayerSettings.enableFrameTimingStats;
             Dictionary<string, byte[]> saved = SettingsFiles().ToDictionary(file => file, File.ReadAllBytes);
             bool hadResources = AssetDatabase.IsValidFolder(TestResources);
@@ -37,7 +46,7 @@ namespace MiniKingdom.EditorTools
                 PlayerSettings.bundleVersion = $"{version}-{Commit()}"; // 어느 코드로 만든 앱인지 폰에서 알 수 있게 한다
                 if (stress)
                 {
-                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, id + ".stress");
+                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, id + StressSuffix);
                     PlayerSettings.productName = name + " 부하 시험";
                     PlayerSettings.enableFrameTimingStats = true; // 개발용 빌드가 아니어도 CPU와 GPU 시간을 잴 수 있게 한다
                 }

@@ -117,7 +117,7 @@ namespace MiniKingdom.Game
             public const string High = "높음";
             public const string Low = "낮음";
             public const string NoEnemyShadows = "높음, 적 그림자 끔";
-            public static readonly string[] Columns = { "화질", "평균 fps", "하위 1%", "최악 ms", "CPU 메인", "CPU 렌더", "GPU", "발열" };
+            public static readonly string[] Columns = { "화질", "평균 fps", "하위 1%", "최악 ms", "CPU 메인", "CPU 렌더", "GPU", "발열", "최소 적", "타워" };
             public static readonly string[] Notes =
             {
                 "목표: 평균 58, 하위 1% 45 이상. 화면은 60fps로 묶여 있어요.",
@@ -127,8 +127,9 @@ namespace MiniKingdom.Game
 
             public static string Version(string version) => $"버전 {version}";
 
-            public static string Progress(int index, int total, string name, bool measuring, int seconds, int enemies) =>
-                $"부하 시험 {index}/{total}: {name}, {(measuring ? "재는 중" : "준비 중")} {seconds}초, 적 {enemies}";
+            public static string WarmingUp(int index, int total, string name, int seconds) => $"부하 시험 {index}/{total}: {name}, 준비 중 {seconds}초";
+
+            public static string Measuring(int index, int total, string name, int seconds) => $"부하 시험 {index}/{total}: {name}, {seconds}초 동안 재는 중";
         }
 #endif
     }
