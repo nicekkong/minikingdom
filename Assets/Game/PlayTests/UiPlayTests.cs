@@ -114,6 +114,66 @@ namespace MiniKingdom.Game.PlayTests
             Assert.That(tower.Tier, Is.EqualTo(Tier.Reinforced), "기다렸다가 누르면 산다");
         }
 
+        // 눌린 버튼은 작아져 보이지만 누르는 자리는 그대로여야 한다.
+        [UnityTest]
+        public IEnumerator Press_near_any_edge_still_clicks_after_a_short_hold()
+        {
+            BattleConfig slice = MeadowVillage.CreateSlice();
+            _runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, TowerCatalog.Cost(TowerKind.Archer, Tier.Base), slice.StartLives));
+            Assert.That(_runner.Battle.TryPlace(TowerKind.Archer, Spot, out Tower tower), Is.True);
+            foreach (string name in new[] { "Speed", "Archer Card", "Next Wave" }) yield return PressEdges(name);
+            _menu.Open(tower);
+            yield return null;
+            yield return null;
+            foreach (string name in new[] { "Upgrade", "Priority" }) yield return PressEdges(name); // 금화가 없어 사지지는 않는다
+            _flow.OpenSettings();
+            yield return Wait(AfterFade);
+            yield return PressEdges("Haptics Switch");
+        }
+
+        static Rect TouchOnScreen(UiButton button)
+        {
+            var rect = (RectTransform)button.transform;
+            Vector4 padding = button.targetGraphic.raycastPadding;
+            Vector2 min = rect.TransformPoint(rect.rect.min + new Vector2(padding.x, padding.y)), max = rect.TransformPoint(rect.rect.max - new Vector2(padding.z, padding.w));
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
+        IEnumerator PressEdges(string name)
+        {
+            var button = GameObject.Find(name).GetComponent<UiButton>();
+            Rect rest = TouchOnScreen(button);
+            float inside = 2f * button.transform.lossyScale.x;
+            foreach (Vector2 at in new[]
+            {
+                new Vector2(rest.xMin + inside, rest.center.y), new Vector2(rest.xMax - inside, rest.center.y),
+                new Vector2(rest.center.x, rest.yMin + inside), new Vector2(rest.center.x, rest.yMax - inside),
+            })
+            {
+                int clicks = 0;
+                void Count(UiButton clicked) => clicks += clicked == button ? 1 : 0;
+                UiButton.Clicked += Count;
+                try
+                {
+                    yield return Touch(7, TouchPhase.Began, at);
+                    yield return Wait(0.2f);
+                    Assert.That(button.transform.localScale.x, Is.EqualTo(0.92f).Within(1e-3f), name + ": 눌린 모습");
+                    Rect held = TouchOnScreen(button);
+                    Assert.That(Vector2.Distance(held.min, rest.min) + Vector2.Distance(held.max, rest.max), Is.LessThan(0.05f), $"{name}: {rest} -> {held}");
+                    yield return Touch(7, TouchPhase.Ended, at);
+                    Assert.That(clicks, Is.EqualTo(1), $"{name} {at} / {rest}");
+                }
+                finally
+                {
+                    UiButton.Clicked -= Count;
+                }
+                yield return Wait(0.2f);
+                if (!button.isActiveAndEnabled) yield break; // 웨이브가 시작되면 사라지는 버튼
+                Rect after = TouchOnScreen(button);
+                Assert.That(Vector2.Distance(after.min, rest.min) + Vector2.Distance(after.max, rest.max), Is.LessThan(0.05f), name + ": 놓으면 처음과 같다");
+            }
+        }
+
         [UnityTest]
         public IEnumerator Buttons_pressed_right_after_restart_leave_the_old_battle_alone()
         {
