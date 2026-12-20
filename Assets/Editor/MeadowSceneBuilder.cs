@@ -27,6 +27,7 @@ namespace MiniKingdom.EditorTools
         const int EntranceRow = 2;
         const float CastleScale = 1.06f;
         const float CastleHeight = 3.98f;
+        const float CaveHalfWidth = 1.0f, CaveHeight = 1.9f;
 
         static MapDef Map => MeadowVillage.Map;
 
@@ -144,7 +145,7 @@ namespace MiniKingdom.EditorTools
             go.AddComponent<BattleCamera>().SetFrame(FramePoints());
         }
 
-        /// <summary>길 양쪽 가장자리와 성 전체를 감싸는 점.</summary>
+        /// <summary>길 양쪽 가장자리와 성 전체, 적이 나오는 동굴의 문을 감싸는 점.</summary>
         static Vector3[] FramePoints()
         {
             var points = new List<Vector3>();
@@ -161,6 +162,13 @@ namespace MiniKingdom.EditorTools
                 points.Add(new Vector3(castle.X + side, CastleHeight * CastleScale + 0.1f, castle.Y + 0.35f));
             points.Add(new Vector3(castle.X + r, 0f, castle.Y - r));
             points.Add(new Vector3(castle.X + r, 2f, castle.Y));
+            Vector3 cave = RoadShape.PointAt(Map.Path, -RoadShape.EntranceLength), outward = RoadShape.DirectionAt(Map.Path, -RoadShape.EntranceLength, 0.05f);
+            var across = new Vector3(-outward.z, 0f, outward.x) * CaveHalfWidth;
+            foreach (Vector3 foot in new[] { cave + across, cave - across })
+            {
+                points.Add(foot);
+                points.Add(foot + Vector3.up * CaveHeight);
+            }
             return points.ToArray();
         }
 

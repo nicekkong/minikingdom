@@ -56,6 +56,8 @@ namespace MiniKingdom.Game
         public const string Sell = "판매";
         public const string Damage = "공격력";
         public const string Range = "사거리";
+        public const string Arrows = "화살 수";
+        public const string Burn = "불 피해";
         public const string ReleaseToCancel = "놓으면 취소돼요";
 
         public const string LastWave = "마지막 웨이브!";

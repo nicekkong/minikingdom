@@ -83,12 +83,14 @@ namespace MiniKingdom.Game.Tests
 
         [TestCase(16f / 9f)]
         [TestCase(20f / 9f)]
+        [TestCase(4f / 3f)]
+        [TestCase(2176f / 1812f)]
         public void Whole_road_and_castle_stay_between_hud_and_cards(float aspect)
         {
             Camera camera = Camera.main;
             camera.aspect = aspect;
             camera.GetComponent<BattleCamera>().Fit(aspect);
-            foreach (Vector3 point in RoadAndCastle())
+            foreach (Vector3 point in RoadAndCastle().Concat(Cave()))
             {
                 Vector3 v = camera.WorldToViewportPoint(point);
                 Assert.That(v.x, Is.InRange(0f, 1f), point.ToString());
@@ -109,6 +111,15 @@ namespace MiniKingdom.Game.Tests
             }
             Transform castle = GameObject.Find("Obstacles").transform.GetChild(0);
             foreach (Vector3 v in castle.GetComponentsInChildren<MeshFilter>().SelectMany(WorldVertices)) yield return v;
+        }
+
+        // 적이 나오는 동굴의 문. 둘레의 산과 바위는 잘려도 된다.
+        static IEnumerable<Vector3> Cave()
+        {
+            MeshFilter[] parts = GameObject.Find("Entrance").GetComponentsInChildren<MeshFilter>()
+                .Where(m => new[] { "Darkness", "Skull", "Flame", "wall_straight_gate" }.Any(n => m.GetComponentsInParent<Transform>().Any(t => t.name == n))).ToArray();
+            Assert.That(parts.Length, Is.GreaterThanOrEqualTo(5));
+            return parts.SelectMany(WorldVertices);
         }
 
         // 회전한 모델의 bounds는 실제보다 크므로 꼭짓점으로 잰다.

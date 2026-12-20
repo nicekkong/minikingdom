@@ -16,8 +16,8 @@ namespace MiniKingdom.Game.Tests
     /// <summary>장면에 붙은 HUD, 카드, 타워 메뉴. 화면 비율은 캔버스와 카메라 크기를 직접 정해 흉내 낸다.</summary>
     public class UiTests
     {
-        const float Height = 1080f;
-        static readonly float[] Aspects = { 16f / 9f, 20f / 9f, 4f / 3f };
+        const float Foldable = 2176f / 1812f; // 펼친 접이식 폰을 가로로 든 것
+        static readonly float[] Aspects = { 16f / 9f, 20f / 9f, 4f / 3f, Foldable };
 
         BattleRunner _runner;
         Hud _hud;
@@ -25,6 +25,7 @@ namespace MiniKingdom.Game.Tests
         PlacementController _placement;
         RectTransform _root;
         Camera _camera;
+        Vector2 _size; // 캔버스 크기
 
         [SetUp]
         public void OpenScene()
@@ -41,14 +42,21 @@ namespace MiniKingdom.Game.Tests
         [OneTimeTearDown]
         public void CloseScene() => EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
 
+        /// <summary>왼쪽 노치. 펼친 접이식은 화면이 커서 같은 구멍이 차지하는 폭이 작다.</summary>
+        static float Notch(float aspect) => aspect < 1.25f ? 40f : 80f;
+
         void Resize(float aspect, float notch = 0f)
         {
-            _root.GetComponent<CanvasScaler>().enabled = false;
+            var scaler = _root.GetComponent<CanvasScaler>();
+            scaler.enabled = false;
             _root.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
-            var size = new Vector2(Height * aspect, Height);
+            Vector2 reference = scaler.referenceResolution;
+            _size = new Vector2(reference.y * aspect, reference.y);
+            // Expand는 기준보다 좁은 화면에서 폭을 지키고 높이를 늘린다.
+            if (scaler.screenMatchMode == CanvasScaler.ScreenMatchMode.Expand) _size *= Mathf.Max(1f, reference.x / _size.x);
             _root.localScale = Vector3.one;
-            _root.sizeDelta = size;
-            foreach (SafeArea area in _root.GetComponentsInChildren<SafeArea>(true)) area.Apply(new Rect(notch, 0f, size.x - notch, size.y), size);
+            _root.sizeDelta = _size;
+            foreach (SafeArea area in _root.GetComponentsInChildren<SafeArea>(true)) area.Apply(new Rect(notch, 0f, _size.x - notch, _size.y), _size);
             _camera.aspect = aspect;
             _camera.GetComponent<BattleCamera>().Fit(aspect);
         }
@@ -125,7 +133,7 @@ namespace MiniKingdom.Game.Tests
         [Test]
         public void Buttons_are_at_least_48dp([ValueSource(nameof(Aspects))] float aspect)
         {
-            Resize(aspect, 80f);
+            Resize(aspect, Notch(aspect));
             Rect safe = InCanvas(Object.FindAnyObjectByType<SafeArea>());
             UiButton[] buttons = _root.GetComponentsInChildren<UiButton>(true);
             Assert.That(buttons.Length, Is.EqualTo(23));
@@ -144,12 +152,45 @@ namespace MiniKingdom.Game.Tests
         [Test]
         public void Screens_fit_on_every_phone([ValueSource(nameof(Aspects))] float aspect)
         {
-            Resize(aspect, 80f);
+            Resize(aspect, Notch(aspect));
             Rect safe = InCanvas(Object.FindAnyObjectByType<SafeArea>());
             foreach (string name in new[] { "Title Sign", "Pause Panel", "Settings Panel", "Confirm Panel", "Result Panel", "Play", "Title Settings", "Close Settings" })
             {
                 Rect rect = InCanvas(Find<RectTransform>(name));
                 Assert.That(rect.xMin >= safe.xMin && rect.xMax <= safe.xMax && rect.yMin >= safe.yMin && rect.yMax <= safe.yMax, Is.True, $"{name} {rect} / {safe}");
+            }
+        }
+
+        [Test]
+        public void Hud_plates_fit_without_overlapping([ValueSource(nameof(Aspects))] float aspect)
+        {
+            Resize(aspect, Notch(aspect));
+            Rect safe = InCanvas(Object.FindAnyObjectByType<SafeArea>());
+            string[] names = { "Purse", "Wave Sign", "Speed", "Pause", "Card Tray", "Next Wave", "Drag Hint" };
+            Rect[] plates = names.Select(n => InCanvas(Find<RectTransform>(n))).ToArray();
+            for (int i = 0; i < plates.Length; i++)
+            {
+                Rect p = plates[i];
+                Assert.That(p.xMin >= safe.xMin && p.xMax <= safe.xMax && p.yMin >= safe.yMin && p.yMax <= safe.yMax, Is.True, $"{names[i]} {p} / {safe}");
+                for (int j = 0; j < i; j++) Assert.That(p.Overlaps(plates[j]), Is.False, $"{names[i]}, {names[j]}");
+            }
+        }
+
+        [Test]
+        public void Touch_areas_of_one_screen_never_overlap([ValueSource(nameof(Aspects))] float aspect)
+        {
+            Resize(aspect, Notch(aspect));
+            foreach (string screen in new[] { "Safe Area", "Title Screen", "Pause Screen", "Settings Screen", "Confirm Screen", "Result Screen" })
+            {
+                UiButton[] buttons = _root.Find(screen).GetComponentsInChildren<UiButton>(true);
+                Assert.That(buttons, Is.Not.Empty, screen);
+                for (int i = 0; i < buttons.Length; i++)
+                for (int j = 0; j < i; j++)
+                {
+                    Rect a = TouchArea(InCanvas(buttons[i]), buttons[i].targetGraphic.raycastPadding), b = TouchArea(InCanvas(buttons[j]), buttons[j].targetGraphic.raycastPadding);
+                    float width = Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin), height = Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin);
+                    Assert.That(width > 0.01f && height > 0.01f, Is.False, $"{buttons[i].name}, {buttons[j].name}");
+                }
             }
         }
 
@@ -195,7 +236,7 @@ namespace MiniKingdom.Game.Tests
         [Test]
         public void Menu_buttons_keep_their_size_in_the_corners([ValueSource(nameof(Aspects))] float aspect)
         {
-            Resize(aspect, 80f);
+            Resize(aspect, Notch(aspect));
             Rect safe = InCanvas(Object.FindAnyObjectByType<SafeArea>());
             List<Vec2> spots = OpenSpots(_runner.Battle).ToList();
             foreach (Vec2 spot in new[] { spots.First(), spots.Last(), spots.OrderBy(p => p.X).First(), spots.OrderBy(p => p.X).Last() })
@@ -241,7 +282,7 @@ namespace MiniKingdom.Game.Tests
                 Assert.That(finger.x, Is.InRange(0f, 1f), $"{spot.X}, {spot.Y}");
                 Assert.That(finger.y, Is.InRange(0.03f, 1f), $"{spot.X}, {spot.Y}");
                 Assert.That(view.y, Is.LessThan(1f));
-                var inCanvas = new Vector2((finger.x - 0.5f) * Height * aspect, (finger.y - 0.5f) * Height);
+                var inCanvas = new Vector2((finger.x - 0.5f) * _size.x, (finger.y - 0.5f) * _size.y);
                 Assert.That(tray.Contains(inCanvas), Is.False, $"{spot.X}, {spot.Y}: 손가락이 취소 영역에 놓인다");
             }
             Assert.That(count, Is.GreaterThan(500));
@@ -256,7 +297,7 @@ namespace MiniKingdom.Game.Tests
             void AssertVisible(Vector3 point, string what)
             {
                 Vector3 view = _camera.WorldToViewportPoint(point);
-                var at = new Vector2((view.x - 0.5f) * Height * aspect, (view.y - 0.5f) * Height);
+                var at = new Vector2((view.x - 0.5f) * _size.x, (view.y - 0.5f) * _size.y);
                 Assert.That(plates.Any(p => p.Contains(at)), Is.False, $"{what} {point}");
             }
 
@@ -285,7 +326,7 @@ namespace MiniKingdom.Game.Tests
         [Test]
         public void Menu_stays_on_screen_beside_the_tower([ValueSource(nameof(Aspects))] float aspect)
         {
-            const float notch = 80f;
+            float notch = Notch(aspect);
             Resize(aspect, notch);
             var panel = Find<RectTransform>("Tower Menu");
             foreach (Vec2 spot in OpenSpots(_runner.Battle).Where((_, i) => i % 23 == 0).ToList())
@@ -295,13 +336,13 @@ namespace MiniKingdom.Game.Tests
                 _menu.Open(tower);
                 Rect menu = InCanvas(panel);
                 string where = $"{spot.X}, {spot.Y}";
-                Assert.That(menu.xMin, Is.GreaterThanOrEqualTo(-Height * aspect * 0.5f + notch), where);
-                Assert.That(menu.xMax, Is.LessThanOrEqualTo(Height * aspect * 0.5f), where);
-                Assert.That(menu.yMin, Is.GreaterThanOrEqualTo(-Height * 0.5f), where);
-                Assert.That(menu.yMax, Is.LessThanOrEqualTo(Height * 0.5f), where);
+                Assert.That(menu.xMin, Is.GreaterThanOrEqualTo(-_size.x * 0.5f + notch), where);
+                Assert.That(menu.xMax, Is.LessThanOrEqualTo(_size.x * 0.5f), where);
+                Assert.That(menu.yMin, Is.GreaterThanOrEqualTo(-_size.y * 0.5f), where);
+                Assert.That(menu.yMax, Is.LessThanOrEqualTo(_size.y * 0.5f), where);
                 if (aspect < 1.5f) continue; // 태블릿 폭에서는 타워를 조금 가릴 수 있다
                 Vector3 view = _camera.WorldToViewportPoint(new Vector3(spot.X, 0.6f, spot.Y));
-                Assert.That(menu.Contains(new Vector2((view.x - 0.5f) * Height * aspect, (view.y - 0.5f) * Height)), Is.False, where + ": 메뉴가 타워를 가린다");
+                Assert.That(menu.Contains(new Vector2((view.x - 0.5f) * _size.x, (view.y - 0.5f) * _size.y)), Is.False, where + ": 메뉴가 타워를 가린다");
             }
         }
 
@@ -377,6 +418,47 @@ namespace MiniKingdom.Game.Tests
 
         void AssertOptions(params string[] names) =>
             Assert.That(_root.GetComponentsInChildren<UpgradeOption>(false).Select(o => o.name), Is.EquivalentTo(names));
+
+        // 끝 단계의 진짜 이득은 공격력과 사거리만으로는 보이지 않는다.
+        [TestCase(TowerKind.Archer, Tier.BranchA, Tier.FinalA, "화살 수", "3", "5")]
+        [TestCase(TowerKind.Catapult, Tier.BranchB, Tier.FinalB, "불 피해", "14", "28")]
+        [TestCase(TowerKind.Archer, Tier.BranchB, Tier.FinalB, null, null, null)]
+        [TestCase(TowerKind.Catapult, Tier.BranchA, Tier.FinalA, null, null, null)]
+        public void Final_upgrade_shows_arrows_and_fire_when_they_change(TowerKind kind, Tier branch, Tier final, string label, string now, string next)
+        {
+            Rich();
+            Tower tower = Place(kind, new Vec2(-3f, 1.7f));
+            float Line() => InCanvas(Find<UiButton>("Upgrade").transform.Find("Line")).yMax;
+            _menu.Open(tower);
+            float plain = Line();
+            _runner.Battle.TryUpgrade(tower.Id, Tier.Base, Tier.Reinforced);
+            _runner.Battle.TryUpgrade(tower.Id, Tier.Reinforced, branch);
+            _menu.Refresh();
+            var extra = Find<RectTransform>("Extra Row");
+            Assert.That(extra.gameObject.activeInHierarchy, Is.EqualTo(label != null));
+            if (label != null)
+            {
+                Assert.That(extra.GetComponentsInChildren<TMP_Text>().Select(t => t.text), Is.EqualTo(new[] { label, now, next }));
+                foreach (TMP_Text text in extra.GetComponentsInChildren<TMP_Text>())
+                    Assert.That(text.GetPreferredValues(text.text).x, Is.LessThanOrEqualTo(text.rectTransform.rect.width), text.text);
+                Rect[] lines = new[] { "Name", "Line" }.Select(n => Letters(Find<UiButton>("Upgrade").transform.Find(n).GetComponent<TMP_Text>()))
+                    .Concat(new[] { "Damage Row", "Range Row", "Extra Row" }.Select(n => Letters(Find<RectTransform>(n).GetComponentInChildren<TMP_Text>()))).Append(InCanvas(Find<UiButton>("Upgrade").transform.Find("Price"))).ToArray();
+                for (int i = 1; i < lines.Length; i++) Assert.That(lines[i].yMax, Is.LessThanOrEqualTo(lines[i - 1].yMin), "줄 " + i);
+            }
+            _runner.Battle.TryUpgrade(tower.Id, branch, final);
+            _menu.Refresh();
+            Assert.That(extra.gameObject.activeInHierarchy, Is.False, "더 올릴 것이 없다");
+            Assert.That(Line(), Is.EqualTo(plain).Within(0.01f), "제자리로 돌아온다");
+        }
+
+        // 글자가 실제로 차지하는 자리
+        Rect Letters(TMP_Text text)
+        {
+            text.ForceMeshUpdate(true);
+            Bounds b = text.textBounds;
+            Vector2 min = _root.InverseTransformPoint(text.transform.TransformPoint(b.min)), max = _root.InverseTransformPoint(text.transform.TransformPoint(b.max));
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
 
         // 보고만 있어도 전투 중에는 화면이 꺼지지 않는다.
         [Test]

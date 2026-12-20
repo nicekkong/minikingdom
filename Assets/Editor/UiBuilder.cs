@@ -114,9 +114,9 @@ namespace MiniKingdom.EditorTools
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = root.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 1f;
+            // 폰에서는 늘 높이 1080에 맞는다. 펼친 접이식처럼 폭이 1340보다 좁아지면 폭에 맞춰 줄어, 가장 넓은 결과 판도 잘리지 않는다.
+            scaler.referenceResolution = new Vector2(1340f, 1080f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             var hud = root.GetComponent<Hud>();
             var menu = root.GetComponent<TowerMenu>();
 
@@ -270,7 +270,8 @@ namespace MiniKingdom.EditorTools
             TMP_Text line = Label(button.transform, "Line", "", 32f, PaperInkSoft, TextAlignmentOptions.Left, TopLeft, new Vector2(226f, -70f), new Vector2(340f, 44f), outlined: false);
 
             RectTransform stats = Area(button.transform, "Stats", TopLeft, TopLeft, new Vector2(226f, -118f), new Vector2(336f, 88f));
-            (TMP_Text now, TMP_Text next) damage = StatRow(stats, Strings.Damage, 0f), range = StatRow(stats, Strings.Range, -42f);
+            (RectTransform row, TMP_Text label, TMP_Text now, TMP_Text next) damage = StatRow(stats, "Damage Row", Strings.Damage, 0f), range = StatRow(stats, "Range Row", Strings.Range, -42f), extra = StatRow(stats, "Extra Row", Strings.Arrows, -49f);
+            extra.row.gameObject.SetActive(false);
 
             RectTransform tag = Area(button.transform, "Price", BottomRight, BottomRight, new Vector2(-16f, 18f), new Vector2(334f, 68f));
             Skin(tag, UiArt.Plaque("button_upgrade", 334, 68, 20, 0x5F9E2C, 0x2F5A12));
@@ -283,18 +284,20 @@ namespace MiniKingdom.EditorTools
 
             UpgradeOption option = button.gameObject.AddComponent<UpgradeOption>();
             PrefabBuilder.Assign(option, ("_button", button), ("_picture", picture), ("_name", title), ("_line", line), ("_priceTag", tag.gameObject), ("_price", price),
-                ("_maxBadge", badge.gameObject), ("_stats", stats.gameObject), ("_damageNow", damage.now), ("_damageNext", damage.next), ("_rangeNow", range.now), ("_rangeNext", range.next));
+                ("_maxBadge", badge.gameObject), ("_stats", stats.gameObject), ("_damageNow", damage.now), ("_damageNext", damage.next), ("_rangeNow", range.now), ("_rangeNext", range.next),
+                ("_extra", extra.row.gameObject), ("_extraLabel", extra.label), ("_extraNow", extra.now), ("_extraNext", extra.next), ("_lines", new[] { title.rectTransform, line.rectTransform, damage.row, range.row }));
             return option;
         }
 
-        static (TMP_Text now, TMP_Text next) StatRow(RectTransform parent, string label, float y)
+        static (RectTransform row, TMP_Text label, TMP_Text now, TMP_Text next) StatRow(RectTransform parent, string name, string label, float y)
         {
-            Label(parent, label, label, 32f, PaperInkSoft, TextAlignmentOptions.Left, TopLeft, new Vector2(0f, y), new Vector2(110f, 42f), outlined: false);
-            TMP_Text now = Label(parent, label + " Now", "", 36f, PaperInk, TextAlignmentOptions.Right, TopLeft, new Vector2(112f, y), new Vector2(72f, 42f), outlined: false);
-            Image arrow = Picture(parent, label + " Arrow", UiArt.ImportSprite(KenneyRpg + "arrowBrown_right.png", Vector4.zero, false), TopLeft, new Vector2(212f, y - 21f), 28f);
+            RectTransform row = Area(parent, name, TopLeft, TopLeft, new Vector2(0f, y), new Vector2(336f, 42f));
+            TMP_Text text = Label(row, "Label", label, 32f, PaperInkSoft, TextAlignmentOptions.Left, TopLeft, Vector2.zero, new Vector2(110f, 42f), outlined: false);
+            TMP_Text now = Label(row, "Now", "", 36f, PaperInk, TextAlignmentOptions.Right, TopLeft, new Vector2(112f, 0f), new Vector2(72f, 42f), outlined: false);
+            Image arrow = Picture(row, "Arrow", UiArt.ImportSprite(KenneyRpg + "arrowBrown_right.png", Vector4.zero, false), TopLeft, new Vector2(212f, -21f), 28f);
             arrow.preserveAspect = true;
-            TMP_Text next = Label(parent, label + " Next", "", 36f, new Color(.18f, .45f, .05f), TextAlignmentOptions.Left, TopLeft, new Vector2(240f, y), new Vector2(90f, 42f), outlined: false);
-            return (now, next);
+            TMP_Text next = Label(row, "Next", "", 36f, new Color(.18f, .45f, .05f), TextAlignmentOptions.Left, TopLeft, new Vector2(240f, 0f), new Vector2(90f, 42f), outlined: false);
+            return (row, text, now, next);
         }
 
         static TMP_Text PriceOn(RectTransform tag, float x = 0f)

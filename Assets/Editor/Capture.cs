@@ -277,11 +277,12 @@ namespace MiniKingdom.EditorTools
                 _ui.targetTexture = _target;
 
                 var canvas = _hud.GetComponent<Canvas>();
-                canvas.GetComponent<UnityEngine.UI.CanvasScaler>().enabled = false;
+                var scaler = canvas.GetComponent<UnityEngine.UI.CanvasScaler>();
+                scaler.enabled = false;
                 canvas.renderMode = RenderMode.ScreenSpaceCamera;
                 canvas.worldCamera = _ui;
                 canvas.planeDistance = 10f;
-                canvas.scaleFactor = size.y / 1080f;
+                canvas.scaleFactor = Mathf.Min(size.x / scaler.referenceResolution.x, size.y / scaler.referenceResolution.y); // 꺼 둔 CanvasScaler의 Expand와 같다
                 float notch = size.x * 9 > size.y * 17 ? 90f : 0f;
                 foreach (SafeArea safe in Object.FindObjectsByType<SafeArea>(FindObjectsInactive.Include)) safe.Apply(new Rect(notch, 0f, size.x - notch, size.y), size);
                 Canvas.ForceUpdateCanvases();
@@ -378,6 +379,52 @@ namespace MiniKingdom.EditorTools
                 _ui.targetTexture = null;
                 _target.Release();
                 Object.DestroyImmediate(_target);
+            }
+        }
+
+        // ---- 마무리 확인 ----
+
+        /// <summary>final_*.png. 폰, 펼친 접이식, 태블릿 비율에서 전투, 타워 메뉴, 결과, 시작 화면을 본다.</summary>
+        [MenuItem("MiniKingdom/Capture Final")]
+        public static void Final()
+        {
+            GameSettings.UseKeys("capture.");
+            try
+            {
+                foreach (Vector2Int size in new[] { Sizes[0], Sizes[1], new Vector2Int(2176, 1812), new Vector2Int(1600, 1200) }) Final(size);
+            }
+            finally
+            {
+                GameSettings.UseKeys(GameSettings.DefaultKeys);
+            }
+            Debug.Log("[MK] Capture.Final 완료");
+        }
+
+        static void Final(Vector2Int size)
+        {
+            string at = $"_{size.x}x{size.y}";
+            using (var ui = new HudStage(size, gold: 3000))
+            {
+                ui.Flow.Sync(true);
+                ui.Save("final_start" + at);
+                ui.Flow.StartBattle();
+                ui.Flow.Sync(true);
+                ui.Build(TowerKind.Archer, new Vec2(-0.5f, 1.6f), Tier.BranchA);
+                ui.Build(TowerKind.Catapult, new Vec2(2.2f, -1.0f), Tier.BranchB);
+                ui.Build(TowerKind.Archer, new Vec2(-7.3f, 0.2f), Tier.Reinforced);
+                ui.Build(TowerKind.Catapult, new Vec2(5.4f, -3.85f), Tier.Base);
+                ui.Runner.Battle.StartNextWave();
+                ui.Run(4f);
+                ui.Save("final_hud" + at);
+                string[] shots = { "arrows", "burn", "branch", "upgrade" };
+                for (int i = 0; i < shots.Length; i++)
+                {
+                    ui.Menu.Open(ui.Runner.Battle.Towers[i]);
+                    ui.Save($"final_menu_{shots[i]}{at}");
+                }
+                ui.Menu.Close();
+                ui.Finish(new[] { (TowerKind.Archer, new Vec2(-0.5f, 1.6f), Tier.FinalA), (TowerKind.Catapult, new Vec2(-2.0f, -1.0f), Tier.FinalB), (TowerKind.Catapult, new Vec2(2.2f, -1.0f), Tier.BranchA) });
+                ui.Save("final_result" + at);
             }
         }
 

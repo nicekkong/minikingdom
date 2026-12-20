@@ -21,6 +21,18 @@ namespace MiniKingdom.Game
         [SerializeField] TMP_Text _damageNext;
         [SerializeField] TMP_Text _rangeNow;
         [SerializeField] TMP_Text _rangeNext;
+        [Tooltip("화살 수나 불 피해가 바뀔 때만 나오는 셋째 줄")]
+        [SerializeField] GameObject _extra;
+        [SerializeField] TMP_Text _extraLabel;
+        [SerializeField] TMP_Text _extraNow;
+        [SerializeField] TMP_Text _extraNext;
+        [Tooltip("위에서 아래로: 이름, 설명, 공격력, 사거리")]
+        [SerializeField] RectTransform[] _lines = new RectTransform[0];
+
+        // 셋째 줄이 들어갈 만큼 위의 줄들을 올리는 거리. 글자 크기는 그대로다.
+        static readonly float[] Raise = { 8f, 16f, 23f, 29f };
+
+        Vector2[] _rest;
 
         public UiButton Button => _button;
         public Tier Tier { get; private set; }
@@ -39,6 +51,24 @@ namespace MiniKingdom.Game
             _damageNext.text = Strings.Stat(next.Damage);
             _rangeNow.text = Strings.Stat(now.Range);
             _rangeNext.text = Strings.Stat(next.Range);
+            if (now.Burst != next.Burst) ShowExtra(Strings.Arrows, now.Burst, next.Burst);
+            else if (now.FireDps != next.FireDps) ShowExtra(Strings.Burn, now.FireDps, next.FireDps);
+            else Arrange(false);
+        }
+
+        void ShowExtra(string label, float now, float next)
+        {
+            _extraLabel.text = label;
+            _extraNow.text = Strings.Stat(now);
+            _extraNext.text = Strings.Stat(next);
+            Arrange(true);
+        }
+
+        void Arrange(bool extra)
+        {
+            if (_rest == null) _rest = System.Array.ConvertAll(_lines, line => line.anchoredPosition);
+            for (int i = 0; i < _lines.Length; i++) _lines[i].anchoredPosition = _rest[i] + new Vector2(0f, extra ? Raise[i] : 0f);
+            _extra.SetActive(extra);
         }
 
         /// <summary>더 올릴 수 없는 타워를 보여 준다.</summary>
@@ -46,6 +76,7 @@ namespace MiniKingdom.Game
         {
             Fill(kind, tier, picture);
             SetUpgradable(false);
+            if (_stats != null) Arrange(false);
             _button.Dimmed = false;
         }
 
