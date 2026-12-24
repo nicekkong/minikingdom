@@ -49,6 +49,17 @@ namespace MiniKingdom.Game.Tests
             Assert.That(error.InnerException, Is.TypeOf<BuildFailedException>());
         }
 
+        // 게임 APK의 이름은 버전을 따라간다.
+        [Test]
+        public void Game_apk_is_named_after_the_version()
+        {
+            var name = System.Type.GetType("MiniKingdom.EditorTools.BuildAndroid, Assembly-CSharp-Editor", true)
+                .GetMethod("GamePath", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.That(name, Is.Not.Null);
+            Assert.That(name.Invoke(null, new object[] { "0.2" }), Is.EqualTo("Builds/minikingdom-v0.2.apk"));
+            Assert.That(name.Invoke(null, new object[] { "1.0" }), Is.EqualTo("Builds/minikingdom-v1.0.apk"));
+        }
+
         [Test]
         public void Stress_battle_is_the_river_boss_wave_with_every_tower_kind()
         {

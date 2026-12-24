@@ -315,6 +315,17 @@ namespace MiniKingdom.EditorTools
             return Icon(cross, Hex(0xFF6A5A), Hex(0xC91F2B)).Save("icon_cross", true);
         }
 
+        /// <summary>더 지을 수 없는 카드에 붙는 자물쇠</summary>
+        public static Sprite Lock()
+        {
+            Func<Vector2, float> body = p => Box(p, V(64, 48), V(42, 32), 12f);
+            Func<Vector2, float> shackle = p => Mathf.Max(Mathf.Abs(Disc(p, 64, 82, 23)) - 8f, 70f - p.y);
+            Painter paint = Icon(p => Mathf.Min(body(p), shackle(p)), Hex(0xFFE27A), Hex(0xE8921C));
+            paint.Fill(p => Mathf.Max(shackle(p), 80f - p.y), Hex(0xF0D6A0));
+            paint.Fill(p => Mathf.Min(Disc(p, 64, 54, 10), Box(p, V(64, 40), V(5, 13), 3f)), Ink);
+            return paint.Save("icon_lock", true);
+        }
+
         /// <summary>카드를 끌라는 안내에 쓰는 위쪽 화살표</summary>
         public static Sprite DragUp()
         {

@@ -68,7 +68,7 @@ namespace MiniKingdom.Game
             Prepare();
             GameSettings.Changed += ApplyVolumes;
             UiButton.Clicked += OnButton;
-            _hud.GoldDenied += OnDenied;
+            _hud.Denied += OnDenied;
             _placement.Refused += OnDenied;
         }
 
@@ -76,7 +76,7 @@ namespace MiniKingdom.Game
         {
             GameSettings.Changed -= ApplyVolumes;
             UiButton.Clicked -= OnButton;
-            _hud.GoldDenied -= OnDenied;
+            _hud.Denied -= OnDenied;
             _placement.Refused -= OnDenied;
         }
 

@@ -7,6 +7,7 @@ using MiniKingdom.Game;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.Rendering.Universal;
 using Object = UnityEngine.Object;
 
@@ -225,6 +226,16 @@ namespace MiniKingdom.EditorTools
                     ui.Menu.Open(ui.Runner.Battle.Towers[1]);
                     ui.Save("hud_branch_corner_" + at);
                 }
+                // 금광이 다 선 뒤 카드를 누른 모습. 궁수 값만 남겨 잠긴 카드와 금화가 모자란 카드를 나란히 본다.
+                int gold = TowerCatalog.MaxMines * TowerCatalog.Cost(TowerKind.Mine, Tier.Base) + TowerCatalog.Cost(TowerKind.Archer, Tier.Base);
+                using (var ui = new HudStage(size, gold))
+                {
+                    ui.Build(TowerKind.Mine, new Vec2(-3.4f, 1.7f), Tier.Base);
+                    ui.Build(TowerKind.Mine, new Vec2(-1.2f, 1.7f), Tier.Base);
+                    ui.Build(TowerKind.Mine, new Vec2(0.9f, 1.7f), Tier.Base);
+                    ui.TapCard(TowerKind.Mine);
+                    ui.Save("hud_mine_limit_" + at);
+                }
                 if (size != Sizes[0]) continue;
                 using (var ui = new HudStage(size, gold: 2000))
                 {
@@ -301,6 +312,12 @@ namespace MiniKingdom.EditorTools
                 Core.Battle battle = Runner.Battle;
                 if (!battle.TryPlace(kind, at, out Tower tower)) throw new InvalidOperationException($"[MK] {at.X}, {at.Y}에 놓을 수 없다: {battle.CheckPlacement(at)}, 금화 {battle.Gold}");
                 foreach (Tier step in StepsTo(tier)) battle.TryUpgrade(tower.Id, tower.Tier, step);
+            }
+
+            public void TapCard(TowerKind kind)
+            {
+                foreach (TowerCard card in Object.FindObjectsByType<TowerCard>())
+                    if (card.Kind == kind) card.OnPointerClick(new PointerEventData(Object.FindAnyObjectByType<EventSystem>()));
             }
 
             /// <summary>미리보기가 이 자리에 오도록 손가락을 둔다.</summary>

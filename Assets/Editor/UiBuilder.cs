@@ -163,6 +163,14 @@ namespace MiniKingdom.EditorTools
             Label(hint, "Top", Strings.DragHintTop, 34f, PaperInk, TextAlignmentOptions.Left, Centre, new Vector2(42f, 22f), new Vector2(236f, 44f), outlined: false, middle: true);
             Label(hint, "Bottom", Strings.DragHintBottom, 34f, PaperInk, TextAlignmentOptions.Left, Centre, new Vector2(42f, -22f), new Vector2(236f, 44f), outlined: false, middle: true);
 
+            // 금광이 다 섰다는 쪽지는 끌기 안내가 뜨는 자리에 잠깐 뜬다.
+            RectTransform limit = Paper(safe, "Limit Note", Bottom, new Vector2(CardTrayX, 162f), new Vector2(430f, 78f));
+            Picture(limit, "Cross", UiArt.Cross(), new Vector2(0f, .5f), new Vector2(44f, 0f), 52f);
+            TMP_Text limitText = Label(limit, "Text", Strings.Problem(PlacementResult.MineLimit), 36f, PaperInk, TextAlignmentOptions.Left, new Vector2(0f, .5f), new Vector2(82f, 0f), new Vector2(332f, 60f), outlined: false);
+            limit.sizeDelta = new Vector2(112f + limitText.preferredWidth, limit.sizeDelta.y); // 배치 쪽지와 같은 여백
+            foreach (Graphic graphic in limit.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
+            limit.gameObject.SetActive(false);
+
             // 오른쪽 아래: 시작과 다음 웨이브
             UiButton next = Button(safe, "Next Wave", BottomRight, new Vector2(-28f, 22f), new Vector2(340f, 150f), null, Vector4.zero);
             RectTransform startFace = Stretch(next.transform, "Start Face", 0f);
@@ -195,7 +203,7 @@ namespace MiniKingdom.EditorTools
                 ("_speed", speed), ("_speedText", speedText), ("_speedIcon", speedIcon), ("_speedOne", UiArt.SpeedOne()), ("_speedTwo", UiArt.SpeedTwo()),
                 ("_pause", pause),
                 ("_next", next), ("_startFace", startFace.gameObject), ("_countdownFace", countdownFace.gameObject), ("_startPulse", startFace), ("_glow", glow),
-                ("_seconds", seconds), ("_bonus", bonus), ("_hint", hint.gameObject));
+                ("_seconds", seconds), ("_bonus", bonus), ("_hint", hint.gameObject), ("_limitNote", limit));
             foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = UiLayer;
             hud.Refresh(0f);
         }
@@ -211,7 +219,9 @@ namespace MiniKingdom.EditorTools
             Picture(button.transform, "Picture", Portrait(kind, Tier.Base), Centre, new Vector2(0f, 16f), 100f);
             Picture(button.transform, "Coin", _coin, Centre, new Vector2(-26f, -36f), 36f);
             TMP_Text price = Label(button.transform, "Price", Strings.Number(TowerCatalog.Cost(kind, Tier.Base)), 36f, new Color(1f, .87f, .42f), TextAlignmentOptions.Left, Centre, new Vector2(22f, -36f), new Vector2(64f, 44f), middle: true);
-            PrefabBuilder.Assign(button.gameObject.AddComponent<TowerCard>(), ("_kind", kind), ("_runner", runner), ("_placement", placement), ("_hud", hud), ("_button", button), ("_price", price));
+            Image badge = Picture(button.transform, "Lock", UiArt.Lock(), new Vector2(1f, 1f), new Vector2(-26f, -26f), 52f);
+            badge.gameObject.SetActive(false);
+            PrefabBuilder.Assign(button.gameObject.AddComponent<TowerCard>(), ("_kind", kind), ("_runner", runner), ("_placement", placement), ("_hud", hud), ("_button", button), ("_price", price), ("_lock", badge));
         }
 
         // ---- 타워 메뉴 ----

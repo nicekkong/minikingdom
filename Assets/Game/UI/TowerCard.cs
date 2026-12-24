@@ -2,6 +2,7 @@ using MiniKingdom.Core;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace MiniKingdom.Game
 {
@@ -15,6 +16,8 @@ namespace MiniKingdom.Game
         [SerializeField] Hud _hud;
         [SerializeField] UiButton _button;
         [SerializeField] TMP_Text _price;
+        [Tooltip("더 지을 수 없을 때 붙는 자물쇠. 금화가 모자란 카드와 달라 보이게 한다")]
+        [SerializeField] Graphic _lock;
 
         public TowerKind Kind => _kind;
 
@@ -27,12 +30,20 @@ namespace MiniKingdom.Game
 
         void Update() => Refresh();
 
-        public void Refresh() => _button.Dimmed = !Affordable || !Available;
+        public void Refresh()
+        {
+            bool locked = !Available;
+            _button.Dimmed = locked || !Affordable;
+            if (_lock.gameObject.activeSelf != locked) _lock.gameObject.SetActive(locked);
+            // 흐려질 때 카드의 그림이 모두 어두워지므로 자물쇠만 다시 밝힌다.
+            if (locked) _lock.canvasRenderer.SetColor(Color.white);
+        }
 
         public void OnBeginDrag(PointerEventData pointer)
         {
-            if (_placement.Active || !Available) return; // 둘째 손가락, 또는 더 지을 수 없는 금광
-            if (!Affordable) _hud.DenyGold();
+            if (_placement.Active) return; // 둘째 손가락
+            if (!Available) _hud.DenyMineLimit();
+            else if (!Affordable) _hud.DenyGold();
             else _placement.BeginDrag(_kind, pointer);
         }
 
@@ -42,8 +53,9 @@ namespace MiniKingdom.Game
 
         public void OnPointerClick(PointerEventData pointer)
         {
-            if (pointer.dragging || _placement.Active || !Available) return;
-            if (Affordable) _hud.ShowDragHint();
+            if (pointer.dragging || _placement.Active) return;
+            if (!Available) _hud.DenyMineLimit();
+            else if (Affordable) _hud.ShowDragHint();
             else _hud.DenyGold();
         }
     }

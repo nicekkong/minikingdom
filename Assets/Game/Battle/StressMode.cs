@@ -56,7 +56,7 @@ namespace MiniKingdom.Game
         internal bool Measuring => _measuring && !Done;
         public IReadOnlyList<Result> Results => _results;
 
-        /// <summary>부하 시험이 저장할 때 쓰는 이름. 게임 위에 덮어 깔아도 게임의 저장과 설정은 건드리지 않는다.</summary>
+        /// <summary>부하 시험이 저장할 때 쓰는 이름. 부하 APK는 앱 ID(.stress)가 달라 게임과 저장이 원래 따로지만, 에디터와 테스트는 게임과 같은 PlayerPrefs를 쓰므로 이름으로 가른다.</summary>
         const string Keys = "stress.";
 
         static void UseOwnKeys()

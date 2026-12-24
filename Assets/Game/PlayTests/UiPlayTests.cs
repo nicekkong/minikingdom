@@ -1,8 +1,10 @@
 #if UNITY_EDITOR
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using MiniKingdom.Core;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -201,6 +203,53 @@ namespace MiniKingdom.Game.PlayTests
             yield return Wait(AfterGuard);
             yield return Tap(TowerOnScreen());
             Assert.That(_menu.IsOpen, Is.False, "기다렸다가 누르면 닫는다");
+        }
+
+        /// <summary>금화가 넉넉한 판에 금광을 한도까지 세운다.</summary>
+        List<Tower> FullOfMines()
+        {
+            BattleConfig slice = MeadowVillage.CreateBattle();
+            _runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, 5000, slice.StartLives));
+            var mines = new List<Tower>();
+            for (float y = -4.4f; y <= 4.4f && mines.Count < TowerCatalog.MaxMines; y += 0.3f)
+            for (float x = -8f; x <= 8f && mines.Count < TowerCatalog.MaxMines; x += 0.3f)
+                if (_runner.Battle.TryPlace(TowerKind.Mine, new Vec2(x, y), out Tower mine)) mines.Add(mine);
+            Assert.That(_runner.Battle.MinesLeft, Is.Zero);
+            return mines;
+        }
+
+        static GameObject Hidden(string name) => Object.FindObjectsByType<RectTransform>(FindObjectsInactive.Include).Single(t => t.name == name).gameObject;
+
+        [UnityTest]
+        public IEnumerator Capped_mine_card_says_why_on_tap_and_on_drag()
+        {
+            List<Tower> mines = FullOfMines();
+            var sound = Object.FindAnyObjectByType<SoundDirector>();
+            yield return null;
+            GameObject note = Hidden("Limit Note"), hint = Hidden("Drag Hint");
+            Assert.That(note.activeInHierarchy, Is.False, "누르기 전");
+
+            yield return Tap(Centre("Mine Card"));
+            Assert.That(note.activeInHierarchy, Is.True, "누름");
+            Assert.That(note.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("금광은 3개까지예요"));
+            Assert.That(hint.activeInHierarchy, Is.False, "끌기 안내와 겹치지 않는다");
+            Assert.That(sound.Playing(Sfx.Denied), Is.EqualTo(1));
+            Assert.That(sound.Playing(Sfx.Button), Is.Zero);
+            yield return Wait(3.3f);
+            Assert.That(note.activeInHierarchy, Is.False, "잠깐만 보인다");
+
+            yield return DragStart(1, "Mine Card", Spot);
+            Assert.That(note.activeInHierarchy, Is.True, "끌기");
+            Assert.That(_placement.Active, Is.False);
+            Assert.That(sound.Playing(Sfx.Denied), Is.EqualTo(1));
+            yield return Touch(1, TouchPhase.Ended, FingerFor(Spot));
+            Assert.That(_runner.Battle.Towers.Count, Is.EqualTo(TowerCatalog.MaxMines));
+
+            Assert.That(_runner.Battle.TrySell(mines[0].Id, out _), Is.True);
+            yield return null;
+            yield return null;
+            Assert.That(note.activeInHierarchy, Is.False, "자리가 나면 바로 사라진다");
+            LogAssert.NoUnexpectedReceived();
         }
 
         [UnityTest]

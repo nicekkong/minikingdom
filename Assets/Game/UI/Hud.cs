@@ -38,12 +38,14 @@ namespace MiniKingdom.Game
         [SerializeField] TMP_Text _seconds;
         [SerializeField] TMP_Text _bonus;
         [SerializeField] GameObject _hint;
+        [Tooltip("금광을 더 지을 수 없다고 알리는 쪽지")]
+        [SerializeField] RectTransform _limitNote;
 
         Color _goldColor;
-        Vector2 _goldRest;
+        Vector2 _goldRest, _noteRest;
         bool _ready;
         int _shownLives, _shownGold, _shownWave, _shownWaves, _shownSpeed, _shownSeconds, _shownBonus;
-        float _shakeLeft, _hintLeft, _pulseTime;
+        float _shakeLeft, _hintLeft, _noteLeft, _pulseTime;
 
         void Awake()
         {
@@ -70,10 +72,18 @@ namespace MiniKingdom.Game
         public void DenyGold()
         {
             _shakeLeft = ShakeSeconds;
-            GoldDenied?.Invoke();
+            Denied?.Invoke();
         }
 
-        public event Action GoldDenied;
+        /// <summary>금광이 다 서 있을 때 까닭을 적은 쪽지를 흔들며 잠깐 띄운다.</summary>
+        public void DenyMineLimit()
+        {
+            _noteLeft = HintSeconds;
+            Denied?.Invoke();
+        }
+
+        /// <summary>카드나 버튼이 누른 일을 해 줄 수 없었다.</summary>
+        public event Action Denied;
 
         public void ShowDragHint() => _hintLeft = HintSeconds;
 
@@ -91,6 +101,7 @@ namespace MiniKingdom.Game
                 _speedIcon.sprite = _shownSpeed == 1 ? _speedOne : _speedTwo;
             }
             RefreshNext(battle, deltaTime);
+            RefreshLimitNote(battle, deltaTime);
             RefreshHint(battle, deltaTime);
             ShakeGold(deltaTime);
         }
@@ -101,6 +112,7 @@ namespace MiniKingdom.Game
             _ready = true;
             _goldColor = _gold.color;
             _goldRest = _goldGroup.anchoredPosition;
+            _noteRest = _limitNote.anchoredPosition;
             _shownLives = _shownGold = _shownWave = _shownWaves = _shownSpeed = _shownSeconds = _shownBonus = -1;
         }
 
@@ -140,15 +152,26 @@ namespace MiniKingdom.Game
         {
             _hintLeft = Mathf.Max(0f, _hintLeft - deltaTime);
             bool firstTime = battle.State == BattleState.Preparing && battle.Towers.Count == 0;
-            SetActive(_hint, !_placement.Active && (firstTime || _hintLeft > 0f));
+            SetActive(_hint, !_placement.Active && !_limitNote.gameObject.activeSelf && (firstTime || _hintLeft > 0f));
         }
+
+        // 금광을 팔거나 새 판이 되어 자리가 나면 남은 시간과 상관없이 지운다.
+        void RefreshLimitNote(Battle battle, float deltaTime)
+        {
+            _noteLeft = battle.MinesLeft > 0 ? 0f : Mathf.Max(0f, _noteLeft - deltaTime);
+            SetActive(_limitNote.gameObject, !_placement.Active && _noteLeft > 0f);
+            float shake = Mathf.Max(0f, _noteLeft - (HintSeconds - ShakeSeconds));
+            _limitNote.anchoredPosition = _noteRest + Shake(shake);
+        }
+
+        static Vector2 Shake(float left) => new Vector2(Mathf.Sin(left * 55f) * ShakeDistance * (left / ShakeSeconds), 0f);
 
         void ShakeGold(float deltaTime)
         {
             if (_shakeLeft <= 0f) return;
             _shakeLeft = Mathf.Max(0f, _shakeLeft - deltaTime);
             float strength = _shakeLeft / ShakeSeconds;
-            _goldGroup.anchoredPosition = _goldRest + new Vector2(Mathf.Sin(_shakeLeft * 55f) * ShakeDistance * strength, 0f);
+            _goldGroup.anchoredPosition = _goldRest + Shake(_shakeLeft);
             _gold.color = Color.Lerp(_goldColor, DeniedColor, strength > 0f ? 1f : 0f);
         }
 

@@ -717,6 +717,35 @@ namespace MiniKingdom.Game.Tests
             Assert.That(mine.GetComponent<UiButton>().Dimmed, Is.False, "팔면 다시 지을 수 있다");
         }
 
+        // 잠긴 금광 카드는 금화가 모자란 카드와 달리 자물쇠가 붙고, 자물쇠는 어두워지지 않는다.
+        [Test]
+        public void Capped_mine_card_wears_a_lock_that_a_poor_card_does_not()
+        {
+            Rich();
+            TowerCard mine = _root.GetComponentsInChildren<TowerCard>(true).Single(c => c.Kind == TowerKind.Mine);
+            var badge = mine.transform.Find("Lock");
+            Assert.That(badge, Is.Not.Null);
+            List<Vec2> spots = OpenSpots(_runner.Battle).ToList();
+            var mines = new List<Tower>();
+            for (int i = 0; i < TowerCatalog.MaxMines; i++)
+            {
+                Assert.That(_runner.Battle.TryPlace(TowerKind.Mine, spots.First(v => _runner.Battle.CheckPlacement(v) == PlacementResult.Ok), out Tower placed), Is.True);
+                mines.Add(placed);
+            }
+            mine.Refresh();
+            Assert.That(mine.GetComponent<UiButton>().Dimmed, Is.True);
+            Assert.That(badge.gameObject.activeSelf, Is.True);
+            Assert.That(badge.GetComponent<Image>().canvasRenderer.GetColor(), Is.EqualTo(Color.white), "자물쇠는 밝게 남는다");
+            Assert.That(mine.transform.Find("Picture").GetComponent<Image>().canvasRenderer.GetColor(), Is.Not.EqualTo(Color.white));
+
+            Assert.That(_runner.Battle.TrySell(mines[0].Id, out _), Is.True);
+            BattleConfig slice = MeadowVillage.CreateBattle();
+            _runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, 0, slice.StartLives));
+            mine.Refresh();
+            Assert.That(mine.GetComponent<UiButton>().Dimmed, Is.True, "금화가 모자란 카드");
+            Assert.That(badge.gameObject.activeSelf, Is.False);
+        }
+
         [Test]
         public void Menu_closes_when_the_battle_restarts()
         {

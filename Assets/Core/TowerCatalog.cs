@@ -12,8 +12,10 @@ namespace MiniKingdom.Core
     /// <summary>갑옷은 물리 피해만 줄인다.</summary>
     public enum DamageType { Physical, Magic }
 
+    /// <summary>순서는 저장 형식이 쓰므로 바꾸거나 중간에 끼워 넣지 않는다.</summary>
     public enum Tier { Base, Reinforced, BranchA, BranchB, FinalA, FinalB }
 
+    /// <summary>순서는 저장 형식이 쓰므로 바꾸거나 중간에 끼워 넣지 않는다.</summary>
     public enum TargetPriority { First, Strongest, Closest }
 
     /// <summary>타워 한 단계의 능력치. 값이 0이면 그 능력이 없다.</summary>
