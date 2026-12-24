@@ -85,7 +85,8 @@ namespace MiniKingdom.EditorTools
             Effect("FxSpark", GeneratedTextures.BuildSpark(), 3120, glows: true);
             // 번개 줄과 광선. 밝은 모래 위에서도 보이게 더하지 않고 덮어 그리며, 색을 1보다 크게 올려 가운데가 Bloom에 번진다.
             // 띠가 어느 쪽을 향해도 보이게 양면으로 그린다.
-            Material arc = Effect("FxBeam", GeneratedTextures.BuildBeam(), 3115);
+            // 체력 막대(3100)보다 먼저 그려 센 광선의 빛이 막대를 가리지 않는다.
+            Material arc = Effect("FxBeam", GeneratedTextures.BuildBeam(), 3090);
             arc.SetFloat("_Cull", 0f);
             arc.SetColor("_BaseColor", new Color(1.6f, 1.6f, 1.6f, 1f));
             Effect("FxBoltTail", GeneratedTextures.BuildTail(), 2965, glows: true).SetColor("_BaseColor", new Color(.80f, .50f, 1f));

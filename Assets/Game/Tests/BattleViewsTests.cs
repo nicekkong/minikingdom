@@ -460,6 +460,15 @@ namespace MiniKingdom.Game.Tests
             Assert.That(view.GetComponentInChildren<SkinnedMeshRenderer>().sharedMaterial.name, Is.EqualTo(flash));
         }
 
+        // 광선과 번개 줄은 체력 막대보다 먼저 그려 막대를 가리지 않는다.
+        [Test]
+        public void Beams_draw_under_health_bars()
+        {
+            int bars = GameObject.Find("Health Bars").GetComponent<MeshRenderer>().sharedMaterial.renderQueue;
+            foreach (GlowLines lines in Object.FindObjectsByType<GlowLines>(FindObjectsSortMode.None))
+                Assert.That(lines.GetComponent<MeshRenderer>().sharedMaterial.renderQueue, Is.LessThan(bars), lines.name);
+        }
+
         // 왕 막대의 눈금은 Core가 정한 부르는 문턱 수와 같다.
         [Test]
         public void King_bar_notches_follow_the_summon_thresholds()

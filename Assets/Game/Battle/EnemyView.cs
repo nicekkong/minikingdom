@@ -178,8 +178,7 @@ namespace MiniKingdom.Game
             _chilled = false;
             _phase = Phase.Collapsing;
             _phaseTime = 0f;
-            _flash = FlashSeconds;
-            _arcane = false;
+            _flash = FlashSeconds; // 마지막에 맞은 빛깔 그대로 번쩍인다
             _flinch = 0f;
             _animator.CrossFadeInFixedTime(DeathState, 0.05f, 0);
         }
