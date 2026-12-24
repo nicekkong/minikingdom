@@ -19,6 +19,8 @@ namespace MiniKingdom.Core.Tests
         protected abstract (int Waiting, int Early) ReferenceLives { get; }
         /// <summary>궁수만으로 이기더라도 남을 수 있는 목숨의 상한.</summary>
         protected abstract int ArcherLivesAtMost { get; }
+        /// <summary>탐색으로 찾은 궁수 전용 지시가 판이 끝나기 전에 바닥나는가.</summary>
+        protected virtual bool SearchedOrdersRunOut => false;
 
         protected BattleResult Play(string build, BotOrder[] orders, bool early = false) =>
             BalanceRuns.Play(Map, build, orders, early).Result;
@@ -103,7 +105,10 @@ namespace MiniKingdom.Core.Tests
             BalanceRun run = BalanceRuns.Play(Map, "archers-" + layout, Archers(layout), early);
             BattleResult r = run.Result;
             Assert.IsTrue(r.State == BattleState.Lost || r.LivesLeft <= ArcherLivesAtMost, r.ToString());
-            Assert.Less(r.OrdersDone, run.Orders, "지시가 모자라 금화를 놀렸다.");
+            TestContext.WriteLine($"{layout}: {run.Events.Count(e => e.Type == BattleEventType.WaveStarted)}웨이브까지");
+            // 탐색으로 찾은 지시는 찾은 그대로 두므로, 지시를 다 쓰는 것이 있다.
+            if (!(layout == "searched" && SearchedOrdersRunOut))
+                Assert.Less(r.OrdersDone, run.Orders, "지시가 모자라 금화를 놀렸다.");
             // 갈래를 사는 배치가 갈래를 사기 전에 끝나면 A와 B가 같은 판이 된다.
             if (layout.StartsWith("groups"))
                 Assert.IsTrue(run.Events.Any(e => e.Type == BattleEventType.TowerUpgraded && e.Amount >= (int)Tier.BranchA),

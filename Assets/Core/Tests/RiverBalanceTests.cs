@@ -11,5 +11,6 @@ namespace MiniKingdom.Core.Tests
         protected override int FirstMageWave => 8;
         protected override (int Waiting, int Early) ReferenceLives => (8, 5);
         protected override int ArcherLivesAtMost => 3;
+        protected override bool SearchedOrdersRunOut => true;
     }
 }

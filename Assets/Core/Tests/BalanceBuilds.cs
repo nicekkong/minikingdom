@@ -216,19 +216,22 @@ namespace MiniKingdom.Core.Tests
         }
 
         // ---- 탐색으로 찾은 궁수 전용 지시 ----
-        // Deepest는 지금 수치에서 무작위 지시를 고쳐 가며 찾은 가장 오래 버틴 것,
-        // Old는 방패 갑옷이 0.75일 때 한계를 넘었던 것이다(초원은 목숨 17로 이겼고, 강은 19웨이브까지 갔다).
+        // Deepest: 방패 갑옷 0.8과 지금 웨이브에서 언덕 오르기 탐색(시험에 넣지 않은 도구. 탐색 20개를 나란히 돌리고,
+        // 절반은 일찍 부르고 절반은 기다린다)을 지도마다 씨앗 3, 11, 23으로 270초씩 돌려 가장 깊이 간 것. 둘 다 씨앗 3이다.
+        //   초원: 일찍 부르면 12웨이브, 기다리면 8웨이브에서 진다.
+        //   강: 일찍 부르면 17웨이브, 기다리면 7웨이브에서 진다. 일찍 부르는 판은 지시 30개를 다 쓰고 금화가 남는다.
+        // Old: 방패 갑옷이 0.75일 때 한계를 넘었던 것(초원은 목숨 17로 이겼고, 강은 19웨이브까지 갔다).
 
         static readonly BotOrder[] MeadowDeepest = Searched(
             new[]
             {
-                new Vec2(-2.0f, -1.0f), new Vec2(0.3f, 1.0f), new Vec2(-3.6f, 1.4f), new Vec2(1.8f, -2.1f), new Vec2(1.4f, 1.1f),
-                new Vec2(-0.0f, -1.4f), new Vec2(-2.1f, -2.4f), new Vec2(-0.2f, 2.0f), new Vec2(-1.6f, 2.2f), new Vec2(1.1f, -1.2f),
-                new Vec2(3.3f, -0.6f), new Vec2(-0.8f, 1.0f), new Vec2(2.2f, -1.0f), new Vec2(3.0f, -1.8f), new Vec2(-3.0f, -1.7f),
-                new Vec2(-2.5f, 1.2f),
+                new Vec2(1.1f, -1.2f), new Vec2(2.2f, -1.0f), new Vec2(3.0f, -1.8f), new Vec2(0.0f, -1.4f), new Vec2(1.8f, -2.1f),
+                new Vec2(-2.8f, 2.3f), new Vec2(-0.2f, 2.0f), new Vec2(0.8f, 2.5f), new Vec2(0.3f, 1.0f), new Vec2(-1.6f, 2.2f),
+                new Vec2(-0.8f, 1.0f), new Vec2(-2.1f, -2.4f), new Vec2(-2.5f, 1.2f), new Vec2(1.4f, 1.1f), new Vec2(-2.0f, -1.0f),
+                new Vec2(-3.6f, 1.4f), new Vec2(-3.0f, -1.7f), new Vec2(3.3f, -0.6f),
             },
-            "BBBAAAABBABBBABA",
-            "+ + 1 + 0 1 0 2 2 0 2 1 + 3 3 + 4 4 4 3 + + 5 5 5 6 + 6 + 6 8 + + 10 + 9 11 8 7 7 11 11 + 12 + 7 + 10 13 9 8 + 12");
+            "AAAABBAABBABBABBAA",
+            "+ 0 0 + 1 0 1 1 + + 3 3 3 2 2 + 2 4 4 4 + 5 5 5 + 6 6 6 + + 8 8 8 + 9 + 7 7 7 + 9 10 9 10 11 + 12 + 10 12 + 12 11 13 14 13 14 11 + + 14 13 16 16 15 + 15 15 17 16 17 17");
 
         static readonly BotOrder[] MeadowOldWinner = Searched(
             new[]
@@ -244,11 +247,11 @@ namespace MiniKingdom.Core.Tests
         static readonly BotOrder[] RiverDeepest = Searched(
             new[]
             {
-                new Vec2(1.5f, 0.5f), new Vec2(-0.2f, 1.7f), new Vec2(-1.2f, -1.3f), new Vec2(5.7f, 2.9f), new Vec2(-1.8f, -2.3f),
-                new Vec2(-1.0f, -0.0f), new Vec2(-4.9f, -0.1f), new Vec2(-0.7f, -2.4f),
+                new Vec2(-1.2f, -1.3f), new Vec2(-0.2f, 1.7f), new Vec2(1.5f, 0.5f), new Vec2(-0.9f, 2.6f), new Vec2(-3.8f, -0.3f),
+                new Vec2(-6.1f, 1.9f), new Vec2(-1.0f, 0.0f), new Vec2(-4.2f, 1.0f),
             },
-            "BBBAABBA",
-            "+ + + 0 2 2 0 1 1 0 2 + 3 3 3 1 + 4 + 4 5 4 5 5 + 6 +");
+            "BBBBAABA",
+            "+ 0 0 + + 1 1 2 2 2 0 1 + + 4 3 3 4 4 + 5 3 + + 5 7 6 6 6 5");
 
         static readonly BotOrder[] RiverOldDeepest = Searched(
             new[]
