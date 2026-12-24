@@ -78,7 +78,7 @@ namespace MiniKingdom.Game.Tests
             Assert.That(_runner.Kills, Is.GreaterThan(0));
             _runner.Paused = true;
             _runner.Restart();
-            Assert.That(_runner.Battle.Gold, Is.EqualTo(250));
+            Assert.That(_runner.Battle.Gold, Is.EqualTo(MeadowVillage.CreateBattle().StartGold));
             Assert.That(_runner.Battle.Lives, Is.EqualTo(20));
             Assert.That(_runner.Battle.Lives, Is.EqualTo(_runner.StartLives));
             Assert.That(_runner.Battle.Towers, Is.Empty);

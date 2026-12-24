@@ -63,9 +63,10 @@ namespace MiniKingdom.Core.Tests
     /// </summary>
     public static class Bot
     {
-        const float MaxSeconds = 1200f;
+        const float MaxSeconds = 1500f;
 
-        public static BattleResult Play(BattleConfig config, IReadOnlyList<BotOrder> orders)
+        /// <summary>events를 주면 그 판의 알림을 모두 모은다.</summary>
+        public static BattleResult Play(BattleConfig config, IReadOnlyList<BotOrder> orders, List<BattleEvent> events = null)
         {
             var battle = new Battle(config);
             var placed = new List<Tower>();
@@ -82,6 +83,7 @@ namespace MiniKingdom.Core.Tests
                     battle.StartNextWave();
 
                 battle.Tick(BattleClock.Step);
+                if (events != null) battle.DrainEvents(events);
                 ticks++;
                 if (ticks * BattleClock.Step > MaxSeconds)
                     Assert.Fail($"전투가 {MaxSeconds}초 안에 끝나지 않았다.");
@@ -97,7 +99,7 @@ namespace MiniKingdom.Core.Tests
             switch (order.What)
             {
                 case BotOrder.Action.Place:
-                    PlacementResult spot = battle.CheckPlacement(order.Position);
+                    PlacementResult spot = battle.CheckPlacement(order.Kind, order.Position);
                     if (spot != PlacementResult.Ok)
                         Assert.Fail($"{index}번 지시: ({order.Position.X}, {order.Position.Y})에 놓을 수 없다: {spot}");
                     cost = TowerCatalog.Cost(order.Kind, Tier.Base);

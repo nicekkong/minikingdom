@@ -12,7 +12,7 @@ namespace MiniKingdom.Core
         public const float IntermissionSeconds = 12f;
         const float SpawnEpsilon = 1e-5f;
         const float RangeEpsilon = 1e-4f;
-        const float DamageReportSeconds = 0.5f;
+        internal const float DamageReportSeconds = 0.5f;
 
         readonly BattleConfig _config;
         readonly List<Enemy> _enemies = new List<Enemy>();

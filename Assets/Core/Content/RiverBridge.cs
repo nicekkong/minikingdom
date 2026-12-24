@@ -45,9 +45,33 @@ namespace MiniKingdom.Core
         public static readonly MapDef Map = new MapDef(Id, new MapPath(HexGrid.Smooth(PathTiles())),
             MeadowVillage.PathHalfWidth, new Vec2(-8f, -4.4f), new Vec2(8f, 4.4f), Obstacles, Water(), Bridges);
 
-        // 웨이브는 지도별 20개를 쓰기 전까지 초원 마을의 것을 빌린다.
         public static BattleConfig CreateBattle() =>
-            new BattleConfig(Map, MeadowVillage.Waves(), EnemyCatalog.All, MeadowVillage.StartGold, MeadowVillage.StartLives);
+            new BattleConfig(Map, Waves(), EnemyCatalog.All, MeadowVillage.StartGold, MeadowVillage.StartLives);
+
+        // 웨이브 표는 초원 마을과 같은 꼴이다. 방패 전사는 4웨이브부터, 마법사는 8웨이브부터다.
+        static WaveDef[] Waves() => WaveTable.Build(new (float, int, int, int, int)[]
+        {
+            (10.4f, 8, 0, 0, 0),
+            (7.2f, 14, 0, 0, 0),
+            (5.5f, 0, 15, 0, 0),
+            (8.2f, 19, 6, 2, 0),
+            (9.4f, 25, 10, 2, 0),
+            (9.9f, 24, 10, 3, 0),
+            (9.9f, 29, 13, 4, 0),
+            (10.5f, 27, 14, 4, 1),
+            (11.0f, 37, 13, 5, 1),
+            (11.0f, 38, 14, 4, 3),
+            (11.6f, 41, 16, 5, 3),
+            (11.6f, 48, 16, 5, 3),
+            (11.6f, 41, 29, 5, 3),
+            (12.1f, 48, 18, 9, 3),
+            (12.1f, 55, 22, 8, 4),
+            (12.7f, 55, 27, 9, 4),
+            (12.7f, 62, 23, 11, 4),
+            (13.2f, 65, 32, 11, 6),
+            (13.2f, 72, 32, 14, 6),
+            (13.2f, 55, 27, 13, 6),
+        });
 
         static List<Vec2> PathTiles()
         {

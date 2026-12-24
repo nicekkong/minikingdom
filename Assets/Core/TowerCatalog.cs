@@ -102,11 +102,11 @@ namespace MiniKingdom.Core
         static readonly TowerStats[] Archer =
         {
             new TowerStats(range: 3.0f, damage: 7f, interval: 0.7f),
-            new TowerStats(range: 3.8f, damage: 16f, interval: 0.65f),
-            new TowerStats(range: 3.8f, damage: 15f, interval: 0.9f, burst: 3),
-            new TowerStats(range: 6.0f, damage: 60f, interval: 1.2f),
-            new TowerStats(range: 4.0f, damage: 18f, interval: 0.9f, burst: 5),
-            new TowerStats(range: 7.0f, damage: 130f, interval: 1.1f),
+            new TowerStats(range: 3.8f, damage: 12f, interval: 0.65f),
+            new TowerStats(range: 3.8f, damage: 11f, interval: 0.9f, burst: 3),
+            new TowerStats(range: 6.0f, damage: 45f, interval: 1.2f),
+            new TowerStats(range: 4.0f, damage: 13f, interval: 0.9f, burst: 5),
+            new TowerStats(range: 7.0f, damage: 95f, interval: 1.1f),
         };
 
         static readonly TowerStats[] Catapult =

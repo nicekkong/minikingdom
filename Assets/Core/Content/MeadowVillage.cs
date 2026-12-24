@@ -10,7 +10,7 @@ namespace MiniKingdom.Core
         public const float RowHeight = HexGrid.RowHeight;
 
         internal const float PathHalfWidth = 0.45f;
-        internal const int StartGold = 250;
+        internal const int StartGold = 325;
         internal const int StartLives = 20;
 
         // 성은 길 끝의 원(반지름 = 길 절반 폭)에 닿을 듯 선다.
@@ -35,21 +35,31 @@ namespace MiniKingdom.Core
         public static BattleConfig CreateBattle() =>
             new BattleConfig(Map, Waves(), EnemyCatalog.All, StartGold, StartLives);
 
-        /// <summary>지금은 두 지도가 함께 쓰는 임시 웨이브.</summary>
-        internal static WaveDef[] Waves() => new[]
+        // 웨이브 표: 나오는 시간(초), 병사, 도적, 방패 전사, 마법사. 20번째에는 해골 왕이 더 온다.
+        // 방패 전사는 6웨이브부터, 마법사는 10웨이브부터다.
+        static WaveDef[] Waves() => WaveTable.Build(new (float, int, int, int, int)[]
         {
-            new WaveDef(Minions(8, 1.3f)),
-            new WaveDef(Minions(16, 0.9f)),
-            new WaveDef(Rogues(12, 0.8f)),
-            new WaveDef(Minions(30, 0.5f), Rogues(12, 0.7f, startDelay: 8f)),
-            new WaveDef(Minions(65, 0.35f), Rogues(20, 0.6f, startDelay: 10f)),
-        };
-
-        static SpawnGroup Minions(int count, float interval, float startDelay = 0f) =>
-            new SpawnGroup(EnemyKind.Minion, count, interval, startDelay);
-
-        static SpawnGroup Rogues(int count, float interval, float startDelay = 0f) =>
-            new SpawnGroup(EnemyKind.Rogue, count, interval, startDelay);
+            (10.4f, 8, 0, 0, 0),
+            (7.2f, 14, 0, 0, 0),
+            (5.5f, 0, 15, 0, 0),
+            (8.2f, 19, 6, 0, 0),
+            (9.4f, 30, 12, 0, 0),
+            (9.9f, 26, 8, 3, 0),
+            (9.9f, 31, 13, 4, 0),
+            (10.5f, 0, 40, 5, 0),
+            (11.0f, 47, 13, 5, 0),
+            (11.0f, 43, 14, 6, 3),
+            (11.6f, 48, 18, 7, 3),
+            (11.6f, 60, 18, 7, 4),
+            (11.6f, 48, 36, 7, 3),
+            (12.1f, 60, 18, 13, 4),
+            (12.1f, 72, 27, 11, 6),
+            (12.7f, 72, 36, 13, 6),
+            (12.7f, 84, 27, 16, 6),
+            (13.2f, 84, 45, 16, 8),
+            (13.2f, 96, 45, 20, 9),
+            (13.2f, 72, 36, 18, 8),
+        });
 
         // ---- 길 ----
 

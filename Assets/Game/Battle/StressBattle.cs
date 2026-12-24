@@ -7,7 +7,7 @@ using MiniKingdom.Core;
 namespace MiniKingdom.Game
 {
     /// <summary>
-    /// 다섯째 웨이브만큼의 적과 타워 25개가 끝없이 싸우는 전투. 규칙은 게임과 같고, 빠진 적만 바로 채운다.
+    /// 병사와 도적 92마리와 타워 25개가 끝없이 싸우는 전투. 규칙은 게임과 같고, 빠진 적만 바로 채운다.
     /// </summary>
     public class StressBattle
     {
@@ -15,6 +15,8 @@ namespace MiniKingdom.Game
         /// <summary>빈자리를 채우는 사이에 잠깐 줄어도 되는 적의 수. 계산으로는 82까지 준다.</summary>
         public const int FewestAllowed = 82;
         const float Toughness = 44f;       // 적이 길을 거의 다 걷고 쓰러지게 하는 체력 배율
+        const float MinionSpeed = 1.1f;    // 게임의 속도를 바꿔도 부하를 견줄 수 있게 정해 둔다
+        const float RogueSpeed = 2f;
         const float SpawnGap = 0.06f;      // 같은 종류가 한꺼번에 겹쳐 나오지 않게 하는 틈(초)
         const float RunUpSeconds = 60f;
         static readonly Tier[] Tiers = { Tier.FinalA, Tier.FinalB, Tier.BranchA, Tier.BranchB, Tier.Reinforced };
@@ -32,17 +34,16 @@ namespace MiniKingdom.Game
         public StressBattle()
         {
             BattleConfig slice = MeadowVillage.CreateBattle();
-            IReadOnlyList<SpawnGroup> fifth = slice.Waves[slice.Waves.Count - 1].Groups;
-            _wanted = fifth.Select(g => g.Count).ToArray();
-            Enemies = _wanted.Sum();
-            // 게임의 수를 바꾸더라도 부하는 정해 둔 92마리 아래로 내려가지 않는다.
-            if (Enemies < 92) _wanted[0] += 92 - Enemies;
+            // 게임의 웨이브를 바꿔도 부하는 그대로여야 견줄 수 있으므로, 게임 웨이브를 읽지 않고 정해 둔다.
+            var kinds = new[] { EnemyKind.Minion, EnemyKind.Rogue };
+            _wanted = new[] { 72, 20 };
             Enemies = _wanted.Sum();
             _alive = new int[_wanted.Length];
             _wait = new float[_wanted.Length];
-            _groups = fifth.Select(g => new SpawnGroup(g.Kind, 0, 0f, 0f)).ToArray();
+            _groups = kinds.Select(k => new SpawnGroup(k, 0, 0f, 0f)).ToArray();
             var tough = slice.Enemies.ToDictionary(e => e.Key,
-                e => new EnemyDef(e.Key, e.Value.Hp * Toughness, e.Value.Speed, e.Value.Reward, e.Value.LeakDamage));
+                e => new EnemyDef(e.Key, e.Value.Hp * Toughness,
+                    e.Key == EnemyKind.Minion ? MinionSpeed : e.Key == EnemyKind.Rogue ? RogueSpeed : e.Value.Speed, e.Value.Reward, e.Value.LeakDamage));
             int gold = Plans().Sum(p => Path(p.tier).Sum(t => TowerCatalog.Cost(p.kind, t)));
             Config = new BattleConfig(slice.Map, new[] { new WaveDef(_groups) }, tough, gold, 999);
         }

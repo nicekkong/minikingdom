@@ -1,62 +1,141 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 
 namespace MiniKingdom.Core.Tests
 {
-    public class MeadowBalanceTests
+    /// <summary>두 지도가 함께 지키는 웨이브 조건과 밸런스. 지도별 값은 하위 클래스가 준다.</summary>
+    public abstract class MapBalanceTests
     {
-        static BotOrder Archer(float x, float y) => BotOrder.Place(TowerKind.Archer, x, y);
-        static BotOrder Catapult(float x, float y) => BotOrder.Place(TowerKind.Catapult, x, y);
-        static BotOrder Up(int tower, Tier tier) => BotOrder.Upgrade(tower, tier);
+        protected abstract MapInfo Map { get; }
+        protected abstract BotOrder[] Reference { get; }
+        protected abstract BotOrder[] OneMine { get; }
+        protected abstract BotOrder[] ThreeMines { get; }
+        protected abstract BotOrder[] Archers(Tier branch, bool upgradeFirst);
+        protected abstract int FirstShieldWave { get; }
+        protected abstract int FirstMageWave { get; }
+        /// <summary>기준 배치에 남아야 하는 목숨: 웨이브를 기다릴 때와 일찍 부를 때.</summary>
+        protected abstract (int Waiting, int Early) ReferenceLives { get; }
+        /// <summary>궁수만으로 이기더라도 남을 수 있는 목숨의 상한.</summary>
+        protected abstract int ArcherLivesAtMost { get; }
 
-        static BotOrder[] MixedBuild(Tier archerBranch, Tier catapultBranch) => new[]
-        {
-            Archer(-0.5f, 1.6f),
-            Catapult(-2.0f, -1.0f),
-            Up(0, Tier.Reinforced),
-            Up(1, Tier.Reinforced),
-            Archer(-2.1f, -2.3f),
-            Up(0, archerBranch),
-            Up(1, catapultBranch),
-            Up(2, Tier.Reinforced),
-            Catapult(2.2f, -1.0f),
-            Up(3, Tier.Reinforced),
-        };
+        protected BattleResult Play(string build, BotOrder[] orders, bool early = false) =>
+            BalanceRuns.Play(Map, build, orders, early).Result;
 
-        // 기본 궁수만 늘리는 배치 세 가지. 모두 길 두 줄을 함께 덮는 자리를 쓴다.
-        static readonly BotOrder[][] ArcherSpam =
-        {
-            // 0: 일찍 부를 때 가장 잘 버틴 배치(150가지 탐색)
-            new[]
-            {
-                Archer(0f, 1.7f), Archer(-2.1f, -1.2f), Archer(-2.2f, -2.3f), Archer(0.8f, 2.5f), Archer(0.9f, 1.0f),
-                Archer(2.3f, -1.2f), Archer(-3.2f, -1.5f), Archer(-0.1f, -1.8f), Archer(-1.2f, 1.7f), Archer(3.4f, -0.9f),
-                Archer(1.6f, -2.1f), Archer(1.7f, 1.8f), Archer(-2.5f, 1.7f), Archer(0.9f, -1.2f), Archer(3.1f, -2.0f),
-            },
-            // 1: 카운트다운을 기다릴 때 가장 잘 버틴 배치(150가지 탐색)
-            new[]
-            {
-                Archer(0f, 1.7f), Archer(-2.3f, -1.5f), Archer(1.0f, 1.1f), Archer(1.2f, 2.2f), Archer(2.0f, -1.4f),
-                Archer(-0.1f, -1.8f), Archer(2.9f, -0.7f), Archer(-1.1f, 2.1f), Archer(-3.0f, -2.4f), Archer(0.9f, -1.2f),
-                Archer(-2.2f, 1.7f), Archer(-0.9f, 1.0f), Archer(-3.4f, -1.2f), Archer(1.1f, -2.3f), Archer(3.2f, -1.8f),
-            },
-            // 2: 윗길과 가운뎃길 사이에 두 줄로 모은 배치
-            new[]
-            {
-                Archer(1.4f, 1.15f), Archer(1.4f, 2.3f), Archer(0.2f, 1.15f), Archer(0.2f, 2.3f), Archer(-1.0f, 1.15f),
-                Archer(-1.0f, 2.3f), Archer(-2.2f, 1.15f), Archer(-2.2f, 2.3f), Archer(-3.4f, 1.15f), Archer(-3.4f, 2.3f),
-                Archer(3.8f, 2.8f), Archer(4.2f, 1.7f), Archer(3.6f, 0.4f), Archer(2.4f, -1.2f), Archer(1.2f, -1.2f),
-            },
-        };
+        // ---- 웨이브 ----
 
-        static BattleResult Play(IEnumerable<BotOrder> orders, bool callEarly = true)
+        int FirstWaveWith(EnemyKind kind)
         {
-            var all = new List<BotOrder>(orders);
-            if (!callEarly) all.Insert(0, BotOrder.KeepCountdown());
-            BattleResult result = Bot.Play(MeadowVillage.CreateBattle(), all);
-            TestContext.WriteLine(result);
-            return result;
+            IReadOnlyList<WaveDef> waves = Map.Create().Waves;
+            for (int i = 0; i < waves.Count; i++)
+                if (waves[i].Groups.Any(g => g.Kind == kind)) return i + 1;
+            return 0;
         }
+
+        [Test]
+        public void Has_20_waves_and_one_king_in_the_last()
+        {
+            IReadOnlyList<WaveDef> waves = Map.Create().Waves;
+            Assert.AreEqual(20, waves.Count);
+            Assert.AreEqual(20, FirstWaveWith(EnemyKind.King));
+            Assert.AreEqual(1, waves[19].Groups.Where(g => g.Kind == EnemyKind.King).Sum(g => g.Count));
+        }
+
+        [Test]
+        public void Shields_and_mages_join_on_their_waves()
+        {
+            Assert.AreEqual(FirstShieldWave, FirstWaveWith(EnemyKind.Shield));
+            Assert.AreEqual(FirstMageWave, FirstWaveWith(EnemyKind.Mage));
+        }
+
+        // 웨이브의 어려움은 적마다 체력 x 속도를 더한 값으로 잰다.
+        [Test]
+        public void Every_wave_is_at_least_as_hard_as_the_one_before()
+        {
+            BattleConfig config = Map.Create();
+            List<float> hard = config.Waves
+                .Select(w => w.Groups.Sum(g => g.Count * config.Enemies[g.Kind].Hp * config.Enemies[g.Kind].Speed))
+                .ToList();
+            TestContext.WriteLine(string.Join(" ", hard.Select(h => h.ToString("0"))));
+            for (int i = 1; i < hard.Count; i++) Assert.GreaterOrEqual(hard[i], hard[i - 1], $"{i + 1}웨이브");
+            Assert.Greater(hard[hard.Count - 1], hard.Take(hard.Count - 1).Max());
+        }
+
+        // ---- 밸런스 ----
+
+        [Test]
+        public void Doing_nothing_loses() =>
+            Assert.AreEqual(BattleState.Lost, Play("nothing", new BotOrder[0]).State);
+
+        [Test]
+        public void Reference_build_uses_every_tower_and_two_mines()
+        {
+            List<TowerKind> placed = Reference.Where(o => o.What == BotOrder.Action.Place).Select(o => o.Kind).ToList();
+            CollectionAssert.AreEquivalent(TowerCatalog.Kinds, placed.Distinct());
+            Assert.AreEqual(2, placed.Count(k => k == TowerKind.Mine));
+        }
+
+        [Test]
+        public void Reference_build_wins([Values] bool early)
+        {
+            BattleResult r = Play("reference", Reference, early);
+            Assert.AreEqual(BattleState.Won, r.State);
+            Assert.GreaterOrEqual(r.LivesLeft, early ? ReferenceLives.Early : ReferenceLives.Waiting);
+        }
+
+        [Test]
+        public void Battle_lasts_10_to_15_minutes() =>
+            Assert.That(Play("reference", Reference).Seconds, Is.InRange(600f, 900f));
+
+        [Test]
+        public void Archers_only_does_not_win(
+            [Values(Tier.BranchA, Tier.BranchB)] Tier branch, [Values] bool upgradeFirst, [Values] bool early)
+        {
+            BattleResult r = Play($"archers-{branch}-{upgradeFirst}", Archers(branch, upgradeFirst), early);
+            Assert.IsTrue(r.State == BattleState.Lost || r.LivesLeft <= ArcherLivesAtMost, r.ToString());
+        }
+
+        [Test]
+        public void Mines_pay_off_by_mid_game()
+        {
+            List<BattleEvent> events = BalanceRuns.Play(Map, "one-mine", OneMine).Events;
+            BotOrder mine = OneMine.Single(o => o.What == BotOrder.Action.Place && o.Kind == TowerKind.Mine);
+
+            int wave = 0, built = 0, earned = 0;
+            foreach (BattleEvent e in events)
+            {
+                if (e.Type == BattleEventType.WaveStarted) wave = e.Id;
+                if (wave > 10) break;
+                if (e.Type == BattleEventType.MinePaid) earned += (int)e.Amount;
+                if (e.Type == BattleEventType.TowerPlaced && Vec2.Distance(e.Position, mine.Position) < 0.01f)
+                    built = Math.Max(1, wave);
+            }
+            Assert.AreEqual(1, built, "금광은 1웨이브에 짓는다");
+            Assert.AreEqual(11, wave, "10웨이브를 끝냈다");
+            Assert.Greater(earned, TowerCatalog.Cost(TowerKind.Mine, Tier.Base));
+        }
+
+        [Test]
+        public void Three_mines_rush_is_not_flawless()
+        {
+            BattleResult r = Play("three-mines", ThreeMines);
+            Assert.AreEqual(BattleState.Won, r.State);
+            Assert.Less(r.LivesLeft, Map.Create().StartLives);
+        }
+    }
+
+    public class MeadowBalanceTests : MapBalanceTests
+    {
+        protected override MapInfo Map => MapCatalog.Find(MeadowVillage.Id);
+        protected override BotOrder[] Reference => BalanceBuilds.Meadow;
+        protected override BotOrder[] OneMine => BalanceBuilds.MeadowOneMine;
+        protected override BotOrder[] ThreeMines => BalanceBuilds.MeadowThreeMines;
+        protected override BotOrder[] Archers(Tier branch, bool upgradeFirst) => BalanceBuilds.MeadowArchers(branch, upgradeFirst);
+        protected override int FirstShieldWave => 6;
+        protected override int FirstMageWave => 10;
+        protected override (int Waiting, int Early) ReferenceLives => (12, 8);
+        protected override int ArcherLivesAtMost => 6;
 
         // ---- 지도 ----
 
@@ -81,12 +160,6 @@ namespace MiniKingdom.Core.Tests
             Assert.GreaterOrEqual(towers.Count, 25);
         }
 
-        // ---- 밸런스 ----
-
-        [Test]
-        public void Doing_nothing_loses_or_bleeds() =>
-            Assert.AreEqual(BattleState.Lost, Play(new BotOrder[0]).State);
-
         // 첫 웨이브는 길가 어디든 궁수 두 기면 막는다. 길 한 줄만 닿는 나쁜 자리에서는 몇 마리 새는 것까지 봐준다.
         [TestCase(-7.2f, 2.2f, -4f, 2.2f)]
         [TestCase(-6f, -0.8f, -6f, -1.9f)]
@@ -96,55 +169,26 @@ namespace MiniKingdom.Core.Tests
         [TestCase(4f, -1.2f, 6f, -2f)]
         public void First_wave_falls_to_two_base_archers(float x1, float y1, float x2, float y2)
         {
-            BattleConfig slice = MeadowVillage.CreateBattle();
-            var firstWave = new BattleConfig(slice.Map, new[] { slice.Waves[0] }, slice.Enemies, slice.StartGold, slice.StartLives);
-            BattleResult r = Bot.Play(firstWave, new[] { Archer(x1, y1), Archer(x2, y2) });
+            BattleConfig full = MeadowVillage.CreateBattle();
+            var firstWave = new BattleConfig(full.Map, new[] { full.Waves[0] }, full.Enemies, full.StartGold, full.StartLives);
+            BattleResult r = Bot.Play(firstWave, new[]
+            {
+                BotOrder.Place(TowerKind.Archer, x1, y1), BotOrder.Place(TowerKind.Archer, x2, y2),
+            });
             TestContext.WriteLine(r);
             Assert.AreEqual(2, r.OrdersDone);
             Assert.AreEqual(BattleState.Won, r.State);
             Assert.GreaterOrEqual(r.LivesLeft, 15);
         }
 
+        // 마법 없이 같은 금화를 쓰면 방패 전사에게 훨씬 많이 내준다.
         [Test]
-        public void Mixed_build_wins(
-            [Values(Tier.BranchA, Tier.BranchB)] Tier archerBranch,
-            [Values(Tier.BranchA, Tier.BranchB)] Tier catapultBranch,
-            [Values] bool callEarly)
+        public void No_magic_struggles_with_shields()
         {
-            BattleResult r = Play(MixedBuild(archerBranch, catapultBranch), callEarly);
-            Assert.AreEqual(BattleState.Won, r.State);
-            Assert.GreaterOrEqual(r.LivesLeft, callEarly ? 12 : 16);
+            Assert.IsFalse(BalanceBuilds.MeadowNoMagic.Any(o => o.What == BotOrder.Action.Place && o.Kind == TowerKind.Magic));
+            BattleResult with = Play("reference", Reference);
+            BattleResult without = Play("no-magic", BalanceBuilds.MeadowNoMagic);
+            Assert.GreaterOrEqual(with.LivesLeft - without.LivesLeft, 4);
         }
-
-        [Test]
-        public void Base_archers_only_is_not_flawless([Values(0, 1, 2)] int layout)
-        {
-            BattleResult r = PlaySpam(layout, callEarly: true);
-            Assert.IsTrue(r.State == BattleState.Lost || r.LivesLeft < 20, r.ToString());
-        }
-
-        // 보통 플레이(카운트다운을 기다림)에서 섞어 짓기의 하한 16과 뚜렷이 벌어져야 한다.
-        [Test]
-        public void Base_archers_only_loses_or_keeps_at_most_8_lives_in_normal_play([Values(0, 1, 2)] int layout)
-        {
-            BattleResult r = PlaySpam(layout, callEarly: false);
-            Assert.IsTrue(r.State == BattleState.Lost || r.LivesLeft <= 8, r.ToString());
-        }
-
-        static BattleResult PlaySpam(int layout, bool callEarly)
-        {
-            BotOrder[] orders = ArcherSpam[layout];
-            BattleResult r = Play(orders, callEarly);
-            // 지시가 남아 있으면 금화가 모이는 대로 모두 쓴 것이다.
-            Assert.Less(r.OrdersDone, orders.Length, "지시가 모자라 금화를 놀렸다.");
-            return r;
-        }
-
-        // 웨이브를 일찍 부르지 않는 보통 플레이어 기준이다.
-        [Test]
-        public void Slice_lasts_3_to_6_minutes(
-            [Values(Tier.BranchA, Tier.BranchB)] Tier archerBranch,
-            [Values(Tier.BranchA, Tier.BranchB)] Tier catapultBranch) =>
-            Assert.That(Play(MixedBuild(archerBranch, catapultBranch), callEarly: false).Seconds, Is.InRange(180f, 360f));
     }
 }

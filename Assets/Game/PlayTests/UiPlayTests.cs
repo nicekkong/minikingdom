@@ -32,7 +32,7 @@ namespace MiniKingdom.Game.PlayTests
             Assert.That(battle.Towers.Count, Is.EqualTo(1));
             Tower tower = battle.Towers[0];
             Assert.That(Vec2.Distance(tower.Position, Spot), Is.LessThan(0.02f), "미리보기 자리에 선다");
-            Assert.That(battle.Gold, Is.EqualTo(250 - TowerCatalog.Cost(TowerKind.Archer, Tier.Base)));
+            Assert.That(battle.Gold, Is.EqualTo(MeadowVillage.CreateBattle().StartGold - TowerCatalog.Cost(TowerKind.Archer, Tier.Base)));
 
             yield return Tap(Centre("Speed"));
             Assert.That(_runner.Speed, Is.EqualTo(2));
@@ -234,7 +234,7 @@ namespace MiniKingdom.Game.PlayTests
             yield return Touch(1, TouchPhase.Ended, Centre("Catapult Card"));
             Assert.That(_placement.Active, Is.False);
             Assert.That(_runner.Battle.Towers, Is.Empty);
-            Assert.That(_runner.Battle.Gold, Is.EqualTo(250));
+            Assert.That(_runner.Battle.Gold, Is.EqualTo(MeadowVillage.CreateBattle().StartGold));
         }
 
         [UnityTest]

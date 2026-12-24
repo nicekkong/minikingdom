@@ -391,7 +391,7 @@ namespace MiniKingdom.Game.Tests
         {
             _hud.Refresh(0f);
             Assert.That(Find<TMP_Text>("Lives").text, Is.EqualTo("20"));
-            Assert.That(Find<TMP_Text>("Wave").text, Is.EqualTo("웨이브 1/5"));
+            Assert.That(Find<TMP_Text>("Wave").text, Is.EqualTo($"웨이브 1/{MeadowVillage.CreateBattle().Waves.Count}"));
             Assert.That(Find<RectTransform>("Start Face").gameObject.activeInHierarchy, Is.True);
 
             _runner.Battle.StartNextWave();
@@ -508,11 +508,16 @@ namespace MiniKingdom.Game.Tests
         [Test]
         public void Prices_dim_when_gold_runs_out()
         {
-            Tower tower = Place(TowerKind.Archer, new Vec2(-3f, 1.7f)); // 금화 150
+            // 궁수 두 기를 사고 나면 업그레이드 값에 1이 모자라게 시작한다.
+            int archer = TowerCatalog.Cost(TowerKind.Archer, Tier.Base);
+            int reinforce = TowerCatalog.Cost(TowerKind.Archer, Tier.Reinforced);
+            BattleConfig slice = MeadowVillage.CreateBattle();
+            _runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, archer * 2 + reinforce - 1, slice.StartLives));
+            Tower tower = Place(TowerKind.Archer, new Vec2(-3f, 1.7f));
             _menu.Open(tower);
             var upgrade = Find<UiButton>("Upgrade");
             Assert.That(upgrade.Dimmed, Is.False);
-            Place(TowerKind.Archer, new Vec2(0f, 1.7f)); // 금화 50
+            Place(TowerKind.Archer, new Vec2(0f, 1.7f));
             _menu.Refresh();
             Assert.That(upgrade.Dimmed, Is.True);
             foreach (TowerCard card in _root.GetComponentsInChildren<TowerCard>())

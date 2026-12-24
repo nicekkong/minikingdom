@@ -56,6 +56,8 @@ namespace MiniKingdom.Core.Tests
             TowerStats s = Stats(Tier.Base);
             var b = Wave(0.6f, 0f, Minions(3), Minions(1, startDelay: 5.5f));
             Ticks(b, 6 * 60); // x=6, 5, 4, 0.5
+            // 앞의 셋은 (5,2)에서 2~2.24, 넷째는 4.9 떨어져 있다.
+            Assert.That(s.Range, Is.InRange(2.24f, 4.8f), "가정");
             Tower t = Frost(b, Tier.Base, Beside5);
             var ev = Ticks(b, 1);
 
@@ -112,6 +114,7 @@ namespace MiniKingdom.Core.Tests
 
             from = e.Distance;
             Ticks(b, 60);
+            Assert.That(s.SlowTime, Is.InRange(1f, 2f), "가정: 둘째 1초 안에 풀린다");
             float slowed = s.SlowTime - 1f;
             Assert.AreEqual(speed * (1f - slowed * s.Slow), e.Distance - from, 1e-3f, "감속은 시간이 지나면 풀린다");
             Assert.AreEqual(0f, e.Slow);
@@ -255,7 +258,7 @@ namespace MiniKingdom.Core.Tests
             for (int i = 0; i < 5 * 60 && hits.Count < 2; i++)
                 hits.AddRange(Ticks(b, 1).FindAll(x => x.Type == BattleEventType.EnemyHit));
             Assert.AreEqual(2, hits.Count);
-            Assert.AreEqual(fire.Stats.FireDps * 0.5f * 1.4f, hits[1].Amount, 1e-2f, "불 0.5초");
+            Assert.AreEqual(fire.Stats.FireDps * Battle.DamageReportSeconds * 1.4f, hits[1].Amount, 1e-2f, "불 알림 한 번치");
         }
 
         [Test]
@@ -295,9 +298,14 @@ namespace MiniKingdom.Core.Tests
         [Test]
         public void No_pulse_without_enemies()
         {
+            float range = Stats(Tier.Base).Range;
+            // (5,2)의 서리탑 사거리에 길 위의 병사가 들어오는 x. 속도 1이라 x초 뒤다.
+            float enter = 5f - (float)System.Math.Sqrt(range * range - 4f);
+            Assert.That(enter, Is.InRange(1f, 4.5f), "가정");
             var b = Wave(Minions(1));
             Frost(b, Tier.Base, Beside5);
-            Assert.AreEqual(0, Count(Ticks(b, 3 * 60), BattleEventType.FrostPulse), "x=3은 사거리 밖");
+            int quiet = (int)((enter - 0.25f) * 60f);
+            Assert.AreEqual(0, Count(Ticks(b, quiet), BattleEventType.FrostPulse), "아직 사거리 밖");
             var ev = Ticks(b, 30);
             Assert.AreEqual(1, Count(ev, BattleEventType.FrostPulse), "들어오면 바로 쏜다");
         }
