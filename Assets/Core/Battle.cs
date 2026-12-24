@@ -292,6 +292,7 @@ namespace MiniKingdom.Core
         {
             e.StunLeft = CountDown(e.StunLeft, dt);
             e.FrozenLeft = CountDown(e.FrozenLeft, dt);
+            e.ControlLockout = CountDown(e.ControlLockout, dt);
             e.SlowLeft = CountDown(e.SlowLeft, dt);
             if (e.SlowLeft <= 0f) e.Slow = 0f;
             e.VulnerableLeft = CountDown(e.VulnerableLeft, dt);

@@ -101,15 +101,25 @@ namespace MiniKingdom.Core
 
         void Freeze(Enemy e, float seconds)
         {
-            float time = Resisted(e, seconds);
+            float time = Control(e, seconds);
             if (time <= 0f) return;
             e.FrozenLeft = Math.Max(e.FrozenLeft, time);
-            e.StunLeft = Math.Max(e.StunLeft, time);
             Raise(BattleEventType.Frozen, e.Id, PositionOf(e), time);
         }
 
-        // 기절과 얼림은 적의 저항만큼 짧아진다.
-        static float Resisted(Enemy e, float seconds) => seconds * (1f - e.Def.ControlResist);
+        // 기절과 얼림(감속은 아니다)을 걸고 걸린 시간을 돌려준다. 적의 저항만큼 짧아진다.
+        // 저항이 있는 적은 걸려 있는 동안과, 풀린 뒤 걸려 있던 시간만큼은 다시 걸리지 않는다(0을 돌려준다).
+        internal float Control(Enemy e, float seconds)
+        {
+            float time = seconds * (1f - e.Def.ControlResist);
+            if (e.Def.ControlResist > 0f)
+            {
+                if (e.ControlLockout > 0f) return 0f;
+                e.ControlLockout = 2f * time;
+            }
+            e.StunLeft = Math.Max(e.StunLeft, time);
+            return time;
+        }
 
         // 대상이 살아 있고 사거리 안이면 바꾸지 않는다. 같은 대상을 오래 쏠수록 배율이 오른다.
         void UpdateBeam(Tower t, float dt)
@@ -314,7 +324,7 @@ namespace MiniKingdom.Core
                 Enemy e = _enemies[i];
                 if (!e.Alive || Vec2.Distance(PositionOf(e), p.To) > p.Splash + RangeEpsilon) continue;
                 Damage(e, p.Damage, p.DamageType);
-                if (e.Alive) e.StunLeft = Math.Max(e.StunLeft, Resisted(e, p.Stun));
+                if (e.Alive) Control(e, p.Stun);
             }
             if (p.FireDps > 0f && p.FireTime > 0f)
             {

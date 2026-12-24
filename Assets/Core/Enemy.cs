@@ -12,7 +12,7 @@ namespace MiniKingdom.Core
         public readonly int LeakDamage;
         /// <summary>물리 피해를 줄이는 비율 0~1.</summary>
         public readonly float Armor;
-        /// <summary>기절과 얼림 시간을 줄이는 비율 0~1.</summary>
+        /// <summary>기절과 얼림 시간을 줄이는 비율 0~1. 0보다 크면 풀린 뒤 걸려 있던 시간만큼 면역이다.</summary>
         public readonly float ControlResist;
         /// <summary>이 간격(초)마다 쓰러진 병사를 되살린다. 지난 같은 시간 안에 쓰러진 것만. 0이면 되살리지 않는다.</summary>
         public readonly float ReviveEvery;
@@ -61,6 +61,7 @@ namespace MiniKingdom.Core
 
         internal float ReviveClock;    // 마지막 되살리기 뒤 살아 있은 시간
         internal int SummonsDone;      // 넘은 체력 문턱 수
+        internal float ControlLockout; // 저항이 있는 적이 새 기절, 얼림을 받지 않는 남은 시간
         internal float Vulnerable;     // 한파로 더 받는 피해 비율
         internal float VulnerableLeft; // 한파 감속이 남은 시간(다른 감속은 늘리지 않는다)
         internal float BurnAccum; // 아직 EnemyHit로 알리지 않은 불 피해

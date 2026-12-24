@@ -244,8 +244,11 @@ namespace MiniKingdom.Core.Tests
             Assert.AreEqual(BattleState.Lost, b.State);
         }
 
-        [Test]
-        public void King_walks_at_least_half_the_time_under_heavy_control()
+        // offset: 거석마다 첫 발을 늦추는 간격. 0이면 모두 함께 쏜다.
+        [TestCase(0f)]
+        [TestCase(0.6f)]
+        [TestCase(1.3f)]
+        public void King_walks_at_least_half_the_time_under_heavy_control(float offset)
         {
             // 왕이 100초 내내 모든 타워의 사거리 안에 머물도록 x -1~1을 오가는 길.
             var points = new List<Vec2>();
@@ -257,10 +260,12 @@ namespace MiniKingdom.Core.Tests
             var enemies = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.King, king } };
             var b = new Battle(new BattleConfig(map, new[] { new WaveDef(Group(EnemyKind.King, 1)) }, enemies, 100000, 20));
 
+            int catapults = 0;
             void Place(TowerKind kind, float x, float y)
             {
                 Assert.IsTrue(b.TryPlace(kind, new Vec2(x, y), out Tower t));
                 t.Tier = Tier.FinalA;
+                if (kind == TowerKind.Catapult) t.Cooldown = offset * catapults++;
             }
             foreach (float x in new[] { -1.5f, 0f, 1.5f }) Place(TowerKind.Frost, x, 1.5f);
             foreach (float x in new[] { -2.1f, -0.7f, 0.7f, 2.1f }) Place(TowerKind.Catapult, x, -1.8f);
@@ -282,6 +287,41 @@ namespace MiniKingdom.Core.Tests
             Assert.Greater(Count(ev, BattleEventType.Frozen), 0);
             Assert.Greater(Count(ev, BattleEventType.ProjectileImpact), 0);
             Assert.GreaterOrEqual(moved, 50f);
+        }
+
+        [Test]
+        public void Resistant_enemy_ignores_control_until_its_immunity_ends()
+        {
+            var b = TestBattles.Make(new[] { new WaveDef(Minions(1)) }, minionControlResist: 0.5f);
+            b.StartNextWave();
+            b.Tick(Dt);
+            Enemy e = b.Enemies[0];
+
+            Assert.AreEqual(1f, b.Control(e, 2f), 1e-4f); // 저항 뒤 1초
+            Run(b, 0.5f);
+            Assert.AreEqual(0f, b.Control(e, 2f), "걸려 있는 동안은 늘어나지 않는다");
+            Assert.AreEqual(0.5f, e.StunLeft, 1e-3f);
+            Run(b, 1f); // 풀린 지 0.5초
+            Assert.AreEqual(0f, b.Control(e, 2f), "걸려 있던 1초 동안은 다시 걸리지 않는다");
+            Assert.AreEqual(0f, e.StunLeft);
+            Run(b, 0.5f);
+            Assert.AreEqual(1f, b.Control(e, 2f), 1e-4f);
+        }
+
+        [Test]
+        public void Enemy_without_resist_can_be_controlled_again_at_once()
+        {
+            var b = TestBattles.Make(1);
+            b.StartNextWave();
+            b.Tick(Dt);
+            Enemy e = b.Enemies[0];
+
+            Assert.AreEqual(1f, b.Control(e, 1f), 1e-4f);
+            Run(b, 0.5f);
+            Assert.AreEqual(1f, b.Control(e, 1f), 1e-4f);
+            Assert.AreEqual(1f, e.StunLeft, 1e-3f);
+            Run(b, 1f);
+            Assert.AreEqual(1f, b.Control(e, 1f), 1e-4f);
         }
     }
 }
