@@ -480,12 +480,15 @@ namespace MiniKingdom.EditorTools
         static Mesh SnowCap(float radius)
         {
             var b = new BoardGeometry.MeshBuffer();
+            // 띠 하나가 두 색표 칸을 이으면 그 사이의 검은 칸까지 섞여 검은 선이 생긴다. 그래서 하늘빛 테와 흰 눈을 따로 돌려 깎는다.
+            // Lathe는 층마다 반 면씩 돌리므로, 테의 셋째 층(두 층 = 한 면 돌림)과 눈의 첫 층(0)의 꼭짓점이 꼭 맞는다.
             BoardGeometry.Lathe(b, new[]
             {
                 new Ring(-0.02f, radius * 1.02f, SnowShade), new Ring(0.03f, radius, SnowShade), new Ring(0.08f, radius * 0.78f, SnowShade),
-                // 같은 자리에 두 번 두어 한 띠가 두 색표 칸 사이(검은 칸)를 지나며 섞이지 않게 한다.
-                new Ring(0.08f, radius * 0.78f, Snow),
-                new Ring(0.11f, radius * 0.42f, Snow), new Ring(0.12f, 0f, Snow),
+            }, 7, 0.5f);
+            BoardGeometry.Lathe(b, new[]
+            {
+                new Ring(0.08f, radius * 0.78f, Snow), new Ring(0.11f, radius * 0.42f, Snow), new Ring(0.12f, 0f, Snow),
             }, 7, 0.5f);
             return b.ToMesh("snow");
         }
