@@ -91,7 +91,9 @@ namespace MiniKingdom.Game
 
         internal void StartBattle()
         {
-            if (!AskingOrSetting) Go(GameScreen.Battle);
+            if (AskingOrSetting) return;
+            SaveSlot.Clear(); // 새 판을 시작하면 지난 저장은 버린다.
+            Go(GameScreen.Battle);
         }
 
         void Resume()
@@ -101,15 +103,17 @@ namespace MiniKingdom.Game
             Sync(false);
         }
 
-        void PlayAgain()
+        internal void PlayAgain()
         {
+            SaveSlot.Clear();
             _runner.Restart();
             Go(GameScreen.Battle);
         }
 
         // 시작 화면 뒤에는 늘 빈 판이 보이고, 다음 전투도 그 판에서 시작한다.
-        void GoHome()
+        internal void GoHome()
         {
+            SaveSlot.Clear();
             _runner.Restart();
             Go(GameScreen.Title);
         }

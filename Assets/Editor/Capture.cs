@@ -389,6 +389,7 @@ namespace MiniKingdom.EditorTools
         public static void Final()
         {
             GameSettings.UseKeys("capture.");
+            SaveSlot.UseKeys("capture.");
             try
             {
                 foreach (Vector2Int size in new[] { Sizes[0], Sizes[1], new Vector2Int(2176, 1812), new Vector2Int(1600, 1200) }) Final(size);
@@ -396,6 +397,7 @@ namespace MiniKingdom.EditorTools
             finally
             {
                 GameSettings.UseKeys(GameSettings.DefaultKeys);
+                SaveSlot.UseKeys(SaveSlot.DefaultKeys);
             }
             Debug.Log("[MK] Capture.Final 완료");
         }
@@ -435,6 +437,7 @@ namespace MiniKingdom.EditorTools
         public static void Fx()
         {
             GameSettings.UseKeys("capture.");
+            SaveSlot.UseKeys("capture.");
             try
             {
                 foreach (Vector2Int size in new[] { Sizes[0], Sizes[2] }) Fx(size);
@@ -442,6 +445,7 @@ namespace MiniKingdom.EditorTools
             finally
             {
                 GameSettings.UseKeys(GameSettings.DefaultKeys);
+                SaveSlot.UseKeys(SaveSlot.DefaultKeys);
             }
             Debug.Log("[MK] Capture.Fx 완료");
         }
@@ -524,6 +528,7 @@ namespace MiniKingdom.EditorTools
         public static void Stress()
         {
             GameSettings.UseKeys("capture.");
+            SaveSlot.UseKeys("capture.");
             try
             {
                 foreach (Vector2Int size in new[] { Sizes[0], Sizes[1], new Vector2Int(1920, 1200), new Vector2Int(2176, 1812) })
@@ -563,6 +568,7 @@ namespace MiniKingdom.EditorTools
             finally
             {
                 GameSettings.UseKeys(GameSettings.DefaultKeys);
+                SaveSlot.UseKeys(SaveSlot.DefaultKeys);
             }
             Debug.Log("[MK] Capture.Stress 완료");
         }
@@ -574,6 +580,7 @@ namespace MiniKingdom.EditorTools
         public static void Screens()
         {
             GameSettings.UseKeys("capture."); // 저장된 설정과 상관없이 늘 같은 그림
+            SaveSlot.UseKeys("capture.");
             try
             {
                 foreach (Vector2Int size in Sizes) Screens(size);
@@ -581,6 +588,7 @@ namespace MiniKingdom.EditorTools
             finally
             {
                 GameSettings.UseKeys(GameSettings.DefaultKeys);
+                SaveSlot.UseKeys(SaveSlot.DefaultKeys);
             }
             Debug.Log("[MK] Capture.Screens 완료");
         }
@@ -591,6 +599,7 @@ namespace MiniKingdom.EditorTools
         {
             int level = QualitySettings.GetQualityLevel();
             GameSettings.UseKeys("capture.low.");
+            SaveSlot.UseKeys("capture.low.");
             try
             {
                 GameSettings.HighQuality = false;
@@ -608,6 +617,7 @@ namespace MiniKingdom.EditorTools
             {
                 GameSettings.DeleteAll();
                 GameSettings.UseKeys(GameSettings.DefaultKeys);
+                SaveSlot.UseKeys(SaveSlot.DefaultKeys);
                 QualitySettings.SetQualityLevel(level, true);
             }
             Debug.Log("[MK] Capture.LowQuality 완료");

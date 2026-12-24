@@ -62,6 +62,49 @@ namespace MiniKingdom.Core
             }
         }
 
+        /// <summary>지금 전투를 저장할 모양으로 옮긴다. 웨이브 사이가 아니면 null. 쓰러뜨린 수(Kills)는 부르는 쪽이 적는다.</summary>
+        public BattleSave Snapshot(string mapId)
+        {
+            if (State != BattleState.Intermission) return null;
+            var save = new BattleSave { MapId = mapId, WavesCleared = WavesStarted, Gold = Gold, Lives = Lives };
+            foreach (Tower t in _towers)
+                save.Towers.Add(new SavedTower
+                {
+                    Kind = t.Kind, Tier = t.Tier, X = t.Position.X, Y = t.Position.Y, Priority = t.Priority, Invested = t.Invested,
+                });
+            return save;
+        }
+
+        /// <summary>
+        /// 저장한 웨이브 사이에서 이어 한다. 타워의 쿨다운은 0부터다.
+        /// 지도나 웨이브 수가 맞지 않거나, 이미 진 판이거나, 지금 규칙으로 놓을 수 없는 타워가 하나라도 있으면 null.
+        /// </summary>
+        public static Battle Resume(BattleConfig config, BattleSave save)
+        {
+            if (save == null || save.MapId != config.Map.Id) return null;
+            if (save.WavesCleared < 1 || save.WavesCleared >= config.Waves.Count || save.Lives <= 0 || save.Gold < 0) return null;
+
+            var battle = new Battle(config)
+            {
+                Gold = save.Gold,
+                Lives = save.Lives,
+                WavesStarted = save.WavesCleared,
+                State = BattleState.Intermission,
+                Countdown = IntermissionSeconds,
+            };
+            foreach (SavedTower saved in save.Towers)
+            {
+                var pos = new Vec2(saved.X, saved.Y);
+                if (battle.CheckPlacement(saved.Kind, pos) != PlacementResult.Ok) return null;
+                battle._towers.Add(new Tower(battle._nextTowerId++, saved.Kind, pos, saved.Invested)
+                {
+                    Tier = saved.Tier,
+                    Priority = saved.Priority,
+                });
+            }
+            return battle;
+        }
+
         public bool StartNextWave()
         {
             if (State == BattleState.Preparing)
