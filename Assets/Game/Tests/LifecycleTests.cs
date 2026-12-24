@@ -91,7 +91,7 @@ namespace MiniKingdom.Game.Tests
 
         void Lose()
         {
-            BattleConfig slice = MeadowVillage.CreateSlice();
+            BattleConfig slice = MeadowVillage.CreateBattle();
             _runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, 250, 1));
             _runner.Battle.StartNextWave();
             for (int i = 0; i < 120 && !_runner.Finished; i++) Run(1f);

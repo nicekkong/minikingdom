@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using MiniKingdom.Core;
 using MiniKingdom.Game;
 using TMPro;
 using UnityEngine;
@@ -107,7 +108,7 @@ namespace MiniKingdom.EditorTools
             Letters(logo, Strings.Title, new Vector2(0f, -62f), 176f);
             RectTransform ribbon = Area(logo, "Map Ribbon", Centre, Centre, new Vector2(0f, -222f), new Vector2(500f, 88f));
             Ribbon(ribbon, "ribbon_map", 0xC23A2B, 0x7C1C14);
-            Label(ribbon, "Map Name", Strings.MapName, 48f, Cream, TextAlignmentOptions.Center, Centre, new Vector2(0f, 2f), new Vector2(320f, 70f), middle: true);
+            Label(ribbon, "Map Name", Strings.MapName(MeadowVillage.Id), 48f, Cream, TextAlignmentOptions.Center, Centre, new Vector2(0f, 2f), new Vector2(320f, 70f), middle: true);
 
             UiButton play = Button(content, "Play", Bottom, new Vector2(0f, 64f), new Vector2(440f, 172f), null, Vector4.zero);
             RectTransform face = Stretch(play.transform, "Face", 0f);
@@ -165,7 +166,7 @@ namespace MiniKingdom.EditorTools
             PausePanel screen = Screen<PausePanel>(root, "Pause Screen", PanelShade(), Dark, out RectTransform content);
             RectTransform panel = Wood(content, "Pause Panel", Centre, new Vector2(0f, -20f), new Vector2(780f, 580f), 34, 97, 41);
             Header(panel, Strings.Paused, "ribbon_panel", 520, 0x3F7FA8, 0x1E4964);
-            Label(panel, "Map", Strings.MapName, 40f, new Color(1f, .87f, .60f), TextAlignmentOptions.Right, Centre, new Vector2(-188f, 186f), new Vector2(260f, 56f), middle: true);
+            Label(panel, "Map", Strings.MapName(MeadowVillage.Id), 40f, new Color(1f, .87f, .60f), TextAlignmentOptions.Right, Centre, new Vector2(-188f, 186f), new Vector2(260f, 56f), middle: true);
             Picture(panel, "Skull", UiArt.Skull(), Centre, new Vector2(-18f, 188f), 48f);
             TMP_Text progress = Label(panel, "Progress", "", 40f, Cream, TextAlignmentOptions.Left, Centre, new Vector2(146f, 186f), new Vector2(260f, 56f), middle: true);
             UiButton resume = WideButton(panel, "Resume", new Vector2(0f, 68f), new Vector2(690f, 150f), UiArt.Plaque("button_resume", 690, 150, 34, Orange, OrangeLip), UiArt.SpeedOne(), Strings.Resume, 64f, 250f);

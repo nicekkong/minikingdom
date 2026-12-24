@@ -41,6 +41,17 @@ namespace MiniKingdom.Core.Tests
             }
         }
 
+        /// <summary>왼쪽 아래부터 0.1 간격으로 훑으며 놓이는 자리마다 타워를 하나씩 놓는다.</summary>
+        public static List<Circle> TowerSpots(MapDef map)
+        {
+            var towers = new List<Circle>();
+            for (float y = map.Min.Y; y <= map.Max.Y; y += 0.1f)
+                for (float x = map.Min.X; x <= map.Max.X; x += 0.1f)
+                    if (Placement.Check(map, new Vec2(x, y), TowerCatalog.Radius, towers) == PlacementResult.Ok)
+                        towers.Add(new Circle(new Vec2(x, y), TowerCatalog.Radius));
+            return towers;
+        }
+
         public static int Count(List<BattleEvent> events, BattleEventType type)
         {
             int n = 0;

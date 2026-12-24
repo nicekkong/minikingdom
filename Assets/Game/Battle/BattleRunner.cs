@@ -81,7 +81,7 @@ namespace MiniKingdom.Game
         void Update() => Step(Time.deltaTime);
 
         /// <summary>같은 설정으로 처음부터 다시 시작한다. 첫 웨이브는 StartNextWave를 불러야 나온다.</summary>
-        public void Restart() => Begin(_config ?? MeadowVillage.CreateSlice());
+        public void Restart() => Begin(_config ?? MeadowVillage.CreateBattle());
 
         public void Begin(BattleConfig config)
         {

@@ -53,7 +53,7 @@ namespace MiniKingdom.Core.Tests
         {
             var all = new List<BotOrder>(orders);
             if (!callEarly) all.Insert(0, BotOrder.KeepCountdown());
-            BattleResult result = Bot.Play(MeadowVillage.CreateSlice(), all);
+            BattleResult result = Bot.Play(MeadowVillage.CreateBattle(), all);
             TestContext.WriteLine(result);
             return result;
         }
@@ -76,12 +76,7 @@ namespace MiniKingdom.Core.Tests
         [Test]
         public void At_least_25_towers_fit()
         {
-            MapDef map = MeadowVillage.Map;
-            var towers = new List<Circle>();
-            for (float y = map.Min.Y; y <= map.Max.Y; y += 0.1f)
-                for (float x = map.Min.X; x <= map.Max.X; x += 0.1f)
-                    if (Placement.Check(map, new Vec2(x, y), TowerCatalog.Radius, towers) == PlacementResult.Ok)
-                        towers.Add(new Circle(new Vec2(x, y), TowerCatalog.Radius));
+            List<Circle> towers = TestBattles.TowerSpots(MeadowVillage.Map);
             TestContext.WriteLine($"타워 {towers.Count}기");
             Assert.GreaterOrEqual(towers.Count, 25);
         }
@@ -101,7 +96,7 @@ namespace MiniKingdom.Core.Tests
         [TestCase(4f, -1.2f, 6f, -2f)]
         public void First_wave_falls_to_two_base_archers(float x1, float y1, float x2, float y2)
         {
-            BattleConfig slice = MeadowVillage.CreateSlice();
+            BattleConfig slice = MeadowVillage.CreateBattle();
             var firstWave = new BattleConfig(slice.Map, new[] { slice.Waves[0] }, slice.Enemies, slice.StartGold, slice.StartLives);
             BattleResult r = Bot.Play(firstWave, new[] { Archer(x1, y1), Archer(x2, y2) });
             TestContext.WriteLine(r);

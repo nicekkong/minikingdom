@@ -26,7 +26,7 @@ namespace MiniKingdom.Game.PlayTests
 
         void Build()
         {
-            BattleConfig slice = MeadowVillage.CreateSlice();
+            BattleConfig slice = MeadowVillage.CreateBattle();
             _runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, 5000, 999));
             foreach (Vec2 at in new[] { new Vec2(-1.2f, 1.7f), new Vec2(2.2f, -1.0f) })
             {
@@ -92,7 +92,7 @@ namespace MiniKingdom.Game.PlayTests
             Assert.That(clicks, Is.EqualTo(1));
 
             yield return Wait(AfterFade);
-            BattleConfig slice = MeadowVillage.CreateSlice();
+            BattleConfig slice = MeadowVillage.CreateBattle();
             _runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, 10, 20));
             yield return null;
             yield return Tap(Centre("Archer Card"));

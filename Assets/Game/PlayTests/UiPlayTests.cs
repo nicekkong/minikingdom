@@ -72,7 +72,7 @@ namespace MiniKingdom.Game.PlayTests
         /// <summary>금화가 넉넉한 판에 타워를 하나 세운다.</summary>
         Tower RichTower()
         {
-            BattleConfig slice = MeadowVillage.CreateSlice();
+            BattleConfig slice = MeadowVillage.CreateBattle();
             _runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, 5000, slice.StartLives));
             Assert.That(_runner.Battle.TryPlace(TowerKind.Archer, Spot, out Tower tower), Is.True);
             return tower;
@@ -118,7 +118,7 @@ namespace MiniKingdom.Game.PlayTests
         [UnityTest]
         public IEnumerator Press_near_any_edge_still_clicks_after_a_short_hold()
         {
-            BattleConfig slice = MeadowVillage.CreateSlice();
+            BattleConfig slice = MeadowVillage.CreateBattle();
             _runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, TowerCatalog.Cost(TowerKind.Archer, Tier.Base), slice.StartLives));
             Assert.That(_runner.Battle.TryPlace(TowerKind.Archer, Spot, out Tower tower), Is.True);
             foreach (string name in new[] { "Speed", "Archer Card", "Next Wave" }) yield return PressEdges(name);

@@ -59,7 +59,7 @@ namespace MiniKingdom.EditorTools
             var runner = Object.FindAnyObjectByType<BattleRunner>();
             var views = Object.FindAnyObjectByType<BattleViews>();
             views.Connect();
-            BattleConfig slice = MeadowVillage.CreateSlice();
+            BattleConfig slice = MeadowVillage.CreateBattle();
             var enemies = slice.Enemies.ToDictionary(e => e.Key,
                 e => new EnemyDef(e.Key, e.Value.Hp * toughness, e.Value.Speed, e.Value.Reward, e.Value.LeakDamage));
             runner.Begin(new BattleConfig(slice.Map, slice.Waves, enemies, 9999, 999));
@@ -257,7 +257,7 @@ namespace MiniKingdom.EditorTools
                 _fx.Connect();
                 if (gold > 0)
                 {
-                    BattleConfig slice = MeadowVillage.CreateSlice();
+                    BattleConfig slice = MeadowVillage.CreateBattle();
                     Runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, gold, slice.StartLives));
                 }
                 int layer = _hud.gameObject.layer;
@@ -333,7 +333,7 @@ namespace MiniKingdom.EditorTools
             /// <summary>금화를 넉넉히 주고 이 타워들만으로 끝까지 싸운 뒤 결과 화면을 띄운다.</summary>
             public void Finish((TowerKind kind, Vec2 at, Tier tier)[] towers)
             {
-                BattleConfig slice = MeadowVillage.CreateSlice();
+                BattleConfig slice = MeadowVillage.CreateBattle();
                 Runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, 5000, slice.StartLives));
                 foreach (var plan in towers) Build(plan.kind, plan.at, plan.tier);
                 while (!Runner.Finished)

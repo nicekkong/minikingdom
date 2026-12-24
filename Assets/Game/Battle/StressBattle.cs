@@ -31,7 +31,7 @@ namespace MiniKingdom.Game
 
         public StressBattle()
         {
-            BattleConfig slice = MeadowVillage.CreateSlice();
+            BattleConfig slice = MeadowVillage.CreateBattle();
             IReadOnlyList<SpawnGroup> fifth = slice.Waves[slice.Waves.Count - 1].Groups;
             _wanted = fifth.Select(g => g.Count).ToArray();
             Enemies = _wanted.Sum();

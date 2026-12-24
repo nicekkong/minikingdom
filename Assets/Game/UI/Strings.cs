@@ -7,7 +7,6 @@ namespace MiniKingdom.Game
     {
         /// <summary>게임 이름(가제). 시작 화면의 제목은 UiBuilder.Build가 이 글로 만든다.</summary>
         public const string Title = "미니어처 왕국";
-        public const string MapName = "초원 마을";
         /// <summary>시작 화면 오른쪽 아래의 만든 사람 표시.</summary>
         public const string Byline = "by nicekkong@gmail.com";
         public const string Start = "시작";
@@ -102,6 +101,17 @@ namespace MiniKingdom.Game
             }
         }
 
+        /// <summary>지도 id에 맞는 화면 이름. 모르는 id는 그대로 돌려준다.</summary>
+        public static string MapName(string id)
+        {
+            switch (id)
+            {
+                case MeadowVillage.Id: return "초원 마을";
+                case RiverBridge.Id: return "강과 다리";
+                default: return id;
+            }
+        }
+
         public static string Problem(PlacementResult result)
         {
             switch (result)
@@ -109,6 +119,7 @@ namespace MiniKingdom.Game
                 case PlacementResult.OutOfBounds: return "판을 벗어났어요";
                 case PlacementResult.OnPath: return "길 위예요";
                 case PlacementResult.Blocked: return "자리가 막혔어요";
+                case PlacementResult.InWater: return "물 위예요";
                 default: return "타워와 겹쳐요";
             }
         }

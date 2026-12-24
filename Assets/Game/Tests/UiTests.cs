@@ -80,7 +80,7 @@ namespace MiniKingdom.Game.Tests
             return tower;
         }
 
-        void Rich() => _runner.Begin(new BattleConfig(_runner.Map, MeadowVillage.CreateSlice().Waves, MeadowVillage.CreateSlice().Enemies, 100000, 20));
+        void Rich() => _runner.Begin(new BattleConfig(_runner.Map, MeadowVillage.CreateBattle().Waves, MeadowVillage.CreateBattle().Enemies, 100000, 20));
 
         static IEnumerable<Vec2> OpenSpots(Battle battle)
         {
@@ -376,7 +376,7 @@ namespace MiniKingdom.Game.Tests
         [Test]
         public void Five_digit_gold_fits_the_panel()
         {
-            BattleConfig slice = MeadowVillage.CreateSlice();
+            BattleConfig slice = MeadowVillage.CreateBattle();
             _runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, 88888, 20));
             _hud.Refresh(0f);
             TMP_Text gold = _root.Find("Safe Area/Purse/Gold/Amount").GetComponent<TMP_Text>();
@@ -493,7 +493,7 @@ namespace MiniKingdom.Game.Tests
             Expect(SleepTimeout.SystemSetting, "일시정지");
             _runner.Paused = false;
             Expect(SleepTimeout.NeverSleep, "계속하기");
-            BattleConfig slice = MeadowVillage.CreateSlice();
+            BattleConfig slice = MeadowVillage.CreateBattle();
             _runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, 0, 1));
             _runner.Battle.StartNextWave();
             while (!_runner.Finished) _runner.Step(0.1f);

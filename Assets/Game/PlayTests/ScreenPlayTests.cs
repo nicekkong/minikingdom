@@ -35,7 +35,7 @@ namespace MiniKingdom.Game.PlayTests
 
         IEnumerator LoseBattle()
         {
-            BattleConfig slice = MeadowVillage.CreateSlice();
+            BattleConfig slice = MeadowVillage.CreateBattle();
             _runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, 5000, 1));
             Assert.That(_runner.Battle.TryPlace(TowerKind.Archer, Spot, out _), Is.True);
             _runner.Battle.StartNextWave();
