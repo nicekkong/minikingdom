@@ -90,6 +90,7 @@ namespace MiniKingdom.Core
                 UpdateTowers(dt);
                 UpdateProjectiles(dt);
                 UpdateFires(dt);
+                UpdateAbilities(dt);
                 RemoveDeadEnemies();
                 CheckLost();
                 CheckWaveCleared();
@@ -225,6 +226,7 @@ namespace MiniKingdom.Core
                 if (t.BeamTargetId == e.Id) StopBeam(t, e);
             FlushBurn(e);
             e.Alive = false;
+            RememberFallen(e);
             Gold += e.Reward;
             Raise(BattleEventType.EnemyDied, e.Id, PositionOf(e), e.Reward);
             if (e.Reward > 0) PayBounty(e);
@@ -360,6 +362,7 @@ namespace MiniKingdom.Core
         {
             WavesStarted++;
             _waveTime = 0f;
+            _fallen.Clear();
             _spawned = new int[_config.Waves[WavesStarted - 1].Groups.Count];
             State = BattleState.Fighting;
             Countdown = 0f;
@@ -369,10 +372,15 @@ namespace MiniKingdom.Core
         // late: 이번 Tick 안에서 나올 시각보다 늦은 만큼. 그만큼 이미 걸은 것으로 친다.
         void Spawn(EnemyKind kind, float late)
         {
-            EnemyDef def = _config.Enemies[kind];
-            var e = new Enemy(_nextEnemyId++, def) { Distance = def.Speed * late };
-            _enemies.Add(e);
+            Enemy e = AddEnemy(kind, _config.Enemies[kind].Speed * late);
             Raise(BattleEventType.EnemySpawned, e.Id, PositionOf(e), 0f);
+        }
+
+        Enemy AddEnemy(EnemyKind kind, float distance)
+        {
+            var e = new Enemy(_nextEnemyId++, _config.Enemies[kind]) { Distance = distance };
+            _enemies.Add(e);
+            return e;
         }
 
         void Leak(Enemy e)

@@ -54,8 +54,9 @@ namespace MiniKingdom.EditorTools
         public static T Load<T>(string name) where T : Component =>
             AssetDatabase.LoadAssetAtPath<GameObject>($"{Dir}/{name}.prefab").GetComponent<T>();
 
+        // 그림이 있는 적만. 방패 전사, 마법사, 왕은 그림이 생기면 더한다.
         public static EnemyView[] Enemies() =>
-            Enum.GetNames(typeof(EnemyKind)).Select(kind => Load<EnemyView>("Enemy_" + kind)).ToArray();
+            new[] { EnemyKind.Minion, EnemyKind.Rogue }.Select(kind => Load<EnemyView>("Enemy_" + kind)).ToArray();
 
         public static ProjectileView[] Projectiles() => new[] { Load<ProjectileView>("Arrow"), Load<ProjectileView>("Boulder") };
 

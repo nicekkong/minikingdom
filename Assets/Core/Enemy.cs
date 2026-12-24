@@ -1,6 +1,6 @@
 namespace MiniKingdom.Core
 {
-    public enum EnemyKind { Minion, Rogue }
+    public enum EnemyKind { Minion, Rogue, Shield, Mage, King }
 
     /// <summary>적 종류별 능력치.</summary>
     public class EnemyDef
@@ -14,9 +14,16 @@ namespace MiniKingdom.Core
         public readonly float Armor;
         /// <summary>기절과 얼림 시간을 줄이는 비율 0~1.</summary>
         public readonly float ControlResist;
+        /// <summary>이 간격(초)마다 쓰러진 병사를 되살린다. 지난 같은 시간 안에 쓰러진 것만. 0이면 되살리지 않는다.</summary>
+        public readonly float ReviveEvery;
+        public readonly float ReviveRange;
+        public readonly int ReviveCount;
+        /// <summary>체력이 75, 50, 25%로 떨어질 때마다 부르는 병사 수.</summary>
+        public readonly int SummonCount;
 
         public EnemyDef(EnemyKind kind, float hp, float speed, int reward, int leakDamage,
-            float armor = 0f, float controlResist = 0f)
+            float armor = 0f, float controlResist = 0f,
+            float reviveEvery = 0f, float reviveRange = 0f, int reviveCount = 0, int summonCount = 0)
         {
             Kind = kind;
             Hp = hp;
@@ -25,6 +32,10 @@ namespace MiniKingdom.Core
             LeakDamage = leakDamage;
             Armor = armor;
             ControlResist = controlResist;
+            ReviveEvery = reviveEvery;
+            ReviveRange = reviveRange;
+            ReviveCount = reviveCount;
+            SummonCount = summonCount;
         }
     }
 
@@ -45,7 +56,11 @@ namespace MiniKingdom.Core
         public float Slow { get; internal set; }
         public float SlowLeft { get; internal set; }
         public bool Alive { get; internal set; }
+        /// <summary>마법사가 되살린 적. 다시 되살아나지 않는다.</summary>
+        public bool Revived { get; internal set; }
 
+        internal float ReviveClock;    // 마지막 되살리기 뒤 살아 있은 시간
+        internal int SummonsDone;      // 넘은 체력 문턱 수
         internal float Vulnerable;     // 한파로 더 받는 피해 비율
         internal float VulnerableLeft; // 한파 감속이 남은 시간(다른 감속은 늘리지 않는다)
         internal float BurnAccum; // 아직 EnemyHit로 알리지 않은 불 피해

@@ -121,12 +121,14 @@ namespace MiniKingdom.Core.Tests
             Assert.IsTrue(b.TryPlace(TowerKind.Mine, spot, out _));
         }
 
-        [Test]
-        public void Bounty_adds_gold_for_kills_in_range_once()
+        // 놓는 순서와 상관없이 가장 큰 현상금 하나만 준다.
+        [TestCase(Tier.FinalB, Tier.BranchB)]
+        [TestCase(Tier.BranchB, Tier.FinalB)]
+        public void Bounty_adds_gold_for_kills_in_range_once(Tier first, Tier second)
         {
             var b = Waves(1, minions: 2);
-            Mine(b, Tier.FinalB, Beside5);
-            Mine(b, Tier.BranchB, Below5); // 나중에 놓은 것이 더 작아도 큰 값이 남는다.
+            Mine(b, first, Beside5);
+            Mine(b, second, Below5);
             int bounty = System.Math.Max(Stats(Tier.BranchB).Bounty, Stats(Tier.FinalB).Bounty);
             b.StartNextWave();
             Run(b, 5f); // 첫 병사 x=5, 둘째 x=4

@@ -16,7 +16,11 @@ namespace MiniKingdom.Core
         /// <summary>웨이브를 막아 금광이 번 금화(금광마다 한 번). Id=타워, Position=타워, Amount=금화.</summary>
         MinePaid,
         /// <summary>현상금 금광의 사거리 안에서 쓰러진 적의 추가 금화. Id=적, Position=적 위치, Amount=금화.</summary>
-        BountyPaid
+        BountyPaid,
+        /// <summary>마법사가 병사를 되살림. Id=새 적, Position=되살아난 위치, Amount=마법사 Id.</summary>
+        EnemyRevived,
+        /// <summary>왕이 병사를 소환함(넘은 문턱마다 한 번). Id=왕, Position=왕, Amount=소환 수.</summary>
+        KingSummoned
     }
 
     /// <summary>화면과 소리가 읽어 가는 전투 사건. Amount의 뜻은 종류마다 다르다(피해량, 보상, 누수 피해 등).</summary>
