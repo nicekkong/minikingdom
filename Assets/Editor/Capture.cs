@@ -105,33 +105,41 @@ namespace MiniKingdom.EditorTools
 
         // ---- 모아 보기 ----
 
-        /// <summary>타워 12개를 나란히 세운 그림과, 두 적을 가까이에서 본 그림을 저장한다.</summary>
+        /// <summary>타워를 종류마다 한 줄로 나란히 세운 그림과, 적을 가까이에서 본 그림을 저장한다. 한 장에 v0.1의 두 종류, 새 종류를 나눠 담는다.</summary>
         [MenuItem("MiniKingdom/Capture Towers")]
         public static void Towers()
         {
-            OpenStudio(out Transform stage);
-            TowerView[] towers = PrefabBuilder.Towers();
-            for (int i = 0; i < towers.Length; i++)
+            // 장면을 열면 앞서 읽은 프리팹 참조가 풀리므로 장면마다 다시 읽는다.
+            foreach ((string name, int first, int rows) in new[] { ("towers", 0, 2), ("towers_new", 2, 3) })
             {
-                GameObject tower = Stand(stage, towers[i].gameObject, new Vector3((i % 6 - 2.5f) * 1.9f, 0f, i < 6 ? 1.6f : -1.6f), 0f);
-                foreach (Transform part in tower.transform)
-                    if (part.name != "Body") part.localRotation = Quaternion.Euler(0f, 150f, 0f);
+                OpenStudio(out Transform stage);
+                TowerView[] towers = PrefabBuilder.Towers();
+                for (int row = 0; row < rows; row++)
+                for (int i = 0; i < 6; i++)
+                {
+                    GameObject tower = Stand(stage, towers[(first + row) * 6 + i].gameObject, new Vector3((i - 2.5f) * 1.9f, 0f, ((rows - 1) * 0.5f - row) * 3.2f / (rows == 2 ? 1f : 1.45f)), 0f);
+                    foreach (Transform part in tower.transform)
+                        if (part.name != "Body") part.localRotation = Quaternion.Euler(0f, 150f, 0f);
+                }
+                SaveStudio(name, new Vector3(0f, 0.6f, 0f), rows == 2 ? 12.6f : 15f, new Vector2Int(1920, 1080));
             }
-            SaveStudio("towers", new Vector3(0f, 0.6f, 0f), 12.6f, new Vector2Int(1920, 1080));
 
-            OpenStudio(out stage);
-            EnemyView[] enemies = PrefabBuilder.Enemies();
             float[] turns = { 180f, 130f, 90f, 0f };
-            for (int kind = 0; kind < enemies.Length; kind++)
-            for (int i = 0; i < turns.Length; i++)
+            foreach ((string name, int first, int rows) in new[] { ("enemies", 0, 2), ("enemies_new", 2, 3) })
             {
-                GameObject enemy = Stand(stage, enemies[kind].gameObject, new Vector3((i - 2.75f) * 0.95f, 0f, kind == 0 ? 0.65f : -0.65f), turns[i]);
-                Pose(enemy, "Move", 0.2f + i * 0.23f);
+                OpenStudio(out Transform stage);
+                EnemyView[] enemies = PrefabBuilder.Enemies();
+                for (int row = 0; row < rows; row++)
+                {
+                    EnemyView kind = enemies[first + row];
+                    float z = ((rows - 1) * 0.5f - row) * (rows == 2 ? 1.3f : 1.6f), gap = kind.Height / 0.8f;
+                    for (int i = 0; i < turns.Length; i++)
+                        Pose(Stand(stage, kind.gameObject, new Vector3((i - 2.75f) * 0.95f * Mathf.Max(1f, gap * 0.8f), 0f, z), turns[i]), "Move", 0.2f + i * 0.23f);
+                    for (int i = 0; i < 2; i++)
+                        Pose(Stand(stage, kind.gameObject, new Vector3((1.75f + i * 1.15f) * Mathf.Max(1f, gap * 0.8f), 0f, z), 120f), "Death", i == 0 ? 0.25f : 0.8f);
+                }
+                SaveStudio(name, new Vector3(0.1f, 0.3f, 0f), rows == 2 ? 6.8f : 9.5f, new Vector2Int(1920, 1080));
             }
-            for (int kind = 0; kind < enemies.Length; kind++)
-            for (int i = 0; i < 2; i++)
-                Pose(Stand(stage, enemies[kind].gameObject, new Vector3(1.75f + i * 1.15f, 0f, kind == 0 ? 0.65f : -0.65f), 120f), "Death", i == 0 ? 0.25f : 0.8f);
-            SaveStudio("enemies", new Vector3(0.1f, 0.3f, 0f), 6.8f, new Vector2Int(1920, 1080));
             Debug.Log("[MK] Capture.Towers 완료");
         }
 
@@ -664,7 +672,7 @@ namespace MiniKingdom.EditorTools
 
         // ---- 카드에 쓰는 타워 그림 ----
 
-        /// <summary>타워 12개를 배경 없이 찍어 UI 그림으로 저장한다. UiBuilder.Build보다 먼저 한 번 실행한다.</summary>
+        /// <summary>타워 30개를 배경 없이 찍어 UI 그림으로 저장한다. UiBuilder.Build보다 먼저 한 번 실행한다.</summary>
         [MenuItem("MiniKingdom/Capture Portraits")]
         public static void Portraits()
         {

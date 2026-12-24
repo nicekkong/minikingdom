@@ -29,6 +29,8 @@ namespace MiniKingdom.Game
         [Tooltip("걷기 동작을 1배속으로 틀 때 발이 땅을 미는 속도(월드 단위/초)")]
         [SerializeField] float _strideSpeed = 1f;
         [SerializeField] float _height = 0.75f;
+        [Tooltip("체력 막대의 크기 배율. 왕은 크게 그린다.")]
+        [SerializeField] float _barScale = 1f;
         [SerializeField] float _deathClipSeconds = 2f;
 
         MapPath _path;
@@ -43,6 +45,7 @@ namespace MiniKingdom.Game
 
         public EnemyKind Kind => _kind;
         public float Height => _height;
+        public float BarScale => _barScale;
         /// <summary>길 위의 계산 위치에서 겉모습이 벗어난 만큼.</summary>
         public Vector3 VisualOffset { get; private set; }
         /// <summary>쓰러지는 동작이나 성으로 들어가는 동작이 끝났다.</summary>

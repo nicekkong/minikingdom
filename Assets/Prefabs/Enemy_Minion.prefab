@@ -765,6 +765,7 @@ MonoBehaviour:
   _flashMaterial: {fileID: 2100000, guid: ca3d73a9cc93e4dfd941eed8c2041b8a, type: 2}
   _strideSpeed: 0.7883462
   _height: 0.78
+  _barScale: 1
   _deathClipSeconds: 2
 --- !u!1 &6754678365114702727
 GameObject:

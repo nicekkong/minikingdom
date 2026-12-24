@@ -43,14 +43,15 @@ namespace MiniKingdom.Game
             _eye = view.position;
         }
 
-        public void Add(Vector3 centre, float fraction)
+        /// <summary>size는 막대의 크기 배율이다. 왕처럼 큰 적은 크게 그린다.</summary>
+        public void Add(Vector3 centre, float fraction, float size = 1f)
         {
             if (_count >= Capacity) return;
             // 시선을 따라 당기고 그만큼 줄이면 화면에서의 자리와 크기는 그대로다.
             Vector3 toEye = _eye - centre;
             float share = TowardsCamera / toEye.magnitude;
             centre += toEye * share;
-            _scale = 1f - share;
+            _scale = (1f - share) * size;
             Color32 color = fraction > 0.6f ? Full : fraction > 0.3f ? Half : Low;
             float half = Width * 0.5f, inner = half - Border;
             Quad(centre, -half, half, Height * 0.5f, Edge, 0);

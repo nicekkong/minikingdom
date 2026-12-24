@@ -71,16 +71,17 @@ namespace MiniKingdom.Game.Tests
             }
         }
 
-        // TODO(Task 9): 왕의 프리팹이 생기면 병사 모습 대신이 아니라 왕의 모습인지 본다.
+        // 적 다섯 종류가 모두 제 모습으로 나온다. 다른 적의 모습을 빌리지 않는다.
         [Test]
-        public void Enemy_without_a_prefab_yet_still_shows()
+        public void Every_enemy_kind_shows_its_own_view([Values] EnemyKind kind)
         {
-            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.King, EnemyCatalog.All[EnemyKind.King] } };
-            var waves = new[] { new WaveDef(new SpawnGroup(EnemyKind.King, 1, 1f, 0f)) };
+            var defs = new Dictionary<EnemyKind, EnemyDef> { { kind, EnemyCatalog.All[kind] } };
+            var waves = new[] { new WaveDef(new SpawnGroup(kind, 1, 1f, 0f)) };
             _runner.Begin(new BattleConfig(MeadowVillage.Map, waves, defs, 5000, 20));
             _runner.Battle.StartNextWave();
-            Assert.DoesNotThrow(() => Frames(1f));
-            Assert.That(_views.TryGetEnemy(_runner.Battle.Enemies[0].Id, out _), Is.True);
+            Frames(1f);
+            Assert.That(_views.TryGetEnemy(_runner.Battle.Enemies[0].Id, out EnemyView view), Is.True);
+            Assert.That(view.Kind, Is.EqualTo(kind));
         }
 
         [Test]

@@ -21,12 +21,19 @@ namespace MiniKingdom.EditorTools
         // 해골 색표에서 쓰는 칸(UV)
         static readonly Vector2 BoneWhite = new Vector2(.05f, .46f);
         static readonly Vector2 EyeYellow = new Vector2(.94f, .06f);
+        static readonly Vector2 CrownGold = new Vector2(.3125f, .20f);
+        static readonly Vector2 CrownShade = new Vector2(.3125f, .09f);
+        static readonly Vector2 GemRed = new Vector2(.9375f, .70f);
+
+        // 방패 전사와 왕은 같은 해골 전사 모델이다. 왕은 이 키의 1.7배다.
+        const float WarriorHeight = 0.84f, WarriorModelHeight = 2.30f, KingSize = 1.7f;
 
         /// <summary>부위마다 남길 삼각형 비율. 화면에서 큰 머리와, 줄이면 끊어지는 팔은 많이 남긴다.</summary>
         static float KeepShare(string part)
         {
             if (part == "Skeleton_Minion_Head") return 1f; // 눈구멍이 살아야 해골로 보인다
-            if (part == "Skeleton_Rogue_Head") return 0.28f; // 두건에 거의 가린다
+            if (part == "Skeleton_Rogue_Head" || part == "Skeleton_Warrior_Head") return 0.28f; // 두건과 투구에 거의 가린다
+            if (part == "Crown") return 1f; // 만든 메시라 이미 가볍다
             if (part.Contains("Arm") || part.Contains("Blade") || part.Contains("Head") || part.Contains("Hood")) return 0.55f;
             if (part.Contains("Eyes") || part.Contains("Cape")) return 0.5f;
             return 0.28f;
@@ -38,8 +45,22 @@ namespace MiniKingdom.EditorTools
             ArtImport.Run();
             _models = null;
             // 걷기 동작은 모두 초당 0.35 이하로 느려서 병사의 속도(1.1)에 맞추면 발이 서너 배로 빨리 구른다. 무거운 달리기가 자연스럽다.
-            BuildEnemy(EnemyKind.Minion, "Skeleton_Minion", "Running_B", height: 0.78f, modelHeight: 2.17f);
-            BuildEnemy(EnemyKind.Rogue, "Skeleton_Rogue", "Running_A", height: 0.72f, modelHeight: 2.31f);
+            BuildEnemy(EnemyKind.Minion, "Skeleton_Minion", "Running_B", 0.78f, 2.17f, model => Hold(model, "Skeleton_Blade", "handslot.r", 0.85f));
+            BuildEnemy(EnemyKind.Rogue, "Skeleton_Rogue", "Running_A", 0.72f, 2.31f, model =>
+            {
+                Hold(model, "Skeleton_Blade", "handslot.r", 0.62f);
+                Hold(model, "Skeleton_Blade", "handslot.l", 0.62f);
+            });
+            BuildEnemy(EnemyKind.Shield, "Skeleton_Warrior", "Running_B", WarriorHeight, WarriorModelHeight, model => Hold(model, "Skeleton_Shield_Large_A", "handslot.l", 1f));
+            BuildEnemy(EnemyKind.Mage, "Skeleton_Mage", "Running_B", 0.80f, 2.30f, model => Hold(model, "Skeleton_Staff", "handslot.r", 1f));
+            // 왕은 느려서 걷기 동작이 1배속 가까이에 맞는다. 투구 대신 금관을 쓴다.
+            BuildEnemy(EnemyKind.King, "Skeleton_Warrior", "Walking_B", WarriorHeight * KingSize, WarriorModelHeight, model =>
+            {
+                Object.DestroyImmediate(model.GetComponentsInChildren<Renderer>().First(part => part.name == "Skeleton_Warrior_Helmet").gameObject);
+                Hold(model, "Skeleton_Axe", "handslot.r", 1f);
+                Hold(model, "Skeleton_Shield_Large_B", "handslot.l", 1f);
+                Crown(model);
+            }, barScale: 2.2f);
             BuildArrow();
             BuildBoulder();
             BuildFirePatch();
@@ -54,19 +75,18 @@ namespace MiniKingdom.EditorTools
         public static T Load<T>(string name) where T : Component =>
             AssetDatabase.LoadAssetAtPath<GameObject>($"{Dir}/{name}.prefab").GetComponent<T>();
 
-        // 그림이 있는 적만. 방패 전사, 마법사, 왕은 그림이 생기면 더한다.
         public static EnemyView[] Enemies() =>
-            new[] { EnemyKind.Minion, EnemyKind.Rogue }.Select(kind => Load<EnemyView>("Enemy_" + kind)).ToArray();
+            Enum.GetValues(typeof(EnemyKind)).Cast<EnemyKind>().Select(kind => Load<EnemyView>("Enemy_" + kind)).ToArray();
 
         public static ProjectileView[] Projectiles() => new[] { Load<ProjectileView>("Arrow"), Load<ProjectileView>("Boulder") };
 
-        // 그림이 있는 타워만. 마법, 서리, 금광은 그림이 생기면 더한다.
+        /// <summary>모든 타워의 모든 단계. 카드 순서(<see cref="TowerCatalog.Kinds"/>), 단계 순서다.</summary>
         public static TowerView[] Towers() =>
-            (from kind in new[] { TowerKind.Archer, TowerKind.Catapult } from tier in Enum.GetNames(typeof(Tier)) select Load<TowerView>($"Towers/{kind}_{tier}")).ToArray();
+            (from kind in TowerCatalog.Kinds from tier in Enum.GetNames(typeof(Tier)) select Load<TowerView>($"Towers/{kind}_{tier}")).ToArray();
 
         // ---- 적 ----
 
-        static void BuildEnemy(EnemyKind kind, string modelName, string moveClip, float height, float modelHeight)
+        static void BuildEnemy(EnemyKind kind, string modelName, string moveClip, float height, float modelHeight, Action<GameObject> equip, float barScale = 1f)
         {
             string modelPath = ModelPath(modelName);
             AnimationClip move = Clip(modelPath, moveClip), idle = Clip(modelPath, "Idle_Combat"), death = Clip(modelPath, "Death_C_Skeletons");
@@ -76,12 +96,7 @@ namespace MiniKingdom.EditorTools
             float stride = MeasureStride(model, move) * scale;
             Object.DestroyImmediate(model); // 동작을 재느라 자세가 바뀌었으므로 새로 만든다
             model = Spawn(modelName, null);
-            if (kind == EnemyKind.Minion) Hold(model, "Skeleton_Blade", "handslot.r", 0.85f);
-            else
-            {
-                Hold(model, "Skeleton_Blade", "handslot.r", 0.62f);
-                Hold(model, "Skeleton_Blade", "handslot.l", 0.62f);
-            }
+            equip(model);
             var recolored = new List<Mesh>();
             foreach (Renderer eyes in model.GetComponentsInChildren<Renderer>().Where(r => r.name.EndsWith("_Eyes")))
                 recolored.AddRange(MeshBaker.Recolor(eyes.gameObject, _ => EyeYellow)); // 눈도 같은 재질로 그린다
@@ -112,7 +127,7 @@ namespace MiniKingdom.EditorTools
             model.transform.localScale = Vector3.one * scale;
             Assign(root.AddComponent<EnemyView>(), ("_kind", kind), ("_model", model.transform), ("_animator", animator), ("_renderer", skin),
                 ("_material", skin.sharedMaterial), ("_flashMaterial", ArtImport.LoadMaterial("EnemyFlash")),
-                ("_strideSpeed", stride), ("_height", height), ("_deathClipSeconds", death.length));
+                ("_strideSpeed", stride), ("_height", height), ("_barScale", barScale), ("_deathClipSeconds", death.length));
             SavePrefab(root);
             Debug.Log($"[MK] Enemy_{kind}: 꼭짓점 {mesh.vertexCount}, 삼각형 {mesh.triangles.Length / 3}, 뼈 {bones.Length}, 1배속 걸음 {stride:0.00}/초");
         }
@@ -152,6 +167,39 @@ namespace MiniKingdom.EditorTools
             Transform hand = model.GetComponentsInChildren<Transform>().First(t => t.name == slot);
             GameObject held = Spawn(item, hand);
             held.transform.localScale *= size;
+        }
+
+        /// <summary>왕의 금관. 머리뼈에 붙여 피부 메시에 함께 굽는다. 테 위로 뾰족한 날 다섯 개와 앞의 붉은 보석.</summary>
+        static void Crown(GameObject model)
+        {
+            Transform head = model.GetComponentsInChildren<Transform>().First(t => t.name == "head");
+            var b = new BoardGeometry.MeshBuffer();
+            const int points = 5;
+            const float r = 0.36f, band = 0.16f;
+            BoardGeometry.Lathe(b, new[]
+            {
+                new BoardGeometry.Ring(0f, r, CrownShade), new BoardGeometry.Ring(0.03f, r + 0.03f, CrownGold),
+                new BoardGeometry.Ring(band, r + 0.02f, CrownGold), new BoardGeometry.Ring(band, r - 0.03f, CrownShade), new BoardGeometry.Ring(0f, r - 0.04f, CrownShade),
+            }, points * 2);
+            for (int i = 0; i < points; i++)
+            {
+                // 테의 바깥 면에 붙은 세모 날. 앞뒤 두 면이라 어느 쪽에서도 보인다.
+                float a0 = (i - 0.5f) * 2f * Mathf.PI / points, a1 = (i + 0.5f) * 2f * Mathf.PI / points, mid = i * 2f * Mathf.PI / points;
+                Vector3 Rim(float angle, float y, float radius) => new Vector3(Mathf.Cos(angle) * radius, y, Mathf.Sin(angle) * radius);
+                Vector3 left = Rim(a0 + 0.12f, band, r + 0.02f), right = Rim(a1 - 0.12f, band, r + 0.02f), tip = Rim(mid, band + 0.22f, r + 0.05f);
+                Vector3 inLeft = Rim(a0 + 0.12f, band, r - 0.03f), inRight = Rim(a1 - 0.12f, band, r - 0.03f), inTip = Rim(mid, band + 0.22f, r);
+                b.Triangle(left, tip, right, CrownGold);
+                b.Triangle(inRight, inTip, inLeft, CrownShade);
+                b.Quad(left, inLeft, inTip, tip, CrownGold, CrownGold, CrownGold, CrownGold);
+                b.Quad(right, tip, inTip, inRight, CrownShade, CrownShade, CrownShade, CrownShade);
+                b.Outward(GemRed, Rim(mid, band + 0.21f, r + 0.07f), Rim(mid - 0.05f, band + 0.17f, r + 0.07f), Rim(mid, band + 0.13f, r + 0.07f), Rim(mid + 0.05f, band + 0.17f, r + 0.07f));
+            }
+            // 머리뼈 기준 위치는 모델에 따라 다르므로 머리 꼭대기에 맞춘다.
+            Renderer skull = model.GetComponentsInChildren<Renderer>().First(part => part.name.EndsWith("_Head"));
+            GameObject crown = Show(head, "Crown", b.ToMesh("crown"), "Skeleton", Vector3.zero, Quaternion.identity, Vector3.one);
+            crown.transform.position = new Vector3(head.position.x, skull.bounds.max.y - 0.22f, head.position.z);
+            crown.transform.rotation = model.transform.rotation * Quaternion.Euler(0f, 90f, 0f);
+            crown.transform.localScale = Vector3.one * (skull.bounds.size.x / (2f * r) * 0.62f) / head.lossyScale.x;
         }
 
         // 피부가 쓰는 뼈와 그 윗뼈만 남긴다. 조종용 뼈까지 움직이지 않게 해 계산을 줄인다.

@@ -91,7 +91,8 @@ namespace MiniKingdom.EditorTools
                 : AudioFiles(SfxDir).Where(p => Path.GetFileName(p).StartsWith(sfx + "_", StringComparison.Ordinal)).Select(Clip).ToArray(),
             Volume = Volume(sfx),
             // 자주 나는 소리만 조금씩 다르게 낸다.
-            PitchSpread = sfx == Sfx.ArrowFire || sfx == Sfx.ArrowHit ? 0.08f : sfx == Sfx.CatapultFire || sfx == Sfx.FireBurn ? 0.05f : 0f,
+            PitchSpread = sfx == Sfx.ArrowFire || sfx == Sfx.ArrowHit ? 0.08f
+                : sfx == Sfx.CatapultFire || sfx == Sfx.FireBurn || sfx == Sfx.MagicFire || sfx == Sfx.MagicHit ? 0.05f : 0f,
         };
 
         // 파일은 낼 수 있는 만큼 크게 만들어 두었다. tools/audio/bake.py가 적어 준 크기에서 아래 목표(dB)까지 낮춘 배율이다.
@@ -114,6 +115,16 @@ namespace MiniKingdom.EditorTools
                 case Sfx.WaveStart: return 0.58f;    // -18
                 case Sfx.Leak: return 0.92f;         // -16
                 case Sfx.Win: return 0.80f;
+                case Sfx.MagicFire: return 0.16f;    // -31
+                case Sfx.MagicHit: return 0.15f;     // -30
+                case Sfx.ChainZap: return 0.26f;     // -30
+                case Sfx.BeamLoop: return 0.24f;     // -32, 이어지는 소리라 작게
+                case Sfx.FrostPulse: return 0.20f;   // -28
+                case Sfx.Freeze: return 0.41f;       // -27
+                case Sfx.MineCoins: return 1f;       // -25, 원본이 작아 더 키울 수 없다
+                case Sfx.Revive: return 0.33f;       // -25
+                case Sfx.KingRoar: return 1f;        // -21
+                case Sfx.KingSummon: return 0.39f;   // -18
                 default: return 1f;                  // Lose: 낮은 음이라 작게 들린다
             }
         }

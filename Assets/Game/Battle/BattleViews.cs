@@ -172,14 +172,14 @@ namespace MiniKingdom.Game
                 if (!enemy.Alive) continue; // 곧 올 죽음 알림이 쓰러뜨린다
                 if (!known)
                 {
-                    view = PoolFor(enemy.Def.Kind).Get();
+                    view = _enemyPools[enemy.Def.Kind].Get();
                     view.Show(enemy, path);
                     _enemies.Add(enemy.Id, view);
                 }
                 if (finished) view.Stand(timeScale, elapsed);
                 else view.Follow(enemy, timeScale, elapsed);
                 if (enemy.Hp < enemy.Def.Hp)
-                    _bars.Add(view.transform.position + Vector3.up * (view.Height + BarGap), enemy.Hp / enemy.Def.Hp);
+                    _bars.Add(view.transform.position + Vector3.up * (view.Height + BarGap), enemy.Hp / enemy.Def.Hp, view.BarScale);
             }
             _bars.End();
             _enemies.EndRound();
@@ -325,11 +325,6 @@ namespace MiniKingdom.Game
             _projectiles = new ViewSet<int, ProjectileView>(view => _projectilePools[view.Kind].Release(view));
             _fires = new ViewSet<FirePatch, FireView>(_firePool.Release);
         }
-
-        // TODO(Task 9): 방패 전사, 마법사, 왕의 프리팹이 생기면 지운다. 그때까지는 병사 모습을 빌려 쓴다.
-        // 돌려놓을 때는 view.Kind(병사)를 따르므로 병사 풀로 돌아간다.
-        ViewPool<EnemyView> PoolFor(EnemyKind kind) =>
-            _enemyPools.TryGetValue(kind, out ViewPool<EnemyView> pool) ? pool : _enemyPools[EnemyKind.Minion];
 
         void ReleaseTower(TowerView view) => _towerPools[(view.Kind, view.Tier)].Release(view);
 

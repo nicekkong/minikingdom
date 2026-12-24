@@ -48,6 +48,11 @@ namespace MiniKingdom.EditorTools
             Material flame = EnsureMaterial("Flame", "Universal Render Pipeline/Unlit");
             flame.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(SkeletonTexture));
             flame.SetColor("_BaseColor", new Color(1.2f, 1.08f, 1f));
+            // 서리 탑의 얼음과 마법 탑의 수정. 색표의 색이 조금 스스로 빛나 Bloom에 번지되, 면의 명암은 남긴다.
+            Glowing(EnsureLit("CrystalGlow", SkeletonTexture, 0.55f), Color.white * 0.45f);
+            // 해골 색표에는 진한 보라가 없어서, 흰-회색 칸에 보라를 곱한다.
+            Material arcane = Glowing(EnsureLit("ArcaneGlow", SkeletonTexture, 0.55f), new Color(.55f, .22f, .95f) * 0.9f);
+            arcane.SetColor("_BaseColor", new Color(.72f, .45f, 1f));
             Material adventurer = EnsureLit("Adventurer", RogueTexture);
             for (int i = 0; i < GrassTints.Length; i++)
                 EnsureLit($"Grass_{i + 1}", MedievalTexture).SetColor("_BaseColor", GrassTints[i]);
@@ -137,6 +142,15 @@ namespace MiniKingdom.EditorTools
             material.SetShaderPassEnabled("ShadowCaster", false);
             material.renderQueue = queue;
             material.SetFloat("_QueueOffset", queue - (int)RenderQueue.Transparent);
+            return material;
+        }
+
+        static Material Glowing(Material material, Color emission)
+        {
+            material.EnableKeyword("_EMISSION");
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            material.SetTexture("_EmissionMap", material.GetTexture("_BaseMap"));
+            material.SetColor("_EmissionColor", emission);
             return material;
         }
 

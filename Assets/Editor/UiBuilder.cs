@@ -242,7 +242,7 @@ namespace MiniKingdom.EditorTools
                 ("_root", (RectTransform)root.transform), ("_safeArea", safe), ("_panel", panel), ("_title", title), ("_pips", pips),
                 ("_single", single), ("_branchA", branchA), ("_branchB", branchB), ("_priority", priority), ("_priorityText", priorityText),
                 ("_priorityIcon", priorityIcon), ("_priorityIcons", icons), ("_sell", sell), ("_refund", refund),
-                ("_portraits", new[] { TowerKind.Archer, TowerKind.Catapult }.SelectMany(k => Enum.GetValues(typeof(Tier)).Cast<Tier>().Select(t => Portrait(k, t))).ToArray()));
+                ("_portraits", TowerCatalog.Kinds.SelectMany(k => Enum.GetValues(typeof(Tier)).Cast<Tier>().Select(t => Portrait(k, t))).ToArray()));
             panel.gameObject.SetActive(false);
         }
 
