@@ -169,13 +169,17 @@ namespace MiniKingdom.Core
         }
 
         /// <summary>적에게 피해를 준다. 목록은 건드리지 않으므로 Enemies를 순회하며 불러도 안전하다(죽은 적은 다음 정리 단계에서 빠진다).</summary>
-        public void Damage(Enemy e, float amount)
+        public void Damage(Enemy e, float amount) => Damage(e, amount, DamageType.Physical);
+
+        /// <summary>물리 피해는 적의 갑옷만큼 줄어든다.</summary>
+        public void Damage(Enemy e, float amount, DamageType type)
         {
-            if (State == BattleState.Won || State == BattleState.Lost) return;
+            if (e == null || State == BattleState.Won || State == BattleState.Lost) return;
+            if (type == DamageType.Physical) amount *= 1f - e.Def.Armor;
             Hit(e, amount, true);
         }
 
-        // direct가 거짓이면 불 피해다. EnemyHit는 바로 올리지 않고 모아 두었다가 FlushBurn에서 올린다.
+        // direct가 거짓이면 불 피해다(갑옷을 무시한다). EnemyHit는 바로 올리지 않고 모아 두었다가 FlushBurn에서 올린다.
         void Hit(Enemy e, float amount, bool direct)
         {
             if (e == null || !e.Alive) return;

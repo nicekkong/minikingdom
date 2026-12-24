@@ -5,6 +5,9 @@ namespace MiniKingdom.Core
     {
         public int Id { get; }
         public TowerKind Kind { get; }
+        /// <summary>쏜 순간의 공격 방식과 피해 종류.</summary>
+        public AttackStyle Style { get; }
+        public DamageType DamageType { get; }
         /// <summary>쏜 타워. 이미 팔렸을 수 있다.</summary>
         public int TowerId { get; }
         /// <summary>화살이 쫓는 적. 땅을 겨누는 돌은 null.</summary>
@@ -26,11 +29,13 @@ namespace MiniKingdom.Core
         internal float FireTime;
         internal float Elapsed; // 돌이 난 시간
 
-        internal Projectile(int id, int towerId, TowerKind kind, Vec2 from, Vec2 to)
+        internal Projectile(int id, int towerId, TowerKind kind, Tier tier, Vec2 from, Vec2 to)
         {
             Id = id;
             TowerId = towerId;
             Kind = kind;
+            Style = TowerCatalog.Style(kind, tier);
+            DamageType = TowerCatalog.DamageOf(kind);
             From = from;
             To = to;
         }

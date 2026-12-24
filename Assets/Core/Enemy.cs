@@ -10,14 +10,21 @@ namespace MiniKingdom.Core
         public readonly float Speed;
         public readonly int Reward;
         public readonly int LeakDamage;
+        /// <summary>물리 피해를 줄이는 비율 0~1.</summary>
+        public readonly float Armor;
+        /// <summary>기절과 얼림 시간을 줄이는 비율 0~1.</summary>
+        public readonly float ControlResist;
 
-        public EnemyDef(EnemyKind kind, float hp, float speed, int reward, int leakDamage)
+        public EnemyDef(EnemyKind kind, float hp, float speed, int reward, int leakDamage,
+            float armor = 0f, float controlResist = 0f)
         {
             Kind = kind;
             Hp = hp;
             Speed = speed;
             Reward = reward;
             LeakDamage = leakDamage;
+            Armor = armor;
+            ControlResist = controlResist;
         }
     }
 

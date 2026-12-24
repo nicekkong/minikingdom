@@ -16,6 +16,7 @@ namespace MiniKingdom.Game
         [Tooltip("화살 뒤로 늘어지는 꼬리. 길이 1인 모양이다(화살에만 있다)")]
         [SerializeField] Transform _tail;
 
+        AttackStyle _style;
         Vector3 _startOffset;
         float _startHeight;
         float _startDistance;
@@ -42,9 +43,10 @@ namespace MiniKingdom.Game
             _startDistance = Mathf.Max(0.01f, Vector3.Distance(at, Ground(projectile.To)));
             _spin = 0f;
             Landed = false;
+            _style = projectile.Style;
             transform.position = muzzle;
             _model.localRotation = Quaternion.identity;
-            if (_kind == TowerKind.Archer)
+            if (_style == AttackStyle.Arrow)
             {
                 _tail.localScale = new Vector3(1f, 1f, 0f);
                 return;
@@ -69,7 +71,7 @@ namespace MiniKingdom.Game
         /// <summary>전투 계산이 끝난 뒤 남은 길을 스스로 마저 날아간다.</summary>
         public void Coast(float deltaTime)
         {
-            if (_kind == TowerKind.Archer)
+            if (_style == AttackStyle.Arrow)
             {
                 _ground = Vector3.MoveTowards(_ground, _goal, TowerCatalog.ArrowSpeed * deltaTime);
                 Landed = _ground == _goal;
@@ -86,9 +88,9 @@ namespace MiniKingdom.Game
 
         void Move(float deltaTime)
         {
-            float t = _kind == TowerKind.Archer ? Mathf.Clamp01(1f - Vector3.Distance(_ground, _goal) / _startDistance) : _flown;
+            float t = _style == AttackStyle.Arrow ? Mathf.Clamp01(1f - Vector3.Distance(_ground, _goal) / _startDistance) : _flown;
             Vector3 next = _ground + _startOffset * (1f - t) + _targetOffset * t;
-            next.y = _kind == TowerKind.Archer
+            next.y = _style == AttackStyle.Arrow
                 ? Mathf.Lerp(_startHeight, ChestHeight, t)
                 : Mathf.Lerp(_startHeight, 0.1f, t) + 4f * _arc * t * (1f - t);
 
@@ -97,7 +99,7 @@ namespace MiniKingdom.Game
             else if (t <= 0f) transform.rotation = Quaternion.LookRotation(_goal + Vector3.up * ChestHeight - next);
             transform.position = next;
 
-            if (_kind == TowerKind.Archer)
+            if (_style == AttackStyle.Arrow)
             {
                 // 쏜 자리보다 뒤로는 늘어지지 않는다.
                 _tail.localScale = new Vector3(1f, 1f, Mathf.Min(TailLength, _tail.localScale.z + moved.magnitude));

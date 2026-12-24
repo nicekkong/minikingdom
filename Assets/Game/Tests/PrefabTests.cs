@@ -13,8 +13,9 @@ namespace MiniKingdom.Game.Tests
     {
         static readonly string[] Names = { "Enemy_Minion", "Enemy_Rogue", "Arrow", "Boulder", "FirePatch", "BoneBurst" };
 
+        // 그림이 있는 타워만. 마법, 서리, 금광은 그림이 생기면 더한다.
         static IEnumerable<(TowerKind kind, Tier tier)> Towers() =>
-            from TowerKind kind in Enum.GetValues(typeof(TowerKind)) from Tier tier in Enum.GetValues(typeof(Tier)) select (kind, tier);
+            from kind in new[] { TowerKind.Archer, TowerKind.Catapult } from Tier tier in Enum.GetValues(typeof(Tier)) select (kind, tier);
 
         static GameObject Load(string name)
         {

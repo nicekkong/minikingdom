@@ -3,7 +3,14 @@ using System.Collections.Generic;
 
 namespace MiniKingdom.Core
 {
-    public enum TowerKind { Archer, Catapult }
+    /// <summary>순서는 저장 형식이 쓰므로 바꾸지 않는다.</summary>
+    public enum TowerKind { Archer, Catapult, Magic, Frost, Mine }
+
+    /// <summary>공격이 적에게 닿는 방식. None은 공격하지 않는다.</summary>
+    public enum AttackStyle { Arrow, Boulder, Bolt, Beam, Pulse, None }
+
+    /// <summary>갑옷은 물리 피해만 줄인다.</summary>
+    public enum DamageType { Physical, Magic }
 
     public enum Tier { Base, Reinforced, BranchA, BranchB, FinalA, FinalB }
 
@@ -22,9 +29,31 @@ namespace MiniKingdom.Core
         public readonly float FireTime;
         /// <summary>한 번 공격에 쏘는 화살 수. 1이면 단발.</summary>
         public readonly int Burst;
+        /// <summary>번개가 튀는 수.</summary>
+        public readonly int Chain;
+        public readonly float ChainRange;
+        /// <summary>튈 때마다 피해에 곱하는 값.</summary>
+        public readonly float ChainFalloff;
+        /// <summary>광선 배율이 초당 늘어나는 양.</summary>
+        public readonly float BeamRamp;
+        public readonly float BeamMax;
+        /// <summary>적의 속도를 줄이는 비율 0~1.</summary>
+        public readonly float Slow;
+        public readonly float SlowTime;
+        public readonly float FreezeEvery;
+        public readonly float FreezeTime;
+        /// <summary>느려진 적이 더 받는 피해 비율.</summary>
+        public readonly float Vulnerable;
+        /// <summary>웨이브마다 버는 금화.</summary>
+        public readonly int Income;
+        /// <summary>사거리 안에서 쓰러진 적에게 더 받는 금화.</summary>
+        public readonly int Bounty;
 
         public TowerStats(float range, float damage, float interval, float minRange = 0f, float splash = 0f,
-            float stun = 0f, float fireDps = 0f, float fireTime = 0f, int burst = 1)
+            float stun = 0f, float fireDps = 0f, float fireTime = 0f, int burst = 1,
+            int chain = 0, float chainRange = 0f, float chainFalloff = 1f, float beamRamp = 0f, float beamMax = 0f,
+            float slow = 0f, float slowTime = 0f, float freezeEvery = 0f, float freezeTime = 0f, float vulnerable = 0f,
+            int income = 0, int bounty = 0)
         {
             Range = range;
             MinRange = minRange;
@@ -35,6 +64,18 @@ namespace MiniKingdom.Core
             FireDps = fireDps;
             FireTime = fireTime;
             Burst = burst;
+            Chain = chain;
+            ChainRange = chainRange;
+            ChainFalloff = chainFalloff;
+            BeamRamp = beamRamp;
+            BeamMax = beamMax;
+            Slow = slow;
+            SlowTime = slowTime;
+            FreezeEvery = freezeEvery;
+            FreezeTime = freezeTime;
+            Vulnerable = vulnerable;
+            Income = income;
+            Bounty = bounty;
         }
     }
 
@@ -71,10 +112,40 @@ namespace MiniKingdom.Core
             new TowerStats(range: 4.8f, damage: 45f, interval: 2.1f, minRange: CatapultMinRange, splash: 1.6f, fireDps: 28f, fireTime: 4f),
         };
 
-        public static TowerStats Stats(TowerKind kind, Tier tier) => Table(kind)[Index(tier)];
+        /// <summary>모든 타워, 카드 순서.</summary>
+        public static readonly IReadOnlyList<TowerKind> Kinds =
+            new[] { TowerKind.Archer, TowerKind.Catapult, TowerKind.Magic, TowerKind.Frost, TowerKind.Mine };
 
-        public static int Cost(TowerKind kind, Tier tier) =>
-            (kind == TowerKind.Archer ? ArcherCost : CatapultCost)[Index(tier)];
+        /// <summary>수치표가 아직 없는 타워는 null.</summary>
+        public static TowerStats Stats(TowerKind kind, Tier tier)
+        {
+            int i = Index(tier);
+            return Table(kind)?[i];
+        }
+
+        /// <summary>수치표가 아직 없는 타워는 0.</summary>
+        public static int Cost(TowerKind kind, Tier tier)
+        {
+            int i = Index(tier);
+            switch (kind)
+            {
+                case TowerKind.Archer: return ArcherCost[i];
+                case TowerKind.Catapult: return CatapultCost[i];
+                default: return 0;
+            }
+        }
+
+        public static AttackStyle Style(TowerKind kind, Tier tier)
+        {
+            switch (kind)
+            {
+                case TowerKind.Archer: return AttackStyle.Arrow;
+                case TowerKind.Catapult: return AttackStyle.Boulder;
+                default: return AttackStyle.None;
+            }
+        }
+
+        public static DamageType DamageOf(TowerKind kind) => DamageType.Physical;
 
         static readonly Tier[] None = new Tier[0];
         static readonly Tier[] ToReinforced = { Tier.Reinforced };
@@ -95,7 +166,15 @@ namespace MiniKingdom.Core
             }
         }
 
-        static TowerStats[] Table(TowerKind kind) => kind == TowerKind.Archer ? Archer : Catapult;
+        static TowerStats[] Table(TowerKind kind)
+        {
+            switch (kind)
+            {
+                case TowerKind.Archer: return Archer;
+                case TowerKind.Catapult: return Catapult;
+                default: return null;
+            }
+        }
 
         static int Index(Tier tier)
         {

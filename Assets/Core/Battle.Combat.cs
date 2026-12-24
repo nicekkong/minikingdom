@@ -91,16 +91,16 @@ namespace MiniKingdom.Core
         {
             TowerStats s = t.Stats;
             Projectile p;
-            if (t.Kind == TowerKind.Archer)
+            if (TowerCatalog.Style(t.Kind, t.Tier) == AttackStyle.Arrow)
             {
-                p = new Projectile(_nextProjectileId++, t.Id, t.Kind, t.Position, PositionOf(target)) { Target = target };
+                p = new Projectile(_nextProjectileId++, t.Id, t.Kind, t.Tier, t.Position, PositionOf(target)) { Target = target };
             }
             else
             {
                 // 돌이 떨어질 때까지 적이 걸을 곳을 겨눈다. 멈춰 있는 동안은 걷지 않는다.
                 float walking = Math.Max(0f, TowerCatalog.BoulderFlightTime - target.StunLeft);
                 Vec2 aim = _config.Map.Path.PointAt(target.Distance + target.Def.Speed * walking);
-                p = new Projectile(_nextProjectileId++, t.Id, t.Kind, t.Position, aim);
+                p = new Projectile(_nextProjectileId++, t.Id, t.Kind, t.Tier, t.Position, aim);
             }
             p.Damage = s.Damage;
             p.Splash = s.Splash;
@@ -117,7 +117,7 @@ namespace MiniKingdom.Core
             for (int i = 0; i < _projectiles.Count; i++)
             {
                 Projectile p = _projectiles[i];
-                bool flying = p.Kind == TowerKind.Archer ? StepArrow(p, dt) : StepBoulder(p, dt);
+                bool flying = p.Style == AttackStyle.Arrow ? StepArrow(p, dt) : StepBoulder(p, dt);
                 if (flying) _projectiles[keep++] = p;
             }
             _projectiles.RemoveRange(keep, _projectiles.Count - keep);
@@ -136,7 +136,7 @@ namespace MiniKingdom.Core
             if (step >= remaining)
             {
                 Raise(BattleEventType.ProjectileImpact, p.Id, goal, 0f);
-                Damage(target, p.Damage);
+                Damage(target, p.Damage, p.DamageType);
                 return false;
             }
             p.From = current;
@@ -165,7 +165,7 @@ namespace MiniKingdom.Core
             {
                 Enemy e = _enemies[i];
                 if (!e.Alive || Vec2.Distance(PositionOf(e), p.To) > p.Splash + RangeEpsilon) continue;
-                Damage(e, p.Damage);
+                Damage(e, p.Damage, p.DamageType);
                 if (e.Alive) e.StunLeft = Math.Max(e.StunLeft, p.Stun);
             }
             if (p.FireDps > 0f && p.FireTime > 0f)

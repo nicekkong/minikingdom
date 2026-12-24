@@ -177,7 +177,7 @@ namespace MiniKingdom.Game
                     _sound.Play(Sfx.Sell, at);
                     break;
                 case BattleEventType.TowerFired:
-                    _sound.Play(_views.TryGetTower(e.Id, out TowerView tower) && tower.Kind == TowerKind.Catapult ? Sfx.CatapultFire : Sfx.ArrowFire, at);
+                    _sound.Play(_views.TryGetTower(e.Id, out TowerView tower) && TowerCatalog.Style(tower.Kind, tower.Tier) == AttackStyle.Boulder ? Sfx.CatapultFire : Sfx.ArrowFire, at);
                     break;
                 case BattleEventType.ProjectileImpact:
                     if (e.Amount <= 0f) _arrowLanded = true; // 맞은 적은 바로 다음 알림에 온다

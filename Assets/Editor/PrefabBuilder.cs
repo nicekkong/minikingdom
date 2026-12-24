@@ -59,8 +59,9 @@ namespace MiniKingdom.EditorTools
 
         public static ProjectileView[] Projectiles() => new[] { Load<ProjectileView>("Arrow"), Load<ProjectileView>("Boulder") };
 
+        // 그림이 있는 타워만. 마법, 서리, 금광은 그림이 생기면 더한다.
         public static TowerView[] Towers() =>
-            (from kind in Enum.GetNames(typeof(TowerKind)) from tier in Enum.GetNames(typeof(Tier)) select Load<TowerView>($"Towers/{kind}_{tier}")).ToArray();
+            (from kind in new[] { TowerKind.Archer, TowerKind.Catapult } from tier in Enum.GetNames(typeof(Tier)) select Load<TowerView>($"Towers/{kind}_{tier}")).ToArray();
 
         // ---- 적 ----
 
