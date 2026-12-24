@@ -21,6 +21,7 @@ namespace MiniKingdom.Core
         internal float Cooldown;   // 다음 공격까지 남은 시간(0 이하면 쏠 수 있다)
         internal int BurstLeft;    // 이번 연발에서 아직 안 쏜 화살 수
         internal float BurstTimer; // 다음 연발 화살까지 남은 시간
+        internal float SinceFreeze = float.PositiveInfinity; // 마지막 얼림 뒤 지난 시간(첫 파동은 바로 얼린다)
         internal float BeamTime;   // 지금 대상을 계속 쏜 시간
         internal float BeamAccum;  // 아직 BeamTick으로 알리지 않은 광선 피해
         internal float BeamClock;  // 마지막 알림 뒤 광선을 쏜 시간

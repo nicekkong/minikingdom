@@ -37,8 +37,15 @@ namespace MiniKingdom.Core
         /// <summary>길을 따라 걸은 거리.</summary>
         public float Distance { get; internal set; }
         public float StunLeft { get; internal set; }
+        /// <summary>얼어 있는 남은 시간. 그동안은 StunLeft도 함께 간다(화면이 얼음을 씌우는 데 쓴다).</summary>
+        public float FrozenLeft { get; internal set; }
+        /// <summary>지금 받는 감속 비율 0~1. 느려지지 않았으면 0.</summary>
+        public float Slow { get; internal set; }
+        public float SlowLeft { get; internal set; }
         public bool Alive { get; internal set; }
 
+        internal float Vulnerable;     // 한파로 더 받는 피해 비율
+        internal float VulnerableLeft; // 한파 감속이 남은 시간(다른 감속은 늘리지 않는다)
         internal float BurnAccum; // 아직 EnemyHit로 알리지 않은 불 피해
         internal float BurnClock; // 마지막 알림 뒤 불에 탄 시간
 

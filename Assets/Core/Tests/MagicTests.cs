@@ -240,5 +240,55 @@ namespace MiniKingdom.Core.Tests
             Assert.GreaterOrEqual(ev[tick].Amount, hp);
             Assert.IsNull(t.BeamTargetId);
         }
+
+        [Test]
+        public void Beam_reports_the_rest_when_something_else_finishes_the_target()
+        {
+            var b = Wave(1000f, 0f, Minions(1));
+            Ticks(b, 200);
+            Tower beam = Place(b, Tier.BranchB, Beside5);
+            Ticks(b, 5);
+            Assert.IsTrue(b.TryPlace(TowerKind.Archer, new Vec2(5, -2), out Tower archer));
+            Ticks(b, 1);
+            Assert.AreEqual(1, b.Projectiles.Count);
+            Enemy e = b.Enemies[0];
+            e.Hp = archer.Stats.Damage; // 광선이 조금 깎은 뒤 화살이 끝낸다.
+
+            var ev = new List<BattleEvent>();
+            b.DrainEvents(ev);
+            for (int i = 0; i < 60 && e.Alive; i++)
+            {
+                ev.Clear();
+                Ticks(b, 1, ev);
+            }
+
+            Assert.IsFalse(e.Alive);
+            Assert.IsNull(beam.BeamTargetId);
+            int hit = ev.FindIndex(x => x.Type == BattleEventType.EnemyHit);
+            int tick = ev.FindIndex(x => x.Type == BattleEventType.BeamTick);
+            int died = ev.FindIndex(x => x.Type == BattleEventType.EnemyDied);
+            Assert.Greater(hit, -1, "화살이 끝냈다");
+            Assert.That(tick, Is.InRange(0, died - 1));
+            Assert.AreEqual(1, Count(ev, BattleEventType.BeamTick));
+        }
+
+        [Test]
+        public void Beam_keeps_its_target_while_alive_and_in_range()
+        {
+            var b = Wave(1000f, 0f, Minions(2));
+            Ticks(b, 200);
+            Enemy first = b.Enemies[0], second = b.Enemies[1];
+            b.Damage(second, 100f);
+            Tower t = Place(b, Tier.BranchB, Beside5);
+            t.Priority = TargetPriority.Strongest;
+            Ticks(b, 1);
+            Assert.AreEqual(first.Id, t.BeamTargetId);
+
+            b.Damage(first, 500f);
+            Assert.Greater(second.Hp, first.Hp);
+            Ticks(b, 60);
+            Assert.AreEqual(first.Id, t.BeamTargetId);
+            Assert.Greater(t.BeamPower, 1f);
+        }
     }
 }

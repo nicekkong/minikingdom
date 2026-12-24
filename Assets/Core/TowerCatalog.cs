@@ -93,6 +93,8 @@ namespace MiniKingdom.Core
         static readonly int[] CatapultCost = { 150, 110, 190, 180, 320, 300 };
         static readonly int[] MagicCost = { 120, 100, 180, 180, 300, 300 };
 
+        static readonly int[] FrostCost = { 110, 90, 170, 160, 280, 260 };
+
         // Tier enum 순서: Base, Reinforced, BranchA, BranchB, FinalA, FinalB
         static readonly TowerStats[] Archer =
         {
@@ -124,6 +126,16 @@ namespace MiniKingdom.Core
             new TowerStats(range: 4.0f, damage: 34f, interval: 0f, beamRamp: 0.6f, beamMax: 4f),
         };
 
+        static readonly TowerStats[] Frost =
+        {
+            new TowerStats(range: 2.6f, damage: 2f, interval: 1.0f, slow: 0.35f, slowTime: 1.5f),
+            new TowerStats(range: 3.0f, damage: 3f, interval: 1.0f, slow: 0.45f, slowTime: 1.5f),
+            new TowerStats(range: 3.0f, damage: 3f, interval: 1.0f, slow: 0.45f, slowTime: 1.5f, freezeEvery: 4f, freezeTime: 0.8f),
+            new TowerStats(range: 3.0f, damage: 3f, interval: 1.0f, slow: 0.45f, slowTime: 1.5f, vulnerable: 0.2f),
+            new TowerStats(range: 3.3f, damage: 4f, interval: 1.0f, slow: 0.5f, slowTime: 1.5f, freezeEvery: 3f, freezeTime: 1.2f),
+            new TowerStats(range: 3.3f, damage: 4f, interval: 1.0f, slow: 0.5f, slowTime: 1.5f, vulnerable: 0.4f),
+        };
+
         /// <summary>모든 타워, 카드 순서.</summary>
         public static readonly IReadOnlyList<TowerKind> Kinds =
             new[] { TowerKind.Archer, TowerKind.Catapult, TowerKind.Magic, TowerKind.Frost, TowerKind.Mine };
@@ -144,6 +156,7 @@ namespace MiniKingdom.Core
                 case TowerKind.Archer: return ArcherCost[i];
                 case TowerKind.Catapult: return CatapultCost[i];
                 case TowerKind.Magic: return MagicCost[i];
+                case TowerKind.Frost: return FrostCost[i];
                 default: return 0;
             }
         }
@@ -156,12 +169,13 @@ namespace MiniKingdom.Core
                 case TowerKind.Catapult: return AttackStyle.Boulder;
                 case TowerKind.Magic:
                     return tier == Tier.BranchB || tier == Tier.FinalB ? AttackStyle.Beam : AttackStyle.Bolt;
+                case TowerKind.Frost: return AttackStyle.Pulse;
                 default: return AttackStyle.None;
             }
         }
 
         public static DamageType DamageOf(TowerKind kind) =>
-            kind == TowerKind.Magic ? DamageType.Magic : DamageType.Physical;
+            kind == TowerKind.Magic || kind == TowerKind.Frost ? DamageType.Magic : DamageType.Physical;
 
         static readonly Tier[] None = new Tier[0];
         static readonly Tier[] ToReinforced = { Tier.Reinforced };
@@ -189,6 +203,7 @@ namespace MiniKingdom.Core
                 case TowerKind.Archer: return Archer;
                 case TowerKind.Catapult: return Catapult;
                 case TowerKind.Magic: return Magic;
+                case TowerKind.Frost: return Frost;
                 default: return null;
             }
         }

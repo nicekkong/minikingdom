@@ -12,7 +12,7 @@ namespace MiniKingdom.Core
         public const float IntermissionSeconds = 12f;
         const float SpawnEpsilon = 1e-5f;
         const float RangeEpsilon = 1e-4f;
-        const float BurnReportSeconds = 0.5f;
+        const float DamageReportSeconds = 0.5f;
 
         readonly BattleConfig _config;
         readonly List<Enemy> _enemies = new List<Enemy>();
@@ -179,19 +179,30 @@ namespace MiniKingdom.Core
             Hit(e, amount, true);
         }
 
+        // 모든 피해(화살, 돌, 번개, 파동, 불, 광선)가 지나는 곳. 갑옷을 뺀 뒤의 값에 한파를 곱해 깎고, 깎은 값을 돌려준다.
+        float Wound(Enemy e, float amount)
+        {
+            if (e.VulnerableLeft > 0f) amount *= 1f + e.Vulnerable;
+            e.Hp -= amount;
+            return amount;
+        }
+
         // direct가 거짓이면 불 피해다(갑옷을 무시한다). EnemyHit는 바로 올리지 않고 모아 두었다가 FlushBurn에서 올린다.
         void Hit(Enemy e, float amount, bool direct)
         {
             if (e == null || !e.Alive) return;
             Vec2 pos = PositionOf(e);
-            e.Hp -= amount;
+            amount = Wound(e, amount);
             if (direct) Raise(BattleEventType.EnemyHit, e.Id, pos, amount);
             else e.BurnAccum += amount;
             if (e.Hp <= 0f) Kill(e);
         }
 
+        // 모아 둔 광선과 불 피해를 쓰러졌다는 알림보다 앞서 알린다.
         void Kill(Enemy e)
         {
+            foreach (Tower t in _towers)
+                if (t.BeamTargetId == e.Id) StopBeam(t, e);
             FlushBurn(e);
             e.Alive = false;
             Gold += e.Def.Reward;
@@ -214,17 +225,32 @@ namespace MiniKingdom.Core
                 Enemy e = _enemies[i];
                 if (!e.Alive) continue;
 
-                float moving = dt;
-                if (e.StunLeft > 0f)
-                {
-                    float stunned = Math.Min(e.StunLeft, dt);
-                    e.StunLeft -= stunned;
-                    moving -= stunned;
-                }
-                e.Distance += e.Def.Speed * moving;
+                e.Distance += WalkDistance(e, dt);
+                CountDownStatus(e, dt);
                 if (e.Distance >= length) Leak(e);
             }
         }
+
+        // 앞으로 seconds 동안 걷는 거리. 멈춰 있는 동안은 걷지 않고, 느려진 동안은 덜 걷는다.
+        static float WalkDistance(Enemy e, float seconds)
+        {
+            float stunned = Math.Min(e.StunLeft, seconds);
+            float slowed = Math.Max(0f, Math.Min(e.SlowLeft, seconds) - stunned);
+            return e.Def.Speed * (seconds - stunned - slowed * e.Slow);
+        }
+
+        static void CountDownStatus(Enemy e, float dt)
+        {
+            e.StunLeft = CountDown(e.StunLeft, dt);
+            e.FrozenLeft = CountDown(e.FrozenLeft, dt);
+            e.SlowLeft = CountDown(e.SlowLeft, dt);
+            if (e.SlowLeft <= 0f) e.Slow = 0f;
+            e.VulnerableLeft = CountDown(e.VulnerableLeft, dt);
+            if (e.VulnerableLeft <= 0f) e.Vulnerable = 0f;
+        }
+
+        // 부동소수점 찌꺼기는 0으로 친다.
+        static float CountDown(float left, float dt) => left - dt > RangeEpsilon ? left - dt : 0f;
 
         void SpawnDueEnemies()
         {
@@ -243,7 +269,7 @@ namespace MiniKingdom.Core
 
         void RemoveDeadEnemies()
         {
-            // 목록에서 빠지는 적을 광선이 가리킨 채로 두지 않는다.
+            // 통과해서 목록에서 빠지는 적을 광선이 가리킨 채로 두지 않는다(쓰러진 적은 Kill에서 이미 놓았다).
             foreach (Tower t in _towers)
             {
                 if (!t.BeamTargetId.HasValue) continue;
