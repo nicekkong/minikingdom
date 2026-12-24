@@ -9,8 +9,12 @@ namespace MiniKingdom.Core.Tests
         public readonly BattleResult Result;
         public readonly List<BattleEvent> Events;
 
-        public BalanceRun(BattleResult result, List<BattleEvent> events)
+        /// <summary>봇에게 준 지시 수. 결과의 OrdersDone이 이보다 작으면 금화가 지시보다 먼저 떨어진 것이다.</summary>
+        public readonly int Orders;
+
+        public BalanceRun(BattleResult result, List<BattleEvent> events, int orders)
         {
+            Orders = orders;
             Result = result;
             Events = events;
         }
@@ -30,7 +34,7 @@ namespace MiniKingdom.Core.Tests
                 var all = new List<BotOrder>(orders);
                 if (!early) all.Insert(0, BotOrder.KeepCountdown());
                 var events = new List<BattleEvent>();
-                run = new BalanceRun(Bot.Play(map.Create(), all, events), events);
+                run = new BalanceRun(Bot.Play(map.Create(), all, events), events, all.Count);
                 Cache.Add((map.Id, build, early), run);
             }
             TestContext.WriteLine($"{map.Id} {build} {(early ? "일찍 부름" : "기다림")}: {run.Result}");

@@ -45,30 +45,79 @@ namespace MiniKingdom.Core.Tests
         }
 
         /// <summary>
-        /// 궁수만 쓰는 배치. upgradeFirst면 두 기를 세울 때마다 하나를 끝까지 올리고,
-        /// 아니면 자리를 모두 채운 뒤 한 단계씩 올린다.
+        /// 궁수만 쓰는 배치. 두 기를 세울 때마다 하나를 끝까지 올린다.
         /// </summary>
-        static BotOrder[] ArchersOnly(Vec2[] spots, Tier branch, bool upgradeFirst)
+        static BotOrder[] UpgradeFirst(Vec2[] spots, Tier branch)
         {
-            Tier final = branch == A ? FA : FB;
             var orders = new List<BotOrder>();
             for (int i = 0; i < spots.Length; i++)
             {
                 orders.Add(Archer(spots[i].X, spots[i].Y));
-                if (!upgradeFirst || i % 2 == 0) continue;
+                if (i % 2 == 0) continue;
                 orders.Add(Up(i / 2, R));
                 orders.Add(Up(i / 2, branch));
-                orders.Add(Up(i / 2, final));
+                orders.Add(Up(i / 2, branch == A ? FA : FB));
             }
-            if (upgradeFirst) return orders.ToArray();
-            foreach (Tier tier in new[] { R, branch, final })
-                for (int i = 0; i < spots.Length; i++) orders.Add(Up(i, tier));
             return orders.ToArray();
         }
 
-        public static BotOrder[] MeadowArchers(Tier branch, bool upgradeFirst) => ArchersOnly(MeadowSpots, branch, upgradeFirst);
+        /// <summary>궁수만 쓰는 배치. 세 기씩 세워 갈래까지 올린 뒤 다음 세 기를 세우고, 끝 단계는 마지막에 올린다.</summary>
+        static BotOrder[] InGroups(Vec2[] spots, Tier branch)
+        {
+            const int Group = 3;
+            var orders = new List<BotOrder>();
+            for (int first = 0; first < spots.Length; first += Group)
+            {
+                int end = System.Math.Min(first + Group, spots.Length);
+                for (int i = first; i < end; i++) orders.Add(Archer(spots[i].X, spots[i].Y));
+                for (int i = first; i < end; i++) orders.Add(Up(i, R));
+                for (int i = first; i < end; i++) orders.Add(Up(i, branch));
+            }
+            for (int i = 0; i < spots.Length; i++) orders.Add(Up(i, branch == A ? FA : FB));
+            return orders.ToArray();
+        }
 
-        public static BotOrder[] RiverArchers(Tier branch, bool upgradeFirst) => ArchersOnly(RiverSpots, branch, upgradeFirst);
+        /// <summary>
+        /// 탐색으로 찾은 궁수 전용 지시를 그대로 옮긴다. steps의 "+"는 다음 자리에 궁수를 세우고,
+        /// 숫자는 그 번호의 궁수를 한 단계 올린다. branches의 i번째 글자(A, B)는 i번 궁수의 갈래다.
+        /// </summary>
+        static BotOrder[] Searched(Vec2[] spots, string branches, string steps)
+        {
+            var orders = new List<BotOrder>();
+            var tiers = new List<Tier>();
+            foreach (string step in steps.Split(' '))
+            {
+                if (step == "+")
+                {
+                    orders.Add(Archer(spots[tiers.Count].X, spots[tiers.Count].Y));
+                    tiers.Add(Tier.Base);
+                    continue;
+                }
+                int tower = int.Parse(step);
+                bool a = branches[tower] == 'A';
+                tiers[tower] = tiers[tower] == Tier.Base ? R : tiers[tower] == R ? (a ? A : B) : (a ? FA : FB);
+                orders.Add(Up(tower, tiers[tower]));
+            }
+            return orders.ToArray();
+        }
+
+        public static BotOrder[] MeadowArchers(string layout) => ArchersOnly(layout, MeadowSpots, MeadowDeepest, MeadowOldWinner);
+
+        public static BotOrder[] RiverArchers(string layout) => ArchersOnly(layout, RiverSpots, RiverDeepest, RiverOldDeepest);
+
+        static BotOrder[] ArchersOnly(string layout, Vec2[] spots, BotOrder[] deepest, BotOrder[] old)
+        {
+            switch (layout)
+            {
+                case "first-A": return UpgradeFirst(spots, A);
+                case "first-B": return UpgradeFirst(spots, B);
+                case "groups-A": return InGroups(spots, A);
+                case "groups-B": return InGroups(spots, B);
+                case "searched": return deepest;
+                case "searched-before-armor": return old;
+                default: throw new System.ArgumentException(layout);
+            }
+        }
 
         // 길을 많이 덮는 자리부터.
         static readonly Vec2[] MeadowSpots =
@@ -89,23 +138,24 @@ namespace MiniKingdom.Core.Tests
 
         // ---- 기준 배치: 다섯 타워를 모두 쓰고 금광을 둘 짓는다 ----
 
-        public static readonly BotOrder[] Meadow =
+        /// <summary>두 지도가 함께 쓰는 기준 배치의 순서. p는 타워를 세우는 자리를 세우는 순서대로 담는다.</summary>
+        static BotOrder[] ReferenceAt(params Vec2[] p) => new[]
         {
-            Archer(-0.2f, 2.0f),
-            Catapult(-2.0f, -1.0f),
-            Frost(0.3f, 1.0f),
+            Archer(p[0].X, p[0].Y),
+            Catapult(p[1].X, p[1].Y),
+            Frost(p[2].X, p[2].Y),
             Up(0, R),
-            Mine(-7.1f, 1.5f),
-            Magic(-2.1f, -2.4f),
+            Mine(p[3].X, p[3].Y),
+            Magic(p[4].X, p[4].Y),
             Up(1, R),
-            Mine(-6.3f, -0.3f),
+            Mine(p[5].X, p[5].Y),
             Up(2, R),
             Up(4, R),
-            Catapult(2.2f, -1.0f),
+            Catapult(p[6].X, p[6].Y),
             Up(1, A),
             Up(0, B),
             Up(4, B),
-            Magic(0.8f, 2.5f),
+            Magic(p[7].X, p[7].Y),
             Up(6, R),
             Up(2, A),
             Up(7, R),
@@ -117,22 +167,22 @@ namespace MiniKingdom.Core.Tests
             Up(6, FB),
             Up(7, FA),
             Up(2, FA),
-            Archer(-3.0f, -1.7f),
+            Archer(p[8].X, p[8].Y),
             Up(8, R),
             Up(8, A),
             Up(8, FA),
-            Magic(3.3f, -0.6f),
+            Magic(p[9].X, p[9].Y),
             Up(9, R),
             Up(9, A),
-            Catapult(1.8f, -2.1f),
+            Catapult(p[10].X, p[10].Y),
             Up(10, R),
             Up(10, B),
             Up(9, FA),
             Up(10, FB),
-            Frost(1.4f, 1.1f),
+            Frost(p[11].X, p[11].Y),
             Up(11, R),
             Up(11, B),
-            Magic(3.0f, -1.8f),
+            Magic(p[12].X, p[12].Y),
             Up(12, R),
             Up(12, B),
             Up(11, FB),
@@ -141,112 +191,79 @@ namespace MiniKingdom.Core.Tests
             Up(5, R),
         };
 
-        public static readonly BotOrder[] River =
-        {
-            Archer(1.5f, 0.5f),
-            Catapult(-1.8f, -2.3f),
-            Frost(-1.2f, -1.3f),
-            Up(0, R),
-            Mine(4.1f, -3.8f),
-            Magic(-0.2f, 1.7f),
-            Up(1, R),
-            Mine(5.4f, -3.6f),
-            Up(2, R),
-            Up(4, R),
-            Catapult(-4.0f, -1.4f),
-            Up(1, A),
-            Up(0, B),
-            Up(4, B),
-            Magic(-0.7f, -2.4f),
-            Up(6, R),
-            Up(2, A),
-            Up(7, R),
-            Up(1, FA),
-            Up(0, FB),
-            Up(4, FB),
-            Up(7, A),
-            Up(6, B),
-            Up(6, FB),
-            Up(7, FA),
-            Up(2, FA),
-            Archer(-4.9f, -0.1f),
-            Up(8, R),
-            Up(8, A),
-            Up(8, FA),
-            Magic(-3.8f, -0.3f),
-            Up(9, R),
-            Up(9, A),
-            Catapult(-6.1f, 1.9f),
-            Up(10, R),
-            Up(10, B),
-            Up(9, FA),
-            Up(10, FB),
-            Frost(-1.0f, 0.0f),
-            Up(11, R),
-            Up(11, B),
-            Magic(-4.2f, 1.0f),
-            Up(12, R),
-            Up(12, B),
-            Up(11, FB),
-            Up(12, FB),
-            Up(3, R),
-            Up(5, R),
-        };
+        public static readonly BotOrder[] Meadow = ReferenceAt(
+                new Vec2(-0.2f, 2.0f), new Vec2(-2.0f, -1.0f), new Vec2(0.3f, 1.0f), new Vec2(-7.1f, 1.5f), new Vec2(-2.1f, -2.4f),
+                new Vec2(-6.3f, -0.3f), new Vec2(2.2f, -1.0f), new Vec2(0.8f, 2.5f), new Vec2(-3.0f, -1.7f), new Vec2(3.3f, -0.6f),
+                new Vec2(1.8f, -2.1f), new Vec2(1.4f, 1.1f), new Vec2(3.0f, -1.8f));
 
-        /// <summary>기준 배치의 마법 타워만 궁수와 투석기로 바꾼 것. 금화와 순서는 같다.</summary>
-        public static readonly BotOrder[] MeadowNoMagic =
+        public static readonly BotOrder[] River = ReferenceAt(
+                new Vec2(1.5f, 0.5f), new Vec2(-1.8f, -2.3f), new Vec2(-1.2f, -1.3f), new Vec2(4.1f, -3.8f), new Vec2(-0.2f, 1.7f),
+                new Vec2(5.4f, -3.6f), new Vec2(-4.0f, -1.4f), new Vec2(-0.7f, -2.4f), new Vec2(-4.9f, -0.1f), new Vec2(-3.8f, -0.3f),
+                new Vec2(-6.1f, 1.9f), new Vec2(-1.0f, 0.0f), new Vec2(-4.2f, 1.0f));
+
+        /// <summary>기준 배치에서 마법 타워만 차례대로 substitutes의 타워로 바꾼다. 자리와 순서는 그대로다.</summary>
+        static BotOrder[] WithoutMagic(BotOrder[] reference, params TowerKind[] substitutes)
         {
-            Archer(-0.2f, 2.0f),
-            Catapult(-2.0f, -1.0f),
-            Frost(0.3f, 1.0f),
-            Up(0, R),
-            Mine(-7.1f, 1.5f),
-            Archer(-2.1f, -2.4f),
-            Up(1, R),
-            Mine(-6.3f, -0.3f),
-            Up(2, R),
-            Up(4, R),
-            Catapult(2.2f, -1.0f),
-            Up(1, A),
-            Up(0, B),
-            Up(4, B),
-            Archer(0.8f, 2.5f),
-            Up(6, R),
-            Up(2, A),
-            Up(7, R),
-            Up(1, FA),
-            Up(0, FB),
-            Up(4, FB),
-            Up(7, A),
-            Up(6, B),
-            Up(6, FB),
-            Up(7, FA),
-            Up(2, FA),
-            Archer(-3.0f, -1.7f),
-            Up(8, R),
-            Up(8, A),
-            Up(8, FA),
-            Catapult(3.3f, -0.6f),
-            Up(9, R),
-            Up(9, A),
-            Catapult(1.8f, -2.1f),
-            Up(10, R),
-            Up(10, B),
-            Up(9, FA),
-            Up(10, FB),
-            Frost(1.4f, 1.1f),
-            Up(11, R),
-            Up(11, B),
-            Archer(3.0f, -1.8f),
-            Up(12, R),
-            Up(12, B),
-            Up(11, FB),
-            Up(12, FB),
-            Up(3, R),
-            Up(5, R),
-        };
+            var orders = (BotOrder[])reference.Clone();
+            int next = 0;
+            for (int i = 0; i < orders.Length; i++)
+            {
+                BotOrder o = orders[i];
+                if (o.What == BotOrder.Action.Place && o.Kind == TowerKind.Magic)
+                    orders[i] = BotOrder.Place(substitutes[next++], o.Position.X, o.Position.Y);
+            }
+            return orders;
+        }
+
+        // ---- 탐색으로 찾은 궁수 전용 지시 ----
+        // Deepest는 지금 수치에서 무작위 지시를 고쳐 가며 찾은 가장 오래 버틴 것,
+        // Old는 방패 갑옷이 0.75일 때 한계를 넘었던 것이다(초원은 목숨 17로 이겼고, 강은 19웨이브까지 갔다).
+
+        static readonly BotOrder[] MeadowDeepest = Searched(
+            new[]
+            {
+                new Vec2(-2.0f, -1.0f), new Vec2(0.3f, 1.0f), new Vec2(-3.6f, 1.4f), new Vec2(1.8f, -2.1f), new Vec2(1.4f, 1.1f),
+                new Vec2(-0.0f, -1.4f), new Vec2(-2.1f, -2.4f), new Vec2(-0.2f, 2.0f), new Vec2(-1.6f, 2.2f), new Vec2(1.1f, -1.2f),
+                new Vec2(3.3f, -0.6f), new Vec2(-0.8f, 1.0f), new Vec2(2.2f, -1.0f), new Vec2(3.0f, -1.8f), new Vec2(-3.0f, -1.7f),
+                new Vec2(-2.5f, 1.2f),
+            },
+            "BBBAAAABBABBBABA",
+            "+ + 1 + 0 1 0 2 2 0 2 1 + 3 3 + 4 4 4 3 + + 5 5 5 6 + 6 + 6 8 + + 10 + 9 11 8 7 7 11 11 + 12 + 7 + 10 13 9 8 + 12");
+
+        static readonly BotOrder[] MeadowOldWinner = Searched(
+            new[]
+            {
+                new Vec2(-2.1f, -2.4f), new Vec2(2.2f, -1.0f), new Vec2(1.8f, -2.1f), new Vec2(3.0f, -1.8f), new Vec2(3.3f, -0.6f),
+                new Vec2(1.4f, 1.1f), new Vec2(-1.6f, 2.2f), new Vec2(-3.0f, -1.7f), new Vec2(-2.8f, 2.3f), new Vec2(-0.0f, -1.4f),
+                new Vec2(0.3f, 1.0f), new Vec2(-2.0f, -1.0f), new Vec2(-0.8f, 1.0f), new Vec2(-2.5f, 1.2f), new Vec2(1.1f, -1.2f),
+                new Vec2(0.8f, 2.5f), new Vec2(-0.2f, 2.0f), new Vec2(-3.6f, 1.4f),
+            },
+            "BAABABBABBABABABAA",
+            "+ 0 0 + + 2 2 2 1 1 0 + 3 3 + 1 4 + 3 5 + + 4 4 6 7 + 8 + + + 10 9 + 10 12 + + 13 11 11 12 13 + 5 5 + 15 + 17 14 12 14 10 11 8 16 16 17 17");
+
+        static readonly BotOrder[] RiverDeepest = Searched(
+            new[]
+            {
+                new Vec2(1.5f, 0.5f), new Vec2(-0.2f, 1.7f), new Vec2(-1.2f, -1.3f), new Vec2(5.7f, 2.9f), new Vec2(-1.8f, -2.3f),
+                new Vec2(-1.0f, -0.0f), new Vec2(-4.9f, -0.1f), new Vec2(-0.7f, -2.4f),
+            },
+            "BBBAABBA",
+            "+ + + 0 2 2 0 1 1 0 2 + 3 3 3 1 + 4 + 4 5 4 5 5 + 6 +");
+
+        static readonly BotOrder[] RiverOldDeepest = Searched(
+            new[]
+            {
+                new Vec2(1.5f, 0.5f), new Vec2(-1.2f, -1.3f), new Vec2(-1.8f, -2.3f), new Vec2(6.2f, -1.9f), new Vec2(5.7f, 2.9f),
+                new Vec2(-5.3f, -3.5f), new Vec2(4.3f, -2.5f), new Vec2(-1.0f, -0.0f), new Vec2(-0.9f, 2.6f), new Vec2(-4.0f, -1.4f),
+                new Vec2(-6.1f, 1.9f), new Vec2(-4.9f, -0.1f), new Vec2(-3.8f, -0.3f), new Vec2(-7.3f, 2.2f),
+            },
+            "BBBBBBABBBBBAB",
+            "+ + 1 1 0 0 0 + 2 2 1 2 + 3 3 + 3 4 4 4 + 5 5 5 + 6 + + 6 + 6 + 8 + + 7 11 +");
 
         // ---- 기준 배치에서 만든 것 (위의 두 배치보다 뒤에 있어야 한다) ----
+
+        public static readonly BotOrder[] MeadowNoMagic = WithoutMagic(Meadow,
+            TowerKind.Archer, TowerKind.Archer, TowerKind.Catapult, TowerKind.Archer);
 
         public static readonly BotOrder[] MeadowOneMine = MinesEarly(Meadow, 1, Mine(-7.1f, 1.5f));
         public static readonly BotOrder[] RiverOneMine = MinesEarly(River, 1, Mine(4.1f, -3.8f));

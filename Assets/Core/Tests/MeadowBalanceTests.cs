@@ -12,7 +12,7 @@ namespace MiniKingdom.Core.Tests
         protected abstract BotOrder[] Reference { get; }
         protected abstract BotOrder[] OneMine { get; }
         protected abstract BotOrder[] ThreeMines { get; }
-        protected abstract BotOrder[] Archers(Tier branch, bool upgradeFirst);
+        protected abstract BotOrder[] Archers(string layout);
         protected abstract int FirstShieldWave { get; }
         protected abstract int FirstMageWave { get; }
         /// <summary>기준 배치에 남아야 하는 목숨: 웨이브를 기다릴 때와 일찍 부를 때.</summary>
@@ -68,12 +68,19 @@ namespace MiniKingdom.Core.Tests
         public void Doing_nothing_loses() =>
             Assert.AreEqual(BattleState.Lost, Play("nothing", new BotOrder[0]).State);
 
+        // 그 판에서 orders의 자리에 실제로 세워진 타워의 종류. 알림에는 종류가 없어 자리로 맞춘다.
+        static List<TowerKind> Built(BotOrder[] orders, List<BattleEvent> events) => orders
+            .Where(o => o.What == BotOrder.Action.Place && events.Any(e =>
+                e.Type == BattleEventType.TowerPlaced && Vec2.Distance(e.Position, o.Position) < 0.01f))
+            .Select(o => o.Kind)
+            .ToList();
+
         [Test]
         public void Reference_build_uses_every_tower_and_two_mines()
         {
-            List<TowerKind> placed = Reference.Where(o => o.What == BotOrder.Action.Place).Select(o => o.Kind).ToList();
-            CollectionAssert.AreEquivalent(TowerCatalog.Kinds, placed.Distinct());
-            Assert.AreEqual(2, placed.Count(k => k == TowerKind.Mine));
+            List<TowerKind> built = Built(Reference, BalanceRuns.Play(Map, "reference", Reference).Events);
+            CollectionAssert.AreEquivalent(TowerCatalog.Kinds, built.Distinct());
+            Assert.AreEqual(2, built.Count(k => k == TowerKind.Mine));
         }
 
         [Test]
@@ -90,10 +97,17 @@ namespace MiniKingdom.Core.Tests
 
         [Test]
         public void Archers_only_does_not_win(
-            [Values(Tier.BranchA, Tier.BranchB)] Tier branch, [Values] bool upgradeFirst, [Values] bool early)
+            [Values("first-A", "first-B", "groups-A", "groups-B", "searched", "searched-before-armor")] string layout,
+            [Values] bool early)
         {
-            BattleResult r = Play($"archers-{branch}-{upgradeFirst}", Archers(branch, upgradeFirst), early);
+            BalanceRun run = BalanceRuns.Play(Map, "archers-" + layout, Archers(layout), early);
+            BattleResult r = run.Result;
             Assert.IsTrue(r.State == BattleState.Lost || r.LivesLeft <= ArcherLivesAtMost, r.ToString());
+            Assert.Less(r.OrdersDone, run.Orders, "지시가 모자라 금화를 놀렸다.");
+            // 갈래를 사는 배치가 갈래를 사기 전에 끝나면 A와 B가 같은 판이 된다.
+            if (layout.StartsWith("groups"))
+                Assert.IsTrue(run.Events.Any(e => e.Type == BattleEventType.TowerUpgraded && e.Amount >= (int)Tier.BranchA),
+                    "갈래를 하나도 사지 못했다.");
         }
 
         [Test]
@@ -119,9 +133,11 @@ namespace MiniKingdom.Core.Tests
         [Test]
         public void Three_mines_rush_is_not_flawless()
         {
-            BattleResult r = Play("three-mines", ThreeMines);
-            Assert.AreEqual(BattleState.Won, r.State);
-            Assert.Less(r.LivesLeft, Map.Create().StartLives);
+            BalanceRun run = BalanceRuns.Play(Map, "three-mines", ThreeMines);
+            Assert.AreEqual(3, Built(ThreeMines, run.Events).Count(k => k == TowerKind.Mine), "금광 셋을 지었다");
+            Assert.AreEqual(BattleState.Won, run.Result.State);
+            Assert.Less(run.Result.LivesLeft, Map.Create().StartLives);
+            Assert.LessOrEqual(run.Result.LivesLeft, Play("reference", Reference).LivesLeft, "몰아 짓기가 기준 배치보다 낫지 않다");
         }
     }
 
@@ -131,7 +147,7 @@ namespace MiniKingdom.Core.Tests
         protected override BotOrder[] Reference => BalanceBuilds.Meadow;
         protected override BotOrder[] OneMine => BalanceBuilds.MeadowOneMine;
         protected override BotOrder[] ThreeMines => BalanceBuilds.MeadowThreeMines;
-        protected override BotOrder[] Archers(Tier branch, bool upgradeFirst) => BalanceBuilds.MeadowArchers(branch, upgradeFirst);
+        protected override BotOrder[] Archers(string layout) => BalanceBuilds.MeadowArchers(layout);
         protected override int FirstShieldWave => 6;
         protected override int FirstMageWave => 10;
         protected override (int Waiting, int Early) ReferenceLives => (12, 8);
