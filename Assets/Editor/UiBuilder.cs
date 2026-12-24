@@ -66,7 +66,7 @@ namespace MiniKingdom.EditorTools
             ArtImport.Transparent(ArtImport.EnsureMaterial("RangeRing", "Universal Render Pipeline/Particles/Unlit"), 2600);
             placementRing = Ring(root.transform, "Placement Range");
             menuRing = Ring(root.transform, "Selected Range");
-            ghosts = new[] { Ghost(root.transform, "Archer_Base"), Ghost(root.transform, "Catapult_Base") };
+            ghosts = TowerCatalog.Kinds.Select(kind => Ghost(root.transform, $"{kind}_Base")).ToArray(); // TowerKind 순서
         }
 
         static RangeRing Ring(Transform parent, string name)
@@ -284,7 +284,9 @@ namespace MiniKingdom.EditorTools
 
             UpgradeOption option = button.gameObject.AddComponent<UpgradeOption>();
             PrefabBuilder.Assign(option, ("_button", button), ("_picture", picture), ("_name", title), ("_line", line), ("_priceTag", tag.gameObject), ("_price", price),
-                ("_maxBadge", badge.gameObject), ("_stats", stats.gameObject), ("_damageNow", damage.now), ("_damageNext", damage.next), ("_rangeNow", range.now), ("_rangeNext", range.next),
+                ("_maxBadge", badge.gameObject), ("_stats", stats.gameObject),
+                ("_damageRow", damage.row.gameObject), ("_damageLabel", damage.label), ("_damageNow", damage.now), ("_damageNext", damage.next),
+                ("_rangeRow", range.row.gameObject), ("_rangeLabel", range.label), ("_rangeNow", range.now), ("_rangeNext", range.next),
                 ("_extra", extra.row.gameObject), ("_extraLabel", extra.label), ("_extraNow", extra.now), ("_extraNext", extra.next), ("_lines", new[] { title.rectTransform, line.rectTransform, damage.row, range.row }));
             return option;
         }
@@ -292,11 +294,24 @@ namespace MiniKingdom.EditorTools
         static (RectTransform row, TMP_Text label, TMP_Text now, TMP_Text next) StatRow(RectTransform parent, string name, string label, float y)
         {
             RectTransform row = Area(parent, name, TopLeft, TopLeft, new Vector2(0f, y), new Vector2(336f, 42f));
-            TMP_Text text = Label(row, "Label", label, 32f, PaperInkSoft, TextAlignmentOptions.Left, TopLeft, Vector2.zero, new Vector2(110f, 42f), outlined: false);
+            TMP_Text text = Label(row, "Label", label, 32f, PaperInkSoft, TextAlignmentOptions.Left, TopLeft, Vector2.zero, new Vector2(112f, 42f), outlined: false);
+            // "웨이브 금화"처럼 긴 이름은 글자를 줄여 한 줄에 넣는다.
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 20f;
+            text.fontSizeMax = 32f;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
             TMP_Text now = Label(row, "Now", "", 36f, PaperInk, TextAlignmentOptions.Right, TopLeft, new Vector2(112f, 0f), new Vector2(72f, 42f), outlined: false);
             Image arrow = Picture(row, "Arrow", UiArt.ImportSprite(KenneyRpg + "arrowBrown_right.png", Vector4.zero, false), TopLeft, new Vector2(212f, -21f), 28f);
             arrow.preserveAspect = true;
             TMP_Text next = Label(row, "Next", "", 36f, new Color(.18f, .45f, .05f), TextAlignmentOptions.Left, TopLeft, new Vector2(240f, 0f), new Vector2(90f, 42f), outlined: false);
+            // "0.8초"처럼 단위가 붙은 값도 칸 안에 넣는다.
+            foreach (TMP_Text value in new[] { now, next })
+            {
+                value.enableAutoSizing = true;
+                value.fontSizeMin = 24f;
+                value.fontSizeMax = 36f;
+                value.textWrappingMode = TextWrappingModes.NoWrap;
+            }
             return (row, text, now, next);
         }
 

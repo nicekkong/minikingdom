@@ -51,7 +51,8 @@ namespace MiniKingdom.EditorTools
                 ("_camera", Camera.main.GetComponent<BattleCamera>()), ("_sound", sound), ("_rewards", rewards),
                 ("_sign", Object.FindAnyObjectByType<WaveSign>(FindObjectsInactive.Include)), ("_flash", Object.FindAnyObjectByType<LeakFlash>(FindObjectsInactive.Include)),
                 ("_dust", Dust(root.transform)), ("_rings", Rings(root.transform)), ("_debris", Pieces(root.transform, "Debris", 2.2f, 120)),
-                ("_shards", Pieces(root.transform, "Shards", 0.9f, 90)), ("_sparks", Sparks(root.transform)));
+                ("_shards", Pieces(root.transform, "Shards", 0.9f, 140)), ("_sparks", Sparks(root.transform)),
+                ("_zaps", MeadowSceneBuilder.Glow(root.transform, "Zaps")));
 
             EditorSceneManager.SaveScene(scene, MeadowSceneBuilder.ScenePath);
             AssetDatabase.SaveAssets();
@@ -121,9 +122,9 @@ namespace MiniKingdom.EditorTools
                 case Sfx.BeamLoop: return 0.24f;     // -32, 이어지는 소리라 작게
                 case Sfx.FrostPulse: return 0.20f;   // -28
                 case Sfx.Freeze: return 0.41f;       // -27
-                case Sfx.MineCoins: return 1f;       // -25, 원본이 작아 더 키울 수 없다
+                case Sfx.MineCoins: return 0.66f;    // -23, 판매와 같은 금화 소리
                 case Sfx.Revive: return 0.33f;       // -25
-                case Sfx.KingRoar: return 1f;        // -21
+                case Sfx.KingRoar: return 0.92f;     // -18, 웨이브 시작만큼 크게
                 case Sfx.KingSummon: return 0.39f;   // -18
                 default: return 1f;                  // Lose: 낮은 음이라 작게 들린다
             }
@@ -256,7 +257,7 @@ namespace MiniKingdom.EditorTools
 
         static ParticleSystem Sparks(Transform root)
         {
-            ParticleSystem system = System(root, "Sparks", "FxSpark", 160, 0.3f, out _);
+            ParticleSystem system = System(root, "Sparks", "FxSpark", 220, 0.3f, out _);
             Size(system, new Keyframe(0f, 1f), new Keyframe(1f, .15f));
             Fade(system, new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, .5f), new GradientAlphaKey(0f, 1f));
             return system;

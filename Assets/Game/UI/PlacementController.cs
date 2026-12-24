@@ -73,7 +73,7 @@ namespace MiniKingdom.Game
             if (!Active) return;
             _moved = true;
             Position = world;
-            Result = _runner.Battle.CheckPlacement(world);
+            Result = _runner.Battle.CheckPlacement(Kind, world); // 물 위, 금광 수도 여기서 알린다
             Show();
         }
 

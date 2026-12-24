@@ -59,6 +59,12 @@ namespace MiniKingdom.Game
         public const string Range = "사거리";
         public const string Arrows = "화살 수";
         public const string Burn = "불 피해";
+        public const string Chain = "튀는 수";
+        public const string Slow = "감속";
+        public const string Freeze = "얼림";
+        public const string Vulnerable = "추가 피해";
+        public const string Income = "웨이브 금화";
+        public const string Bounty = "현상금";
         public const string ReleaseToCancel = "놓으면 취소돼요";
 
         public const string LastWave = "마지막 웨이브!";
@@ -71,10 +77,16 @@ namespace MiniKingdom.Game
         public static string Speed(int speed) => $"{speed}배";
         public static string Number(int value) => value.ToString();
         public static string Stat(float value) => value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+        /// <summary>0~1의 비율을 "35%"처럼.</summary>
+        public static string Ratio(float value) => $"{Percent(value)}%";
+        public static string SecondsStat(float value) => $"{Stat(value)}초";
 
         // Tier enum 순서: Base, Reinforced, BranchA, BranchB, FinalA, FinalB
         static readonly string[] ArcherNames = { "궁수", "강화 궁수", "속사 궁수", "저격 궁수", "폭풍 궁수", "매의 눈" };
         static readonly string[] CatapultNames = { "투석기", "강화 투석기", "거석 투석기", "화염 투석기", "거인 투석기", "용불 투석기" };
+        static readonly string[] MagicNames = { "마법 탑", "강화 마법 탑", "연쇄 번개", "파멸 광선", "천둥 폭풍", "별빛 파멸" };
+        static readonly string[] FrostNames = { "서리 탑", "강화 서리 탑", "빙결 탑", "한파 탑", "만년설 탑", "혹한 탑" };
+        static readonly string[] MineNames = { "금광", "강화 금광", "깊은 갱도", "현상금 금광", "황금 광맥", "현상금 길드" };
 
         static readonly string[] ArcherLines =
         {
@@ -87,9 +99,37 @@ namespace MiniKingdom.Game
             "떨어진 곳에 불이 남는다", "넓게 치고 오래 멈춘다", "더 뜨겁게 오래 태운다",
         };
 
-        public static string TowerName(TowerKind kind, Tier tier) => (kind == TowerKind.Archer ? ArcherNames : CatapultNames)[(int)tier];
+        static readonly string[] MagicLines =
+        {
+            "방패를 꿰뚫는 번개", "더 세게, 더 멀리 쏜다", "번개가 적에게 튄다",
+            "오래 쏠수록 강해진다", "번개가 더 멀리 튄다", "무엇이든 녹이는 광선",
+        };
+        static readonly string[] FrostLines =
+        {
+            "주위의 적을 늦춘다", "더 넓게, 더 느리게", "가끔 꽁꽁 얼린다",
+            "느린 적이 더 아프다", "더 자주, 오래 얼린다", "느린 적이 훨씬 아프다",
+        };
+        static readonly string[] MineLines =
+        {
+            "웨이브마다 금화를 캔다", "금화를 더 캔다", "금화를 훨씬 많이 캔다",
+            "근처 적이 금화를 더 준다", "금화가 쏟아진다", "현상금이 두 배가 된다",
+        };
 
-        public static string TowerLine(TowerKind kind, Tier tier) => (kind == TowerKind.Archer ? ArcherLines : CatapultLines)[(int)tier];
+        public static string TowerName(TowerKind kind, Tier tier) => Pick(kind, ArcherNames, CatapultNames, MagicNames, FrostNames, MineNames)[(int)tier];
+
+        public static string TowerLine(TowerKind kind, Tier tier) => Pick(kind, ArcherLines, CatapultLines, MagicLines, FrostLines, MineLines)[(int)tier];
+
+        static string[] Pick(TowerKind kind, string[] archer, string[] catapult, string[] magic, string[] frost, string[] mine)
+        {
+            switch (kind)
+            {
+                case TowerKind.Archer: return archer;
+                case TowerKind.Catapult: return catapult;
+                case TowerKind.Magic: return magic;
+                case TowerKind.Frost: return frost;
+                default: return mine;
+            }
+        }
 
         public static string PriorityName(TargetPriority priority)
         {
@@ -120,6 +160,7 @@ namespace MiniKingdom.Game
                 case PlacementResult.OnPath: return "길 위예요";
                 case PlacementResult.Blocked: return "자리가 막혔어요";
                 case PlacementResult.InWater: return "물 위예요";
+                case PlacementResult.MineLimit: return "금광은 3개까지예요";
                 default: return "타워와 겹쳐요";
             }
         }

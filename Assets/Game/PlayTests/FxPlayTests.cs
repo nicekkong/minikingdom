@@ -80,6 +80,60 @@ namespace MiniKingdom.Game.PlayTests
             LogAssert.NoUnexpectedReceived();
         }
 
+        // 새 타워 셋과 새 적 셋을 모두 켜고 두 번 싸운다. 두 번째에는 새로 만드는 것이 없고 오류도 없다.
+        void BuildNew()
+        {
+            BattleConfig slice = MeadowVillage.CreateBattle();
+            var groups = new[] { (EnemyKind.Minion, 24), (EnemyKind.Rogue, 8), (EnemyKind.Shield, 4), (EnemyKind.Mage, 3), (EnemyKind.King, 1) };
+            var defs = groups.ToDictionary(g => g.Item1, g =>
+            {
+                EnemyDef d = EnemyCatalog.All[g.Item1];
+                return new EnemyDef(g.Item1, g.Item1 == EnemyKind.King ? 900f : d.Hp, d.Speed * 1.5f, d.Reward, 0, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
+            });
+            var wave = new WaveDef(groups.Select(g => new SpawnGroup(g.Item1, g.Item2, 0.25f, 0f)).ToArray());
+            _runner.Begin(new BattleConfig(slice.Map, new[] { wave, wave }, defs, 50000, 999));
+            var plan = new[]
+            {
+                (TowerKind.Magic, new Vec2(-1.2f, 1.7f), new[] { Tier.Reinforced, Tier.BranchA, Tier.FinalA }),
+                (TowerKind.Magic, new Vec2(0.9f, 1.7f), new[] { Tier.Reinforced, Tier.BranchB, Tier.FinalB }),
+                (TowerKind.Frost, new Vec2(2.2f, -1.0f), new[] { Tier.Reinforced, Tier.BranchA }),
+                (TowerKind.Frost, new Vec2(-2.0f, -1.0f), new[] { Tier.Reinforced, Tier.BranchB }),
+                (TowerKind.Mine, new Vec2(-3.4f, 1.7f), new[] { Tier.Reinforced, Tier.BranchB }),
+            };
+            foreach ((TowerKind kind, Vec2 at, Tier[] steps) in plan)
+            {
+                Assert.That(_runner.Battle.TryPlace(kind, at, out Tower tower), Is.True, $"{kind} {at.X}, {at.Y}");
+                foreach (Tier tier in steps) _runner.Battle.TryUpgrade(tower.Id, tower.Tier, tier);
+            }
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator New_towers_and_enemies_play_without_new_objects()
+        {
+            var sound = Object.FindAnyObjectByType<SoundDirector>();
+            _flow.StartBattle();
+            Time.timeScale = 3f;
+            BuildNew();
+            var seen = new System.Collections.Generic.HashSet<BattleEventType>();
+            _runner.OnBattleEvent += e => seen.Add(e.Type);
+            yield return Waves(2);
+            Assert.That(seen, Is.SupersetOf(new[]
+            {
+                BattleEventType.ChainJumped, BattleEventType.BeamTick, BattleEventType.FrostPulse, BattleEventType.Frozen,
+                BattleEventType.MinePaid, BattleEventType.BountyPaid, BattleEventType.KingSummoned,
+            }));
+            int warm = Objects(), sources = sound.GetComponents<AudioSource>().Length;
+
+            _runner.Restart();
+            BuildNew();
+            yield return Waves(2);
+            yield return null; // 소리는 LateUpdate에서 전투가 끝난 것을 본다
+            Assert.That(Objects(), Is.LessThanOrEqualTo(warm), "한 번 데워진 뒤에는 새로 만들지 않는다");
+            Assert.That(sound.GetComponents<AudioSource>().Length, Is.EqualTo(sources));
+            Assert.That(sound.BeamLoops, Is.Zero);
+            LogAssert.NoUnexpectedReceived();
+        }
+
         [UnityTest]
         public IEnumerator Buttons_click_and_unaffordable_cards_refuse()
         {

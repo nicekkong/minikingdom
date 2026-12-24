@@ -182,8 +182,8 @@ def main(source, target, only=None):
         "MineCoins": lambda: [get(rpg, f"item_coins_0{a}", .7, fade=.2) for a in (1, 3, 4)],
         # 뒤집은 주문 소리가 차오르고 끝에 낮은 신음
         "Revive": lambda: [mixed((trimmed(get(rpg, "spell_01", .8, 150, .05)[::-1]), 0, 1), (get(rpg, "creature_misc_03", .5, fade=.2), .45, .6))],
-        # 해골 왕의 낮은 포효
-        "KingRoar": lambda: [mixed((pitched(get(rpg, "creature_roar_01", 1.4, 60, .4), .85), 0, 1), (pitched(get(rpg, "creature_roar_03", 1.2, 60, .4), .8), .05, .5))],
+        # 해골 왕의 낮은 포효. 120Hz 아래의 울림은 폰 스피커로 들리지 않고 자리만 차지해 걷는다.
+        "KingRoar": lambda: [mixed((pitched(get(rpg, "creature_roar_01", 1.4, 120, .4), .85), 0, 1), (pitched(get(rpg, "creature_roar_03", 1.2, 120, .4), .8), .05, .5))],
         # 징 소리와 함께 땅이 울리고 병사들이 불려 나온다
         "KingSummon": lambda: [mixed((get(sfx, "gong_01", 1.4, 60, .6), 0, 1), (get(sfx, "slam_05", .4, fade=.2), 0, .7), (pitched(get(rpg, "creature_roar_02", 1.0, 60, .4), .8), .15, .45))],
     }
@@ -195,7 +195,7 @@ def main(source, target, only=None):
         if only is not None and name not in only:
             continue
         variants = make()
-        if name in ("Place", "CatapultFire", "BoulderHit", "EnemyDie", "ArrowHit", "Sell", "MagicHit", "KingSummon", "KingRoar"):
+        if name in ("Place", "CatapultFire", "BoulderHit", "EnemyDie", "ArrowHit", "Sell", "MagicHit", "KingSummon", "KingRoar", "MineCoins"):
             variants = [pressed(sound, 2.2) for sound in variants]
         variants, loud = level(variants)
         print(f"{name:13s} 크기 {loud:6.1f} dB, {len(variants)}개")

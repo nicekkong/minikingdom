@@ -16,7 +16,7 @@ namespace MiniKingdom.Game
             public int Seen;
         }
 
-        const int Capacity = 128; // 큰 웨이브에서도 목록이 다시 커지지 않을 만큼
+        const int Capacity = 192; // 큰 웨이브(170명)에서도 목록이 다시 커지지 않을 만큼
 
         readonly Dictionary<TKey, int> _index = new Dictionary<TKey, int>(Capacity);
         readonly List<Entry> _entries = new List<Entry>(Capacity);

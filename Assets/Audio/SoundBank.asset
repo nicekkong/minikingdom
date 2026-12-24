@@ -148,7 +148,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 539400096a48c477685133d401895c67, type: 3}
     - {fileID: 8300000, guid: 1bf8ca859b47f4df690da6606f0c8ed8, type: 3}
     - {fileID: 8300000, guid: 9ba8d2b07953044cf8cba40736428232, type: 3}
-    Volume: 1
+    Volume: 0.66
     PitchSpread: 0
   - Sfx: 23
     Clips:
@@ -158,7 +158,7 @@ MonoBehaviour:
   - Sfx: 24
     Clips:
     - {fileID: 8300000, guid: d9f3aa6be8a454834b185aad4e6ec59b, type: 3}
-    Volume: 1
+    Volume: 0.92
     PitchSpread: 0
   - Sfx: 25
     Clips:

@@ -596,5 +596,139 @@ namespace MiniKingdom.Game.Tests
             _placement.Cancel();
             Assert.That(ghosts.Cast<Transform>().Any(t => t.gameObject.activeSelf), Is.False);
         }
+
+        // ---- 새 타워 ----
+
+        static IEnumerable<(TowerKind kind, Tier tier)> Steps =>
+            from kind in TowerCatalog.Kinds from Tier tier in System.Enum.GetValues(typeof(Tier)) select (kind, tier);
+
+        Tower Build(TowerKind kind, Vec2 at, Tier tier)
+        {
+            Tower tower = Place(kind, at);
+            foreach (Tier step in new[] { Tier.Reinforced, tier == Tier.FinalA || tier == Tier.BranchA ? Tier.BranchA : Tier.BranchB, tier })
+                if (tower.Tier != tier) _runner.Battle.TryUpgrade(tower.Id, tower.Tier, step);
+            Assert.That(tower.Tier, Is.EqualTo(tier));
+            return tower;
+        }
+
+        [Test]
+        public void Every_step_of_every_tower_has_its_own_name_and_line()
+        {
+            Assert.That(Steps.Select(s => Strings.TowerName(s.kind, s.tier)).Distinct().Count(), Is.EqualTo(30));
+            Assert.That(Steps.Select(s => Strings.TowerLine(s.kind, s.tier)).Distinct().Count(), Is.EqualTo(30));
+            // 갈래는 기준 설계의 이름을 쓴다.
+            Assert.That(Strings.TowerName(TowerKind.Magic, Tier.BranchA), Does.Contain("연쇄 번개"));
+            Assert.That(Strings.TowerName(TowerKind.Magic, Tier.BranchB), Does.Contain("파멸 광선"));
+            Assert.That(Strings.TowerName(TowerKind.Frost, Tier.BranchA), Does.Contain("빙결"));
+            Assert.That(Strings.TowerName(TowerKind.Frost, Tier.BranchB), Does.Contain("한파"));
+            Assert.That(Strings.TowerName(TowerKind.Mine, Tier.BranchA), Does.Contain("깊은 갱도"));
+            Assert.That(Strings.TowerName(TowerKind.Mine, Tier.BranchB), Does.Contain("현상금"));
+        }
+
+        [Test]
+        public void Names_and_lines_fit_every_card()
+        {
+            void Fits(TMP_Text text, string content) =>
+                Assert.That(text.GetPreferredValues(content).x, Is.LessThanOrEqualTo(text.rectTransform.rect.width), content);
+            Transform single = Find<UiButton>("Upgrade").transform, branch = Find<UiButton>("Branch A").transform;
+            TMP_Text title = Find<RectTransform>("Tower Menu").Find("Title").GetComponent<TMP_Text>();
+            foreach ((TowerKind kind, Tier tier) in Steps)
+            {
+                string name = Strings.TowerName(kind, tier), line = Strings.TowerLine(kind, tier);
+                Fits(title, name);
+                foreach (Transform card in new[] { single, branch })
+                {
+                    Fits(card.Find("Name").GetComponent<TMP_Text>(), name);
+                    Fits(card.Find("Line").GetComponent<TMP_Text>(), line);
+                }
+            }
+        }
+
+        // 바뀌는 능력치만 보인다. 공격하는 타워는 v0.1처럼 공격력과 사거리를 늘 보이고, 셋째 줄은 바뀔 때만 나온다.
+        [TestCase(TowerKind.Magic, Tier.BranchA, Tier.FinalA, "공격력 20 34|사거리 3.5 3.8|튀는 수 3 5")]
+        [TestCase(TowerKind.Magic, Tier.BranchB, Tier.FinalB, "공격력 20 34|사거리 3.6 4")]
+        [TestCase(TowerKind.Frost, Tier.Base, Tier.Reinforced, "공격력 2 3|사거리 2.6 3|감속 35% 45%")]
+        [TestCase(TowerKind.Frost, Tier.BranchA, Tier.FinalA, "공격력 3 4|사거리 3 3.3|얼림 0.8초 1.2초")]
+        [TestCase(TowerKind.Frost, Tier.BranchB, Tier.FinalB, "공격력 3 4|사거리 3 3.3|추가 피해 20% 40%")]
+        [TestCase(TowerKind.Mine, Tier.Base, Tier.Reinforced, "웨이브 금화 25 40")]
+        [TestCase(TowerKind.Mine, Tier.BranchA, Tier.FinalA, "웨이브 금화 60 95")]
+        [TestCase(TowerKind.Mine, Tier.BranchB, Tier.FinalB, "웨이브 금화 45 60|현상금 2 4|사거리 3 3.2")]
+        public void Menu_shows_the_stats_that_change(TowerKind kind, Tier from, Tier to, string rows)
+        {
+            Rich();
+            _menu.Open(Build(kind, new Vec2(-3f, 1.7f), from));
+            Assert.That(Find<UiButton>("Upgrade").GetComponent<UpgradeOption>().Tier, Is.EqualTo(to));
+            string[] shown = new[] { "Damage Row", "Range Row", "Extra Row" }.Select(Find<RectTransform>).Where(r => r.gameObject.activeInHierarchy)
+                .Select(r => string.Join(" ", new[] { "Label", "Now", "Next" }.Select(n => r.Find(n).GetComponent<TMP_Text>().text))).ToArray();
+            Assert.That(string.Join("|", shown), Is.EqualTo(rows));
+            foreach (string name in new[] { "Damage Row", "Range Row", "Extra Row" })
+            foreach (TMP_Text text in Find<RectTransform>(name).GetComponentsInChildren<TMP_Text>())
+            {
+                text.ForceMeshUpdate(true);
+                Assert.That(text.isTextOverflowing, Is.False, text.text);
+                Assert.That(text.textBounds.size.x, Is.LessThanOrEqualTo(text.rectTransform.rect.width + 0.5f), text.text);
+            }
+        }
+
+        // 금광은 겨누지 않으므로 우선순위가 없고, 사거리는 현상금 갈래에만 있다.
+        [Test]
+        public void Mine_menu_has_no_priority_and_a_ring_only_for_bounty()
+        {
+            Rich();
+            var ring = Object.FindObjectsByType<RangeRing>(FindObjectsInactive.Include).Single(r => r.name == "Selected Range");
+            Tower mine = Build(TowerKind.Mine, new Vec2(-3f, 1.7f), Tier.Reinforced);
+            _menu.Open(mine);
+            Assert.That(Find<UiButton>("Priority").gameObject.activeInHierarchy, Is.False);
+            Assert.That(Find<UiButton>("Sell").gameObject.activeInHierarchy, Is.True);
+            Assert.That(ring.Visible, Is.False);
+            _runner.Battle.TryUpgrade(mine.Id, Tier.Reinforced, Tier.BranchA);
+            _menu.Refresh();
+            Assert.That(ring.Visible, Is.False);
+            _menu.Open(Build(TowerKind.Mine, new Vec2(0f, 1.7f), Tier.BranchB));
+            Assert.That(ring.Visible, Is.True);
+            _menu.Open(Place(TowerKind.Frost, new Vec2(-1.9f, 1.7f)));
+            Assert.That(Find<UiButton>("Priority").gameObject.activeInHierarchy, Is.True);
+            Assert.That(ring.Visible, Is.True);
+        }
+
+        [Test]
+        public void Every_kind_has_a_preview()
+        {
+            Transform ghosts = _placement.transform;
+            foreach (TowerKind kind in TowerCatalog.Kinds)
+            {
+                _placement.Begin(kind);
+                _placement.Move(new Vec2(-3f, 1.7f));
+                Assert.That(ghosts.Cast<Transform>().Where(t => t.gameObject.activeSelf && t.name.StartsWith("Ghost")).Select(t => t.name), Is.EqualTo(new[] { $"Ghost {kind}_Base" }));
+            }
+            _placement.Cancel();
+        }
+
+        [Test]
+        public void Preview_names_water_and_the_mine_limit()
+        {
+            TMP_Text tag = Find<RectTransform>("Placement Tag").GetComponentInChildren<TMP_Text>(true);
+            BattleConfig river = RiverBridge.CreateBattle();
+            _runner.Begin(new BattleConfig(river.Map, river.Waves, river.Enemies, 100000, 20));
+            Vec2 water = Enumerable.Range(0, 200).Select(i => new Vec2(-8f + i * 0.08f, 0f)).First(v => _runner.Battle.CheckPlacement(v) == PlacementResult.InWater);
+            _placement.Begin(TowerKind.Archer);
+            _placement.Move(water);
+            Assert.That(_placement.Result, Is.EqualTo(PlacementResult.InWater));
+            Assert.That(tag.text, Is.EqualTo("물 위예요"));
+
+            Rich();
+            List<Vec2> spots = OpenSpots(_runner.Battle).ToList();
+            for (int i = 0; i < TowerCatalog.MaxMines; i++)
+                Assert.That(_runner.Battle.TryPlace(TowerKind.Mine, spots.First(v => _runner.Battle.CheckPlacement(v) == PlacementResult.Ok), out _), Is.True);
+            Vec2 open = spots.First(v => _runner.Battle.CheckPlacement(v) == PlacementResult.Ok);
+            _placement.Begin(TowerKind.Mine);
+            _placement.Move(open);
+            Assert.That(_placement.Result, Is.EqualTo(PlacementResult.MineLimit));
+            Assert.That(tag.text, Is.EqualTo("금광은 3개까지예요"));
+            _placement.Begin(TowerKind.Archer);
+            _placement.Move(open);
+            Assert.That(_placement.Valid, Is.True, "다른 타워는 그 자리에 놓을 수 있다");
+            _placement.Cancel();
+        }
     }
 }

@@ -529,6 +529,136 @@ namespace MiniKingdom.EditorTools
             }
         }
 
+        // ---- 새 타워와 적 ----
+
+        /// <summary>
+        /// tower_*.png. 번개와 튀는 줄, 약하고 센 광선, 서리 파동과 얼린 적, 금광의 금화와 현상금, 되살아나는 연기, 왕의 소환,
+        /// 마법 탑, 서리 탑, 금광의 업그레이드 메뉴.
+        /// </summary>
+        [MenuItem("MiniKingdom/Capture New Towers")]
+        public static void NewTowers()
+        {
+            GameSettings.UseKeys("capture.");
+            SaveSlot.UseKeys("capture.");
+            try
+            {
+                NewTowers(Sizes[0]);
+            }
+            finally
+            {
+                GameSettings.UseKeys(GameSettings.DefaultKeys);
+                SaveSlot.UseKeys(SaveSlot.DefaultKeys);
+            }
+            Debug.Log("[MK] Capture.NewTowers 완료");
+        }
+
+        // 이 적들만 나오는 두 웨이브. hp는 적 체력의 배율이다.
+        static void Waves(HudStage ui, float hp, params (EnemyKind kind, int count, float interval)[] groups)
+        {
+            var defs = EnemyCatalog.All.ToDictionary(p => p.Key, p =>
+            {
+                EnemyDef d = p.Value;
+                return new EnemyDef(d.Kind, d.Hp * hp, d.Speed, d.Reward, d.LeakDamage, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
+            });
+            var wave = new WaveDef(groups.Select(g => new SpawnGroup(g.kind, g.count, g.interval, 0f)).ToArray());
+            ui.Runner.Begin(new BattleConfig(MeadowVillage.Map, new[] { wave, wave }, defs, 9000, 999));
+        }
+
+        static void NewTowers(Vector2Int size)
+        {
+            string at = $"_{size.x}x{size.y}";
+            using (var ui = new HudStage(size))
+            {
+                Waves(ui, 6f, (EnemyKind.Minion, 14, 0.35f));
+                ui.Build(TowerKind.Magic, new Vec2(-1.2f, 1.7f), Tier.FinalA);
+                ui.Runner.Battle.StartNextWave();
+                int magic = ui.Runner.Battle.Towers[0].Id;
+                ui.Run(6f);
+                ui.RunUntil(e => e.Type == BattleEventType.TowerFired && e.Id == magic);
+                ui.Run(0.12f);
+                ui.Save("tower_bolt" + at);
+                ui.RunUntil(e => e.Type == BattleEventType.ChainJumped);
+                ui.Run(0.04f);
+                ui.Save("tower_chain" + at);
+            }
+            using (var ui = new HudStage(size))
+            {
+                Waves(ui, 40f, (EnemyKind.Shield, 4, 1.2f));
+                ui.Build(TowerKind.Magic, new Vec2(0.9f, 1.7f), Tier.FinalB);
+                Tower beam = ui.Runner.Battle.Towers[0];
+                ui.Runner.Battle.StartNextWave();
+                ui.RunUntil(e => e.Type == BattleEventType.BeamTick);
+                ui.Run(0.1f);
+                ui.Save("tower_beam_low" + at);
+                for (int i = 0; i < 60 * 30 && beam.BeamPower < beam.Stats.BeamMax * 0.98f; i++) ui.Run(BattleClock.Step);
+                ui.Save("tower_beam_high" + at);
+            }
+            using (var ui = new HudStage(size))
+            {
+                Waves(ui, 30f, (EnemyKind.Minion, 16, 0.3f), (EnemyKind.Rogue, 6, 0.6f));
+                ui.Build(TowerKind.Frost, new Vec2(2.2f, -1.0f), Tier.FinalA);
+                ui.Build(TowerKind.Frost, new Vec2(-2.0f, -1.0f), Tier.FinalB);
+                ui.Runner.Battle.StartNextWave();
+                ui.Run(5f);
+                ui.RunUntil(e => e.Type == BattleEventType.FrostPulse);
+                ui.Run(0.15f);
+                ui.Save("tower_frost_pulse" + at);
+                ui.RunUntil(e => e.Type == BattleEventType.Frozen);
+                ui.Run(0.2f);
+                ui.Save("tower_frozen" + at);
+            }
+            using (var ui = new HudStage(size))
+            {
+                Waves(ui, 1f, (EnemyKind.Minion, 10, 0.5f));
+                ui.Build(TowerKind.Mine, new Vec2(-3.4f, 1.7f), Tier.FinalB);
+                ui.Build(TowerKind.Archer, new Vec2(-1.2f, 1.7f), Tier.FinalA);
+                ui.Runner.Battle.StartNextWave();
+                ui.RunUntil(e => e.Type == BattleEventType.BountyPaid);
+                ui.Run(0.15f);
+                ui.Save("tower_bounty" + at);
+                ui.RunUntil(e => e.Type == BattleEventType.MinePaid);
+                ui.Run(0.15f);
+                ui.Save("tower_mine_coins" + at);
+            }
+            using (var ui = new HudStage(size))
+            {
+                Waves(ui, 1f, (EnemyKind.Mage, 2, 1.5f), (EnemyKind.Minion, 12, 0.4f));
+                ui.Build(TowerKind.Archer, new Vec2(-0.5f, 1.6f), Tier.Reinforced);
+                ui.Runner.Battle.StartNextWave();
+                ui.RunUntil(e => e.Type == BattleEventType.EnemyRevived);
+                ui.Run(0.08f);
+                ui.Save("tower_revive1" + at);
+                ui.Run(0.3f);
+                ui.Save("tower_revive2" + at);
+            }
+            using (var ui = new HudStage(size))
+            {
+                Waves(ui, 0.15f, (EnemyKind.King, 1, 1f));
+                ui.Build(TowerKind.Archer, new Vec2(-0.5f, 1.6f), Tier.FinalA);
+                ui.Runner.Battle.StartNextWave();
+                ui.Run(2.5f);
+                ui.Save("tower_king" + at);
+                ui.RunUntil(e => e.Type == BattleEventType.KingSummoned);
+                ui.Run(0.1f);
+                ui.Save("tower_king_summon1" + at);
+                ui.Run(0.5f);
+                ui.Save("tower_king_summon2" + at);
+            }
+            using (var ui = new HudStage(size, gold: 9000))
+            {
+                ui.Build(TowerKind.Magic, new Vec2(-0.5f, 1.6f), Tier.Reinforced);
+                ui.Build(TowerKind.Frost, new Vec2(2.2f, -1.0f), Tier.BranchA);
+                ui.Build(TowerKind.Mine, new Vec2(-3.4f, 1.7f), Tier.BranchB);
+                ui.Build(TowerKind.Mine, new Vec2(-5.6f, 0.2f), Tier.Base);
+                string[] names = { "magic", "frost", "mine_bounty", "mine" };
+                for (int i = 0; i < names.Length; i++)
+                {
+                    ui.Menu.Open(ui.Runner.Battle.Towers[i]);
+                    ui.Save($"tower_menu_{names[i]}{at}");
+                }
+            }
+        }
+
         // ---- 부하 시험 ----
 
         /// <summary>stress_*.png. 부하 시험의 전투와 마지막 표. 표의 숫자는 모양을 보려고 지어낸 것이다.</summary>

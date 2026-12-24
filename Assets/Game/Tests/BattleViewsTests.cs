@@ -166,7 +166,7 @@ namespace MiniKingdom.Game.Tests
             Assert.That(_views.EnemyCount + _views.FinishingCount + _views.BurstCount + _views.ProjectileCount + _views.FireCount, Is.Zero);
             foreach (string parent in new[] { "Enemies", "Towers", "Projectiles", "Fx" })
                 foreach (Transform child in GameObject.Find(parent).transform)
-                    Assert.That(child.gameObject.activeSelf, Is.EqualTo(child.name == "Health Bars"), child.name);
+                    Assert.That(child.gameObject.activeSelf, Is.EqualTo(child.name == "Health Bars" || child.name == "Beams"), child.name);
         }
 
         // ---- 전투가 끝난 뒤 ----
@@ -241,7 +241,7 @@ namespace MiniKingdom.Game.Tests
 
         bool BoulderAndFire() => _views.FireCount > 0 && _runner.Battle.Projectiles.Any(p => p.Kind == TowerKind.Catapult && p.Progress > 0.1f && p.Progress < 0.8f);
 
-        static ProjectileView ActiveProjectile() => GameObject.Find("Projectiles").GetComponentsInChildren<ProjectileView>().First(p => p.Kind == TowerKind.Catapult);
+        static ProjectileView ActiveProjectile() => GameObject.Find("Projectiles").GetComponentsInChildren<ProjectileView>().First(p => p.Style == AttackStyle.Boulder);
 
         // 두 번째 웨이브 없이 끝나는 전투로 바꾼다.
         void SkipSecondWave()
@@ -394,6 +394,166 @@ namespace MiniKingdom.Game.Tests
             Assert.That(_views.EnemyCount, Is.EqualTo(50));
             Assert.That(GameObject.Find("Enemies").transform.childCount, Is.EqualTo(enemies));
             Assert.That(GameObject.Find("Projectiles").transform.childCount, Is.EqualTo(projectiles));
+        }
+
+        // ---- 새 타워와 적 ----
+
+        // 적 종류마다 체력이 아주 많은 한 무리를 내보낸다.
+        void BeginKinds(float hp, params (EnemyKind kind, int count)[] groups)
+        {
+            var defs = new Dictionary<EnemyKind, EnemyDef>();
+            // 마법사와 왕이 부르는 병사의 정의도 있어야 한다.
+            foreach (EnemyKind kind in groups.Select(g => g.kind).Append(EnemyKind.Minion))
+            {
+                EnemyDef d = EnemyCatalog.All[kind];
+                defs[kind] = new EnemyDef(kind, hp, d.Speed, d.Reward, d.LeakDamage, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
+            }
+            var wave = new WaveDef(groups.Select(g => new SpawnGroup(g.kind, g.count, 0.4f, 0f)).ToArray());
+            _runner.Begin(new BattleConfig(MeadowVillage.Map, new[] { wave, wave }, defs, 50000, 999));
+        }
+
+        // near에서 가장 가까운, 지을 수 있는 자리.
+        Vec2 Free(Vec2 near)
+        {
+            for (float r = 0f; r < 2f; r += 0.1f)
+            for (int i = 0; i < 24; i++)
+            {
+                var at = new Vec2(near.X + r * Mathf.Cos(i * Mathf.PI / 12f), near.Y + r * Mathf.Sin(i * Mathf.PI / 12f));
+                if (_runner.Battle.CheckPlacement(at) == PlacementResult.Ok) return at;
+            }
+            throw new System.InvalidOperationException($"{near.X}, {near.Y} 근처에 자리가 없다");
+        }
+
+        Tower Build(TowerKind kind, Vec2 at, Tier tier)
+        {
+            Assert.That(_runner.Battle.TryPlace(kind, at, out Tower tower), Is.True, $"{kind} {at.X}, {at.Y}");
+            foreach (Tier step in new[] { Tier.Reinforced, tier == Tier.FinalA || tier == Tier.BranchA ? Tier.BranchA : Tier.BranchB, tier })
+                if (tower.Tier != tier) _runner.Battle.TryUpgrade(tower.Id, tower.Tier, step);
+            Assert.That(tower.Tier, Is.EqualTo(tier));
+            return tower;
+        }
+
+        [Test]
+        public void Magic_tower_shoots_its_own_bolt()
+        {
+            Begin(minions: 3, interval: 1f);
+            _runner.Battle.TryPlace(TowerKind.Magic, NearRoad, out _);
+            _runner.Battle.StartNextWave();
+            RunUntil(() => _views.ProjectileCount == 1);
+            ProjectileView bolt = GameObject.Find("Projectiles").GetComponentsInChildren<ProjectileView>().Single();
+            Assert.That(bolt.Style, Is.EqualTo(AttackStyle.Bolt));
+            Assert.That(_runner.Battle.Projectiles[0].Style, Is.EqualTo(AttackStyle.Bolt));
+        }
+
+        // 광선은 배율이 오를수록 굵어지고, 대상이 없으면 사라진다.
+        [Test]
+        public void Beam_reaches_its_target_and_thickens_with_the_ramp()
+        {
+            Begin(minions: 1, interval: 1f, hp: 1e6f);
+            Tower tower = Build(TowerKind.Magic, NearRoad, Tier.BranchB);
+            _runner.Battle.StartNextWave();
+            RunUntil(() => tower.BeamTargetId.HasValue);
+            Frame();
+            Assert.That(_views.BeamCount, Is.EqualTo(1));
+            Assert.That(_views.TryGetBeam(tower.Id, out float thin), Is.True);
+            RunUntil(() => tower.BeamPower >= tower.Stats.BeamMax - 0.01f);
+            Frame();
+            _views.TryGetBeam(tower.Id, out float thick);
+            Assert.That(thick, Is.GreaterThan(thin * 1.8f));
+            _runner.Battle.Damage(_runner.Battle.Enemies[0], 1e9f);
+            Frame();
+            Assert.That(_views.BeamCount, Is.Zero);
+        }
+
+        [Test]
+        public void Chilled_enemy_glows_blue_and_frozen_one_sits_in_ice()
+        {
+            Begin(minions: 1, interval: 1f, hp: 1e6f);
+            Build(TowerKind.Frost, NearRoad, Tier.BranchA);
+            _runner.Battle.StartNextWave();
+            Enemy enemy = null;
+            RunUntil(() => (enemy = _runner.Battle.Enemies.FirstOrDefault()) != null && enemy.FrozenLeft > 0f);
+            Frame();
+            _views.TryGetEnemy(enemy.Id, out EnemyView view);
+            Assert.That(view.Frozen && view.Chilled, Is.True);
+            Assert.That(view.GetComponentInChildren<Animator>().speed, Is.Zero);
+            RunUntil(() => enemy.FrozenLeft <= 0f);
+            Frame();
+            Assert.That(view.Frozen, Is.False);
+            Assert.That(view.Chilled, Is.True, "얼음이 녹아도 한동안 느리다");
+            RunUntil(() => enemy.SlowLeft <= 0f); // 파동은 1초마다 오고 감속은 1.5초라 사거리를 벗어나야 풀린다
+            Frame();
+            Assert.That(view.Chilled, Is.False);
+            Assert.That(view.GetComponentInChildren<SkinnedMeshRenderer>().sharedMaterial.name, Is.EqualTo("Skeleton"));
+        }
+
+        // 되살아나거나 불려 나온 병사는 땅에서 솟아오르고, 처음부터 길에 서 있던 적은 그렇지 않다.
+        [Test]
+        public void Revived_and_summoned_minions_rise_from_the_ground()
+        {
+            BeginKinds(1e6f, (EnemyKind.King, 1));
+            _runner.Battle.StartNextWave();
+            Frames(3f);
+            Enemy king = _runner.Battle.Enemies[0];
+            _views.TryGetEnemy(king.Id, out EnemyView kingView);
+            Assert.That(kingView.Rising, Is.False);
+            _runner.Battle.Damage(king, king.Def.Hp * 0.3f, DamageType.Magic);
+            Frame();
+            Frame();
+            Enemy[] summoned = _runner.Battle.Enemies.Where(e => e.Def.Kind == EnemyKind.Minion).ToArray();
+            Assert.That(summoned.Length, Is.EqualTo(king.Def.SummonCount));
+            foreach (Enemy minion in summoned)
+            {
+                Assert.That(_views.TryGetEnemy(minion.Id, out EnemyView view), Is.True);
+                Assert.That(view.Rising, Is.True);
+            }
+            Frames(0.6f);
+            foreach (Enemy minion in summoned)
+            {
+                _views.TryGetEnemy(minion.Id, out EnemyView view);
+                Assert.That(view.Rising, Is.False);
+            }
+        }
+
+        [Test]
+        public void King_shows_a_big_bar_even_at_full_health()
+        {
+            BeginKinds(1e6f, (EnemyKind.King, 1), (EnemyKind.Minion, 1));
+            _runner.Battle.StartNextWave();
+            Frames(1.5f);
+            var bars = Object.FindAnyObjectByType<HealthBars>();
+            Assert.That(_runner.Battle.Enemies.Count, Is.EqualTo(2));
+            Assert.That(bars.Count, Is.EqualTo(1), "다치지 않은 병사의 막대는 없다");
+            _views.TryGetEnemy(_runner.Battle.Enemies.First(e => e.Def.Kind == EnemyKind.King).Id, out EnemyView king);
+            Assert.That(king.BarScale, Is.GreaterThan(2f));
+        }
+
+        // 미리 만들어 둔 것만으로 모든 공격 방식과 모든 적, 불, 뼈, 광선을 처음 보여 준다.
+        [Test]
+        public void First_use_of_every_style_and_enemy_creates_nothing()
+        {
+            _views.Prewarm();
+            var parents = new[] { "Enemies", "Projectiles", "Fx" };
+            int[] before = parents.Select(n => GameObject.Find(n).GetComponentsInChildren<Transform>(true).Length).ToArray();
+            BeginKinds(150f, (EnemyKind.Minion, 6), (EnemyKind.Rogue, 3), (EnemyKind.Shield, 2), (EnemyKind.Mage, 2), (EnemyKind.King, 1));
+            Build(TowerKind.Archer, NearRoad, Tier.FinalA);
+            Build(TowerKind.Catapult, new Vec2(-1f, 2.3f), Tier.FinalB);
+            Build(TowerKind.Magic, new Vec2(0.5f, 2.3f), Tier.FinalA);
+            Build(TowerKind.Magic, new Vec2(-2.2f, 1.15f), Tier.FinalB);
+            Build(TowerKind.Frost, Free(new Vec2(1.9f, 2.3f)), Tier.FinalA);
+            Build(TowerKind.Mine, Free(new Vec2(-4.4f, 2.3f)), Tier.FinalB);
+            var seen = new HashSet<AttackStyle>();
+            _runner.Battle.StartNextWave();
+            for (int i = 0; i < 20 * 60; i++)
+            {
+                Frame();
+                foreach (Projectile p in _runner.Battle.Projectiles) seen.Add(p.Style);
+                if (_runner.Battle.Towers.Any(t => t.BeamTargetId.HasValue)) seen.Add(AttackStyle.Beam);
+            }
+            Assert.That(seen, Is.SupersetOf(new[] { AttackStyle.Arrow, AttackStyle.Boulder, AttackStyle.Bolt, AttackStyle.Beam }));
+            Assert.That(_runner.Kills, Is.GreaterThan(5));
+            int[] after = parents.Select(n => GameObject.Find(n).GetComponentsInChildren<Transform>(true).Length).ToArray();
+            Assert.That(after, Is.EqualTo(before));
         }
 
         // ---- 메모리 ----

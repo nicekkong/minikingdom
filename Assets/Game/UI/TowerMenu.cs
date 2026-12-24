@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace MiniKingdom.Game
 {
-    /// <summary>판을 눌러 고른 타워 옆에 업그레이드, 우선순위, 판매를 보여 준다.</summary>
+    /// <summary>판을 눌러 고른 타워 옆에 업그레이드, 우선순위, 판매를 보여 준다. 겨누지 않는 금광에는 우선순위가 없다.</summary>
     public class TowerMenu : MonoBehaviour, IPointerDownHandler, IPointerClickHandler
     {
         const float TowerHeight = 1.7f;   // 누를 수 있는 타워의 높이(월드)
@@ -37,7 +37,7 @@ namespace MiniKingdom.Game
         [SerializeField] Sprite[] _priorityIcons = new Sprite[0];
         [SerializeField] UiButton _sell;
         [SerializeField] TMP_Text _refund;
-        [Tooltip("궁수 6단계, 투석기 6단계 순서")]
+        [Tooltip("TowerKind 순서로 종류마다 6단계")]
         [SerializeField] Sprite[] _portraits = new Sprite[0];
 
         static readonly Color PipOn = new Color(1f, .80f, .25f);
@@ -176,7 +176,9 @@ namespace MiniKingdom.Game
                 _branchB.ShowUpgrade(kind, _shownTier, next[1], Portrait(kind, next[1]));
             }
             _refund.text = Strings.Bonus(_runner.Battle.RefundFor(_tower));
-            ShowPriority();
+            bool aims = TowerCatalog.Style(kind, _shownTier) != AttackStyle.None;
+            _priority.gameObject.SetActive(aims);
+            if (aims) ShowPriority();
             _ring.Show(_tower.Position, _tower.Stats, RingLook.Selected);
         }
 
@@ -235,7 +237,7 @@ namespace MiniKingdom.Game
 
         void NextPriority()
         {
-            if (!StillValid()) return;
+            if (!StillValid() || !_priority.gameObject.activeSelf) return;
             int count = _priorityIcons.Length;
             _runner.Battle.SetPriority(_tower.Id, (TargetPriority)(((int)_tower.Priority + 1) % count));
             ShowPriority();

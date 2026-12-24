@@ -26,10 +26,10 @@ namespace MiniKingdom.EditorTools
         static readonly Vector2 GoldDark = new Vector2(.4375f, .62f);
 
         // 해골 색표에서 수정이 쓰는 칸. 보라는 흰-회색 칸에 ArcaneGlow의 보라를 곱한 색이고, 하늘빛은 위가 밝다.
-        static readonly Vector2 VioletDeep = new Vector2(.9375f, .34f);
-        static readonly Vector2 VioletLight = new Vector2(.9375f, .49f);
-        static readonly Vector2 IceDeep = new Vector2(.4375f, .07f);
-        static readonly Vector2 IceLight = new Vector2(.4375f, .235f);
+        internal static readonly Vector2 VioletDeep = new Vector2(.9375f, .34f);
+        internal static readonly Vector2 VioletLight = new Vector2(.9375f, .49f);
+        internal static readonly Vector2 IceDeep = new Vector2(.4375f, .07f);
+        internal static readonly Vector2 IceLight = new Vector2(.4375f, .235f);
         static readonly Vector2 RingGold = new Vector2(.3125f, .20f);
         static readonly Vector2 RingShade = new Vector2(.3125f, .10f);
         static readonly Vector2 Snow = new Vector2(.1875f, .97f);   // Medieval 색표의 흰 칸
@@ -412,7 +412,7 @@ namespace MiniKingdom.EditorTools
         // ---- 만든 메시 ----
 
         /// <summary>결정 하나. 바닥 at에서 tilt만큼 바깥으로 기울어 yaw 쪽을 향한다. blunt이면 끝이 뭉툭하다.</summary>
-        readonly struct Shard
+        internal readonly struct Shard
         {
             public readonly Vector3 At;
             public readonly float Tilt, Yaw, Height, Radius;
@@ -430,7 +430,7 @@ namespace MiniKingdom.EditorTools
         }
 
         /// <summary>여섯 모 결정 묶음. 아래는 진한 색, 위는 밝은 색이고 면마다 각이 져 장난감 보석처럼 보인다.</summary>
-        static BoardGeometry.MeshBuffer Crystals(Shard[] shards, Vector2 deep, Vector2 light)
+        internal static BoardGeometry.MeshBuffer Crystals(Shard[] shards, Vector2 deep, Vector2 light)
         {
             var all = new BoardGeometry.MeshBuffer();
             foreach (Shard shard in shards)

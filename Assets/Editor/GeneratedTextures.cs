@@ -204,6 +204,13 @@ namespace MiniKingdom.EditorTools
             return (1f - along) * Mathf.Clamp01(1.6f * (1f - Mathf.Abs(y) / width));
         });
 
+        /// <summary>번개 줄과 광선. 가로(x)로 가운데가 가장 진하고, 세로(y)로도 옅어져 정사각형으로 쓰면 둥근 빛이 된다.</summary>
+        public static string BuildBeam() => Mask("fx_beam", 32, 32, (x, y) =>
+        {
+            float across = Mathf.Clamp01(1f - x * x), along = Mathf.Clamp01(1f - y * y);
+            return across * across * along * along * (0.75f + 0.25f * Mathf.Clamp01(1f - Mathf.Abs(x) * 3f));
+        });
+
         // 흰 그림에 투명도만 그린다. x와 y는 가운데가 0이고 끝이 1이다.
         static string Mask(string name, int width, int height, Func<float, float, float> alpha)
         {

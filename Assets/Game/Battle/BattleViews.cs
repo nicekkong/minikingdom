@@ -8,10 +8,30 @@ namespace MiniKingdom.Game
     public class BattleViews : MonoBehaviour
     {
         const float BarGap = 0.16f; // 머리 위 체력 막대까지의 틈
+        const int KingNotches = 3;  // 왕이 병사를 부르는 체력 75, 50, 25%(Battle.Abilities의 SummonThresholds)
+        const int MaxBeams = 32;
+
+        // 초원 마을 19웨이브(병사 96, 도적 45, 방패 20, 마법사 9, 모두 170명)가 한꺼번에 길에 있어도 새로 만들지 않는 수.
+        // 쓰러지는 동안(0.62초)에도 자리를 차지하고, 되살아나거나 불려 나온 병사가 더해진다.
+        static readonly (EnemyKind kind, int count)[] EnemyPrewarm =
+        {
+            (EnemyKind.Minion, 120), (EnemyKind.Rogue, 52), (EnemyKind.Shield, 24), (EnemyKind.Mage, 12), (EnemyKind.King, 2),
+        };
+        // 타워 25기가 모두 같은 종류여도 모자라지 않을 만큼. 광선은 투사체가 없어 GlowLines가 그린다.
+        static readonly (AttackStyle style, int count)[] ProjectilePrewarm =
+        {
+            (AttackStyle.Arrow, 40), (AttackStyle.Boulder, 12), (AttackStyle.Bolt, 16),
+        };
+        const int FirePrewarm = 8, BurstPrewarm = 24;
+
+        static readonly Color32 BeamGlowLow = new Color32(150, 70, 255, 120), BeamGlowHigh = new Color32(190, 110, 255, 230);
+        static readonly Color32 BeamCoreLow = new Color32(240, 200, 255, 170), BeamCoreHigh = new Color32(255, 245, 255, 255);
 
         [SerializeField] BattleRunner _runner;
         [SerializeField] Camera _camera;
         [SerializeField] HealthBars _bars;
+        [Tooltip("마법 탑의 광선")]
+        [SerializeField] GlowLines _beams;
         [Header("부모")]
         [SerializeField] Transform _enemyParent;
         [SerializeField] Transform _towerParent;
@@ -25,10 +45,14 @@ namespace MiniKingdom.Game
         [SerializeField] BoneBurst _burstPrefab;
 
         readonly Dictionary<EnemyKind, ViewPool<EnemyView>> _enemyPools = new Dictionary<EnemyKind, ViewPool<EnemyView>>();
-        readonly Dictionary<TowerKind, ViewPool<ProjectileView>> _projectilePools = new Dictionary<TowerKind, ViewPool<ProjectileView>>();
+        readonly Dictionary<AttackStyle, ViewPool<ProjectileView>> _projectilePools = new Dictionary<AttackStyle, ViewPool<ProjectileView>>();
         readonly Dictionary<(TowerKind, Tier), ViewPool<TowerView>> _towerPools = new Dictionary<(TowerKind, Tier), ViewPool<TowerView>>();
         readonly List<EnemyView> _finishing = new List<EnemyView>(64);
         readonly List<BoneBurst> _bursts = new List<BoneBurst>(64);
+        readonly int[] _beamTowers = new int[MaxBeams];
+        readonly float[] _beamWidths = new float[MaxBeams];
+        int _beamCount;
+        float _beamClock;
         ViewPool<FireView> _firePool;
         ViewPool<BoneBurst> _burstPool;
         ViewSet<int, EnemyView> _enemies;
@@ -43,6 +67,21 @@ namespace MiniKingdom.Game
         public int BurstCount => _bursts.Count;
         public int ProjectileCount => _projectiles?.Count ?? 0;
         public int FireCount => _fires?.Count ?? 0;
+        /// <summary>지금 그리고 있는 광선의 수.</summary>
+        public int BeamCount => _beamCount;
+
+        /// <summary>이 타워가 지금 광선을 쏘고 있으면 그 굵기(월드).</summary>
+        public bool TryGetBeam(int towerId, out float width)
+        {
+            for (int i = 0; i < _beamCount; i++)
+            {
+                if (_beamTowers[i] != towerId) continue;
+                width = _beamWidths[i];
+                return true;
+            }
+            width = 0f;
+            return false;
+        }
 
         public bool TryGetEnemy(int id, out EnemyView view)
         {
@@ -71,14 +110,14 @@ namespace MiniKingdom.Game
         // 편집 모드에서는 불리지 않으므로 장면 파일에 만들어 둔 것이 저장되지 않는다.
         void Start() => Prewarm();
 
-        /// <summary>큰 웨이브 도중에 새로 만들지 않도록 미리 만들어 둔다. 타워는 세울 때 하나씩 만들어도 된다.</summary>
+        /// <summary>큰 웨이브 도중에 새로 만들지 않도록 적 종류와 공격 방식마다 미리 만들어 둔다. 타워는 세울 때 하나씩 만들어도 된다.</summary>
         public void Prewarm()
         {
             Connect();
-            foreach (KeyValuePair<EnemyKind, ViewPool<EnemyView>> pool in _enemyPools) pool.Value.Prewarm(pool.Key == EnemyKind.Minion ? 60 : 20);
-            foreach (KeyValuePair<TowerKind, ViewPool<ProjectileView>> pool in _projectilePools) pool.Value.Prewarm(pool.Key == TowerKind.Archer ? 30 : 8);
-            _firePool.Prewarm(4);
-            _burstPool.Prewarm(12);
+            foreach ((EnemyKind kind, int count) in EnemyPrewarm) _enemyPools[kind].Prewarm(count);
+            foreach ((AttackStyle style, int count) in ProjectilePrewarm) _projectilePools[style].Prewarm(count);
+            _firePool.Prewarm(FirePrewarm);
+            _burstPool.Prewarm(BurstPrewarm);
         }
 
         void LateUpdate() => Refresh(Time.deltaTime);
@@ -139,6 +178,10 @@ namespace MiniKingdom.Game
                 case BattleEventType.TowerFired:
                     if (_towers.TryGet(e.Id, out TowerView shooter)) shooter.Fire();
                     break;
+                case BattleEventType.FrostPulse:
+                case BattleEventType.MinePaid:
+                    if (_towers.TryGet(e.Id, out TowerView pulsing)) pulsing.Pulse();
+                    break;
             }
         }
 
@@ -154,6 +197,8 @@ namespace MiniKingdom.Game
             _finishing.Clear();
             foreach (BoneBurst burst in _bursts) _burstPool.Release(burst);
             _bursts.Clear();
+            _beamCount = 0;
+            if (_beams != null) _beams.Clear();
         }
 
         // ---- 상태 맞추기 ----
@@ -174,12 +219,16 @@ namespace MiniKingdom.Game
                 {
                     view = _enemyPools[enemy.Def.Kind].Get();
                     view.Show(enemy, path);
+                    // 마법사가 되살리거나 왕이 부른 병사는 금화를 주지 않는다. 그런 병사는 길 가운데 땅에서 솟아오른다.
+                    if (enemy.Revived || enemy.Reward < enemy.Def.Reward) view.Rise();
                     _enemies.Add(enemy.Id, view);
                 }
                 if (finished) view.Stand(timeScale, elapsed);
                 else view.Follow(enemy, timeScale, elapsed);
-                if (enemy.Hp < enemy.Def.Hp)
-                    _bars.Add(view.transform.position + Vector3.up * (view.Height + BarGap), enemy.Hp / enemy.Def.Hp, view.BarScale);
+                // 왕의 막대는 다치기 전부터 크게 보이고, 병사를 부르는 자리에 눈금이 있다.
+                bool king = enemy.Def.SummonCount > 0;
+                if (enemy.Hp < enemy.Def.Hp || king)
+                    _bars.Add(view.transform.position + Vector3.up * (view.Height + BarGap), enemy.Hp / enemy.Def.Hp, view.BarScale, king ? KingNotches : 0);
             }
             _bars.End();
             _enemies.EndRound();
@@ -188,6 +237,9 @@ namespace MiniKingdom.Game
         void RefreshTowers(float elapsed)
         {
             IReadOnlyList<Tower> towers = _battle.Towers;
+            _beamClock += elapsed;
+            _beamCount = 0;
+            _beams.Begin(_camera.transform);
             _towers.BeginRound();
             for (int i = 0; i < towers.Count; i++)
             {
@@ -203,8 +255,27 @@ namespace MiniKingdom.Game
                 if (tower.TargetId.HasValue && _enemies.TryGet(tower.TargetId.Value, out EnemyView target)) view.AimAt(target.transform.position);
                 else view.ClearAim();
                 view.Refresh(elapsed);
+                if (!_runner.Finished && tower.BeamTargetId.HasValue && _enemies.TryGet(tower.BeamTargetId.Value, out EnemyView lit)) Beam(tower, view, lit);
             }
             _towers.EndRound();
+            _beams.End();
+        }
+
+        // 배율이 오를수록 굵고 밝다. 수정 끝에서 적의 가슴까지 조금씩 일렁인다. 멈추면 일렁임도 멈춘다.
+        void Beam(Tower tower, TowerView view, EnemyView target)
+        {
+            if (_beamCount >= MaxBeams) return;
+            float power = Mathf.InverseLerp(1f, Mathf.Max(1.01f, tower.Stats.BeamMax), tower.BeamPower);
+            Vector3 from = view.Muzzle, to = target.transform.position + Vector3.up * (target.Height * 0.55f);
+            int seed = (int)(_beamClock * 30f) + tower.Id * 977;
+            float glow = Mathf.Lerp(0.16f, 0.46f, power), core = Mathf.Lerp(0.05f, 0.15f, power);
+            _beams.Add(from, to, glow, Color32.Lerp(BeamGlowLow, BeamGlowHigh, power), 0.05f, seed, 6);
+            _beams.Add(from, to, core, Color32.Lerp(BeamCoreLow, BeamCoreHigh, power), 0.02f, seed + 1, 6);
+            _beams.AddGlow(to, glow * 1.9f, Color32.Lerp(BeamGlowLow, BeamGlowHigh, power));
+            _beams.AddGlow(from, glow * 1.6f, Color32.Lerp(BeamCoreLow, BeamCoreHigh, power));
+            _beamTowers[_beamCount] = tower.Id;
+            _beamWidths[_beamCount] = glow;
+            _beamCount++;
         }
 
         TowerView ShowTower(Tower tower, TowerView replaced)
@@ -230,7 +301,7 @@ namespace MiniKingdom.Game
                 Projectile projectile = projectiles[i];
                 if (!_projectiles.TryKeep(projectile.Id, out ProjectileView view))
                 {
-                    view = _projectilePools[projectile.Kind].Get();
+                    view = _projectilePools[projectile.Style].Get();
                     bool standing = _towers.TryGet(projectile.TowerId, out TowerView tower);
                     Vector3 muzzle = standing ? tower.Muzzle : new Vector3(projectile.From.X, 1f, projectile.From.Y);
                     view.Show(projectile, muzzle, standing ? tower.Tier : Tier.Base);
@@ -310,7 +381,7 @@ namespace MiniKingdom.Game
         void CreatePools()
         {
             foreach (EnemyView prefab in _enemyPrefabs) _enemyPools.Add(prefab.Kind, PoolOf(prefab, _enemyParent));
-            foreach (ProjectileView prefab in _projectilePrefabs) _projectilePools.Add(prefab.Kind, PoolOf(prefab, _projectileParent));
+            foreach (ProjectileView prefab in _projectilePrefabs) _projectilePools.Add(prefab.Style, PoolOf(prefab, _projectileParent));
             foreach (TowerView prefab in _towerPrefabs) _towerPools.Add((prefab.Kind, prefab.Tier), PoolOf(prefab, _towerParent));
             _firePool = PoolOf(_firePrefab, _fxParent);
             _burstPool = new ViewPool<BoneBurst>(() =>
@@ -322,7 +393,7 @@ namespace MiniKingdom.Game
 
             _enemies = new ViewSet<int, EnemyView>(view => _enemyPools[view.Kind].Release(view));
             _towers = new ViewSet<int, TowerView>(ReleaseTower);
-            _projectiles = new ViewSet<int, ProjectileView>(view => _projectilePools[view.Kind].Release(view));
+            _projectiles = new ViewSet<int, ProjectileView>(view => _projectilePools[view.Style].Release(view));
             _fires = new ViewSet<FirePatch, FireView>(_firePool.Release);
         }
 

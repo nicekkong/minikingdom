@@ -3,20 +3,21 @@ using UnityEngine;
 
 namespace MiniKingdom.Game
 {
-    /// <summary>날아가는 화살이나 돌. 높이와 시작점, 옆으로 벗어난 만큼은 겉모습에만 있다.</summary>
+    /// <summary>날아가는 화살, 번개나 돌. 높이와 시작점, 옆으로 벗어난 만큼은 겉모습에만 있다.</summary>
     public class ProjectileView : MonoBehaviour
     {
         const float ChestHeight = 0.38f;
         const float TailLength = 1.5f;
+        const float BoltTail = 0.7f;
 
-        [SerializeField] TowerKind _kind;
+        [Tooltip("이 모습이 그리는 공격 방식. 풀도 이것으로 나눈다.")]
+        [SerializeField] AttackStyle _style;
         [SerializeField] Transform _model;
         [Tooltip("화염탄일 때만 켜는 불꽃(돌에만 있다)")]
         [SerializeField] GameObject _flames;
-        [Tooltip("화살 뒤로 늘어지는 꼬리. 길이 1인 모양이다(화살에만 있다)")]
+        [Tooltip("화살과 번개 뒤로 늘어지는 꼬리. 길이 1인 모양이다(돌에는 없다)")]
         [SerializeField] Transform _tail;
 
-        AttackStyle _style;
         Vector3 _startOffset;
         float _startHeight;
         float _startDistance;
@@ -28,7 +29,9 @@ namespace MiniKingdom.Game
         Vector3 _targetOffset;
         float _flown;          // 돌이 날아간 비율
 
-        public TowerKind Kind => _kind;
+        public AttackStyle Style => _style;
+        bool Homing => _style != AttackStyle.Boulder;
+        float Speed => _style == AttackStyle.Bolt ? TowerCatalog.BoltSpeed : TowerCatalog.ArrowSpeed;
         /// <summary>떨어질 자리에 닿았다. Coast로 움직일 때만 쓴다.</summary>
         public bool Landed { get; private set; }
 
@@ -43,10 +46,9 @@ namespace MiniKingdom.Game
             _startDistance = Mathf.Max(0.01f, Vector3.Distance(at, Ground(projectile.To)));
             _spin = 0f;
             Landed = false;
-            _style = projectile.Style;
             transform.position = muzzle;
             _model.localRotation = Quaternion.identity;
-            if (_style == AttackStyle.Arrow)
+            if (Homing)
             {
                 _tail.localScale = new Vector3(1f, 1f, 0f);
                 return;
@@ -71,9 +73,9 @@ namespace MiniKingdom.Game
         /// <summary>전투 계산이 끝난 뒤 남은 길을 스스로 마저 날아간다.</summary>
         public void Coast(float deltaTime)
         {
-            if (_style == AttackStyle.Arrow)
+            if (Homing)
             {
-                _ground = Vector3.MoveTowards(_ground, _goal, TowerCatalog.ArrowSpeed * deltaTime);
+                _ground = Vector3.MoveTowards(_ground, _goal, Speed * deltaTime);
                 Landed = _ground == _goal;
             }
             else
@@ -88,9 +90,9 @@ namespace MiniKingdom.Game
 
         void Move(float deltaTime)
         {
-            float t = _style == AttackStyle.Arrow ? Mathf.Clamp01(1f - Vector3.Distance(_ground, _goal) / _startDistance) : _flown;
+            float t = Homing ? Mathf.Clamp01(1f - Vector3.Distance(_ground, _goal) / _startDistance) : _flown;
             Vector3 next = _ground + _startOffset * (1f - t) + _targetOffset * t;
-            next.y = _style == AttackStyle.Arrow
+            next.y = Homing
                 ? Mathf.Lerp(_startHeight, ChestHeight, t)
                 : Mathf.Lerp(_startHeight, 0.1f, t) + 4f * _arc * t * (1f - t);
 
@@ -99,10 +101,14 @@ namespace MiniKingdom.Game
             else if (t <= 0f) transform.rotation = Quaternion.LookRotation(_goal + Vector3.up * ChestHeight - next);
             transform.position = next;
 
-            if (_style == AttackStyle.Arrow)
+            if (Homing)
             {
-                // 쏜 자리보다 뒤로는 늘어지지 않는다.
-                _tail.localScale = new Vector3(1f, 1f, Mathf.Min(TailLength, _tail.localScale.z + moved.magnitude));
+                // 쏜 자리보다 뒤로는 늘어지지 않는다. 번개는 꼬리가 짧고 수정이 빙글 돈다.
+                float tail = _style == AttackStyle.Bolt ? BoltTail : TailLength;
+                _tail.localScale = new Vector3(1f, 1f, Mathf.Min(tail, _tail.localScale.z + moved.magnitude));
+                if (_style != AttackStyle.Bolt) return;
+                _spin += 900f * deltaTime;
+                _model.localRotation = Quaternion.Euler(0f, 0f, _spin);
                 return;
             }
             _spin += 420f * deltaTime;

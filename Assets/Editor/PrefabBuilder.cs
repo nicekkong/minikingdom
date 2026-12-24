@@ -63,6 +63,7 @@ namespace MiniKingdom.EditorTools
             }, barScale: 2.2f);
             BuildArrow();
             BuildBoulder();
+            BuildBolt();
             BuildFirePatch();
             BuildBoneBurst();
             TowerPrefabs.Build();
@@ -78,7 +79,7 @@ namespace MiniKingdom.EditorTools
         public static EnemyView[] Enemies() =>
             Enum.GetValues(typeof(EnemyKind)).Cast<EnemyKind>().Select(kind => Load<EnemyView>("Enemy_" + kind)).ToArray();
 
-        public static ProjectileView[] Projectiles() => new[] { Load<ProjectileView>("Arrow"), Load<ProjectileView>("Boulder") };
+        public static ProjectileView[] Projectiles() => new[] { Load<ProjectileView>("Arrow"), Load<ProjectileView>("Boulder"), Load<ProjectileView>("Bolt") };
 
         /// <summary>모든 타워의 모든 단계. 카드 순서(<see cref="TowerCatalog.Kinds"/>), 단계 순서다.</summary>
         public static TowerView[] Towers() =>
@@ -125,11 +126,31 @@ namespace MiniKingdom.EditorTools
             model.name = "Model";
             model.transform.SetParent(root.transform, false);
             model.transform.localScale = Vector3.one * scale;
+            GameObject ice = IceBlock(root.transform, kind, height);
             Assign(root.AddComponent<EnemyView>(), ("_kind", kind), ("_model", model.transform), ("_animator", animator), ("_renderer", skin),
                 ("_material", skin.sharedMaterial), ("_flashMaterial", ArtImport.LoadMaterial("EnemyFlash")),
+                ("_chillMaterial", ArtImport.LoadMaterial("EnemyChill")), ("_ice", ice),
                 ("_strideSpeed", stride), ("_height", height), ("_barScale", barScale), ("_deathClipSeconds", death.length));
             SavePrefab(root);
             Debug.Log($"[MK] Enemy_{kind}: 꼭짓점 {mesh.vertexCount}, 삼각형 {mesh.triangles.Length / 3}, 뼈 {bones.Length}, 1배속 걸음 {stride:0.00}/초");
+        }
+
+        // 얼린 적을 감싸는 뭉툭한 얼음 기둥 몇 개. 서리 탑의 수정과 같은 색칸을 쓴다. 처음에는 꺼 둔다.
+        static GameObject IceBlock(Transform root, EnemyKind kind, float height)
+        {
+            float k = height / 0.78f;
+            var shards = new List<TowerPrefabs.Shard> { new TowerPrefabs.Shard(Vector3.zero, 0f, 0f, 1.05f * height, 0.30f * k, blunt: true) };
+            for (int i = 0; i < 5; i++)
+            {
+                float yaw = i * 72f + 20f;
+                Vector3 at = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * (0.20f * k);
+                shards.Add(new TowerPrefabs.Shard(at, 16f + 6f * (i % 2), yaw, (0.55f + 0.12f * (i % 3)) * height, 0.16f * k, blunt: i % 2 == 0));
+            }
+            Mesh mesh = TowerPrefabs.Crystals(shards.ToArray(), TowerPrefabs.IceDeep, TowerPrefabs.IceLight).Save($"enemy_ice_{kind}");
+            GameObject ice = Show(root, "Ice", mesh, "IceBlock", Vector3.zero, Quaternion.identity, Vector3.one);
+            ice.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            ice.SetActive(false);
+            return ice;
         }
 
         /// <summary>발이 땅에 닿아 있는 동안 뒤로 밀리는 속도. 걷기 속도를 여기에 맞추면 발이 미끄러지지 않는다.</summary>
@@ -250,21 +271,20 @@ namespace MiniKingdom.EditorTools
             var root = new GameObject("Arrow");
             GameObject model = Bake(root.transform, "Model", parts, "Arrow");
             MeshBaker.Discard(recolored);
-            Assign(root.AddComponent<ProjectileView>(), ("_kind", TowerKind.Archer), ("_model", model.transform), ("_tail", Tail(root.transform)));
+            Assign(root.AddComponent<ProjectileView>(), ("_style", AttackStyle.Arrow), ("_model", model.transform), ("_tail", Tail(root.transform, "FxTail")));
             SavePrefab(root);
         }
 
         // 뒤로 길이 1인 꼬리. 어느 쪽에서 보아도 보이게 두 면을 엇갈린다.
-        static Transform Tail(Transform arrow)
+        static Transform Tail(Transform arrow, string material, float half = 0.065f)
         {
-            const float half = 0.065f;
             var b = new BoardGeometry.MeshBuffer();
             foreach (Vector3 side in new[] { Vector3.right * half, Vector3.up * half })
             {
                 b.Quad(-side, side, side + Vector3.back, Vector3.back - side, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
                 b.Quad(Vector3.back - side, side + Vector3.back, side, -side, Vector2.right, Vector2.one, Vector2.up, Vector2.zero);
             }
-            GameObject tail = Show(arrow, "Tail", b.Save("arrow_tail"), "FxTail", Vector3.zero, Quaternion.identity, Vector3.one);
+            GameObject tail = Show(arrow, "Tail", b.Save(material == "FxTail" ? "arrow_tail" : "bolt_tail"), material, Vector3.zero, Quaternion.identity, Vector3.one);
             tail.GetComponent<MeshRenderer>().receiveShadows = false;
             return tail.transform;
         }
@@ -282,7 +302,22 @@ namespace MiniKingdom.EditorTools
             flames.transform.SetParent(root.transform, false);
             for (int i = 0; i < 3; i++)
                 Show(flames.transform, "Flame", GeneratedMesh("flame"), "Flame", Vector3.zero, Quaternion.Euler(-90f + (i - 1) * 22f, i * 40f, 0f), new Vector3(1.0f, i == 1 ? 0.85f : 0.62f, 1.0f));
-            Assign(root.AddComponent<ProjectileView>(), ("_kind", TowerKind.Catapult), ("_model", model.transform), ("_flames", flames));
+            Assign(root.AddComponent<ProjectileView>(), ("_style", AttackStyle.Boulder), ("_model", model.transform), ("_flames", flames));
+            SavePrefab(root);
+        }
+
+        // 마법 탑의 번개: 빛나는 보라 수정 두 개가 맞붙은 마름모. 짧고 굵은 빛 꼬리가 따른다. 앞이 +z.
+        static void BuildBolt()
+        {
+            var shards = new[]
+            {
+                new TowerPrefabs.Shard(Vector3.zero, 90f, 0f, 0.30f, 0.09f), new TowerPrefabs.Shard(Vector3.zero, 90f, 180f, 0.16f, 0.09f),
+            };
+            Mesh mesh = TowerPrefabs.Crystals(shards, TowerPrefabs.VioletDeep, TowerPrefabs.VioletLight).Save("bolt");
+            var root = new GameObject("Bolt");
+            GameObject model = Show(root.transform, "Model", mesh, "BoltGlow", Vector3.zero, Quaternion.identity, Vector3.one);
+            model.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            Assign(root.AddComponent<ProjectileView>(), ("_style", AttackStyle.Bolt), ("_model", model.transform), ("_tail", Tail(root.transform, "FxBoltTail", 0.11f)));
             SavePrefab(root);
         }
 

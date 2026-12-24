@@ -185,14 +185,29 @@ namespace MiniKingdom.EditorTools
             renderer.sharedMaterial = ArtImport.LoadMaterial("HealthBar");
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
+            GlowLines beams = MeadowSceneBuilder.Glow(fx, "Beams");
 
             var battle = new GameObject("Battle", typeof(BattleRunner), typeof(BattleViews));
             PrefabBuilder.Assign(battle.GetComponent<BattleViews>(),
-                ("_runner", battle.GetComponent<BattleRunner>()), ("_camera", Camera.main), ("_bars", bars.GetComponent<HealthBars>()),
+                ("_runner", battle.GetComponent<BattleRunner>()), ("_camera", Camera.main), ("_bars", bars.GetComponent<HealthBars>()), ("_beams", beams),
                 ("_enemyParent", enemies), ("_towerParent", towers), ("_projectileParent", projectiles), ("_fxParent", fx),
                 ("_enemyPrefabs", PrefabBuilder.Enemies()), ("_towerPrefabs", PrefabBuilder.Towers()),
                 ("_projectilePrefabs", PrefabBuilder.Projectiles()),
                 ("_firePrefab", PrefabBuilder.Load<FireView>("FirePatch")), ("_burstPrefab", PrefabBuilder.Load<BoneBurst>("BoneBurst")));
+        }
+
+        /// <summary>번개 줄과 광선을 그리는 빛나는 띠 묶음.</summary>
+        internal static GlowLines Glow(Transform parent, string name)
+        {
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer), typeof(GlowLines));
+            go.transform.SetParent(parent, false);
+            var renderer = go.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = ArtImport.LoadMaterial("FxBeam");
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.lightProbeUsage = LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            return go.GetComponent<GlowLines>();
         }
 
         // ---- 판, 길, 탁자 ----
