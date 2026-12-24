@@ -19,7 +19,6 @@ namespace MiniKingdom.Core.Tests
         }
 
         [Test]
-        [Ignore("Task 4에서 켠다")]
         public void Every_kind_has_six_tiers_with_costs()
         {
             foreach (TowerKind kind in TowerCatalog.Kinds)

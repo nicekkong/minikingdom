@@ -12,7 +12,11 @@ namespace MiniKingdom.Core
         /// <summary>서리 타워의 파동. Id=타워, Position=타워, Amount=사거리.</summary>
         FrostPulse,
         /// <summary>적이 얼어붙음(얼릴 때마다 적마다 한 번). Id=적, Position=적 위치, Amount=얼어 있는 시간.</summary>
-        Frozen
+        Frozen,
+        /// <summary>웨이브를 막아 금광이 번 금화(금광마다 한 번). Id=타워, Position=타워, Amount=금화.</summary>
+        MinePaid,
+        /// <summary>현상금 금광의 사거리 안에서 쓰러진 적의 추가 금화. Id=적, Position=적 위치, Amount=금화.</summary>
+        BountyPaid
     }
 
     /// <summary>화면과 소리가 읽어 가는 전투 사건. Amount의 뜻은 종류마다 다르다(피해량, 보상, 누수 피해 등).</summary>

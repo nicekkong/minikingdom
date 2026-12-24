@@ -34,6 +34,8 @@ namespace MiniKingdom.Core
         public int Id { get; }
         public EnemyDef Def { get; }
         public float Hp { get; internal set; }
+        /// <summary>쓰러뜨리면 받는 금화. 0이면 현상금도 없다.</summary>
+        public int Reward { get; internal set; }
         /// <summary>길을 따라 걸은 거리.</summary>
         public float Distance { get; internal set; }
         public float StunLeft { get; internal set; }
@@ -54,6 +56,7 @@ namespace MiniKingdom.Core
             Id = id;
             Def = def;
             Hp = def.Hp;
+            Reward = def.Reward;
             Alive = true;
         }
     }

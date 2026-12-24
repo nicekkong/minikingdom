@@ -88,12 +88,15 @@ namespace MiniKingdom.Core
         public const float BurstInterval = 0.08f;
         public const float BoulderFlightTime = 0.8f;
         const float CatapultMinRange = 1.0f;
+        /// <summary>한 번에 서 있을 수 있는 금광 수.</summary>
+        public const int MaxMines = 3;
 
         static readonly int[] ArcherCost = { 100, 80, 150, 160, 260, 280 };
         static readonly int[] CatapultCost = { 150, 110, 190, 180, 320, 300 };
         static readonly int[] MagicCost = { 120, 100, 180, 180, 300, 300 };
 
         static readonly int[] FrostCost = { 110, 90, 170, 160, 280, 260 };
+        static readonly int[] MineCost = { 150, 120, 200, 200, 320, 320 };
 
         // Tier enum 순서: Base, Reinforced, BranchA, BranchB, FinalA, FinalB
         static readonly TowerStats[] Archer =
@@ -136,18 +139,27 @@ namespace MiniKingdom.Core
             new TowerStats(range: 3.3f, damage: 4f, interval: 1.0f, slow: 0.5f, slowTime: 1.5f, vulnerable: 0.4f),
         };
 
+        // 금광은 공격하지 않는다. BranchB 갈래만 현상금 사거리가 있다.
+        static readonly TowerStats[] Mine =
+        {
+            new TowerStats(range: 0f, damage: 0f, interval: 0f, income: 25),
+            new TowerStats(range: 0f, damage: 0f, interval: 0f, income: 40),
+            new TowerStats(range: 0f, damage: 0f, interval: 0f, income: 60),
+            new TowerStats(range: 3.0f, damage: 0f, interval: 0f, income: 45, bounty: 2),
+            new TowerStats(range: 0f, damage: 0f, interval: 0f, income: 95),
+            new TowerStats(range: 3.2f, damage: 0f, interval: 0f, income: 60, bounty: 4),
+        };
+
         /// <summary>모든 타워, 카드 순서.</summary>
         public static readonly IReadOnlyList<TowerKind> Kinds =
             new[] { TowerKind.Archer, TowerKind.Catapult, TowerKind.Magic, TowerKind.Frost, TowerKind.Mine };
 
-        /// <summary>수치표가 아직 없는 타워는 null.</summary>
         public static TowerStats Stats(TowerKind kind, Tier tier)
         {
             int i = Index(tier);
-            return Table(kind)?[i];
+            return Table(kind)[i];
         }
 
-        /// <summary>수치표가 아직 없는 타워는 0.</summary>
         public static int Cost(TowerKind kind, Tier tier)
         {
             int i = Index(tier);
@@ -157,7 +169,8 @@ namespace MiniKingdom.Core
                 case TowerKind.Catapult: return CatapultCost[i];
                 case TowerKind.Magic: return MagicCost[i];
                 case TowerKind.Frost: return FrostCost[i];
-                default: return 0;
+                case TowerKind.Mine: return MineCost[i];
+                default: throw new ArgumentOutOfRangeException(nameof(kind));
             }
         }
 
@@ -204,7 +217,8 @@ namespace MiniKingdom.Core
                 case TowerKind.Catapult: return Catapult;
                 case TowerKind.Magic: return Magic;
                 case TowerKind.Frost: return Frost;
-                default: return null;
+                case TowerKind.Mine: return Mine;
+                default: throw new ArgumentOutOfRangeException(nameof(kind));
             }
         }
 

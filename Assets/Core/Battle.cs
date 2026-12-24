@@ -50,6 +50,18 @@ namespace MiniKingdom.Core
         public IReadOnlyList<Projectile> Projectiles => _projectiles;
         public IReadOnlyList<FirePatch> Fires => _fires;
 
+        /// <summary>더 놓을 수 있는 금광 수.</summary>
+        public int MinesLeft
+        {
+            get
+            {
+                int left = TowerCatalog.MaxMines;
+                foreach (Tower t in _towers)
+                    if (t.Kind == TowerKind.Mine) left--;
+                return left;
+            }
+        }
+
         public bool StartNextWave()
         {
             if (State == BattleState.Preparing)
@@ -98,12 +110,20 @@ namespace MiniKingdom.Core
             return Placement.Check(_config.Map, pos, TowerCatalog.Radius, circles);
         }
 
+        /// <summary>그 종류의 타워를 놓을 수 있는지. 자리가 되어도 금광이 이미 다 서 있으면 MineLimit.</summary>
+        public PlacementResult CheckPlacement(TowerKind kind, Vec2 pos)
+        {
+            PlacementResult result = CheckPlacement(pos);
+            if (result == PlacementResult.Ok && kind == TowerKind.Mine && MinesLeft <= 0) return PlacementResult.MineLimit;
+            return result;
+        }
+
         /// <summary>타워를 세운다. 끝난 전투이거나, 자리가 안 되거나, 금화가 모자라면 false이고 아무것도 바뀌지 않는다.</summary>
         public bool TryPlace(TowerKind kind, Vec2 pos, out Tower tower)
         {
             tower = null;
             if (State == BattleState.Won || State == BattleState.Lost) return false;
-            if (CheckPlacement(pos) != PlacementResult.Ok) return false;
+            if (CheckPlacement(kind, pos) != PlacementResult.Ok) return false;
             int cost = TowerCatalog.Cost(kind, Tier.Base);
             if (Gold < cost) return false;
 
@@ -205,8 +225,35 @@ namespace MiniKingdom.Core
                 if (t.BeamTargetId == e.Id) StopBeam(t, e);
             FlushBurn(e);
             e.Alive = false;
-            Gold += e.Def.Reward;
-            Raise(BattleEventType.EnemyDied, e.Id, PositionOf(e), e.Def.Reward);
+            Gold += e.Reward;
+            Raise(BattleEventType.EnemyDied, e.Id, PositionOf(e), e.Reward);
+            if (e.Reward > 0) PayBounty(e);
+        }
+
+        // 겹친 현상금 금광은 가장 큰 것 하나만 준다.
+        void PayBounty(Enemy e)
+        {
+            Vec2 pos = PositionOf(e);
+            int bounty = 0;
+            foreach (Tower t in _towers)
+            {
+                TowerStats s = t.Stats;
+                if (s.Bounty > bounty && Vec2.Distance(t.Position, pos) <= s.Range + RangeEpsilon) bounty = s.Bounty;
+            }
+            if (bounty == 0) return;
+            Gold += bounty;
+            Raise(BattleEventType.BountyPaid, e.Id, pos, bounty);
+        }
+
+        void PayMines()
+        {
+            foreach (Tower t in _towers)
+            {
+                int income = t.Stats.Income;
+                if (income <= 0) continue;
+                Gold += income;
+                Raise(BattleEventType.MinePaid, t.Id, t.Position, income);
+            }
         }
 
         // ---- Tick 단계 ----
@@ -293,6 +340,7 @@ namespace MiniKingdom.Core
             int bonus = 40 + 10 * WavesStarted;
             Gold += bonus;
             Raise(BattleEventType.WaveCleared, WavesStarted, default, bonus);
+            PayMines();
 
             if (WavesStarted >= _config.Waves.Count)
             {

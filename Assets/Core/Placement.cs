@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace MiniKingdom.Core
 {
-    public enum PlacementResult { Ok, OutOfBounds, OnPath, Blocked, OverlapsTower }
+    public enum PlacementResult { Ok, OutOfBounds, OnPath, Blocked, OverlapsTower, MineLimit }
 
     /// <summary>타워 배치 규칙. 검사 순서는 enum 순서와 같다. 딱 맞닿는 것은 허용한다.</summary>
     public static class Placement
