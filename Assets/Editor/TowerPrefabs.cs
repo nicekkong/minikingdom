@@ -369,28 +369,26 @@ namespace MiniKingdom.EditorTools
             switch (tier)
             {
                 case Tier.Reinforced:
-                    Part(parts, "sack", new Vector3(-0.36f, floor, -0.30f), 30f, Vector3.one * 0.9f);
-                    Part(parts, "crate_A_big", new Vector3(0.38f, floor, -0.22f), -20f, Vector3.one * 0.5f);
-                    Flag(parts, "yellow", floor, 0.46f, 60f, 1.5f);
+                    Part(parts, "sack", new Vector3(-0.36f, floor, -0.30f), 30f, Vector3.one * 0.95f);
+                    Part(parts, "crate_A_big", new Vector3(0.38f, floor, -0.22f), -20f, Vector3.one * 0.55f);
                     break;
                 case Tier.BranchA:
                 case Tier.FinalA:
                     // 깊은 갱도: 버팀목 나무와 손수레
-                    Part(parts, "resource_lumber", new Vector3(0.36f, floor, -0.30f), 70f, Vector3.one * 0.55f);
-                    Part(parts, "wheelbarrow", new Vector3(-0.34f, floor, -0.32f), 200f, Vector3.one * 0.7f);
-                    if (final) Part(parts, "crate_A_big", new Vector3(0.40f, floor, 0.20f), 15f, Vector3.one * 0.55f);
+                    Part(parts, "resource_lumber", new Vector3(0.36f, floor, -0.30f), 70f, Vector3.one * 0.65f);
+                    Part(parts, "wheelbarrow", new Vector3(-0.34f, floor, -0.32f), 200f, Vector3.one * 0.85f);
+                    if (final) Part(parts, "crate_A_big", new Vector3(0.40f, floor, 0.20f), 15f, Vector3.one * 0.6f);
                     break;
                 case Tier.BranchB:
                 case Tier.FinalB:
-                    // 현상금: 금화 자루와 통, 깃발
-                    Part(parts, "sack", new Vector3(-0.38f, floor, -0.28f), 30f, Vector3.one * 0.85f);
-                    Part(parts, "barrel", new Vector3(0.38f, floor, -0.28f), 0f, Vector3.one * 0.85f);
-                    Flag(parts, final ? "yellow" : "green", floor, 0.30f, 320f, final ? 2.0f : 1.6f);
-                    if (final) Flag(parts, "yellow", floor, 0.30f, 40f, 2.0f);
+                    // 현상금: 금화 자루와 통
+                    Part(parts, "sack", new Vector3(-0.38f, floor, -0.28f), 30f, Vector3.one * 1.0f);
+                    Part(parts, "barrel", new Vector3(0.38f, floor, -0.28f), 0f, Vector3.one * 1.0f);
                     break;
             }
-            if (final && deep)
-                for (int i = 0; i < 2; i++) Flag(parts, "yellow", 0.10f, 0.50f, i == 0 ? 150f : 210f, 1.5f);
+            // 바위 앞 양쪽 모서리의 깃발. 전투 카메라에서 바위에 가리지 않고, 색으로 단계와 갈래를 알린다.
+            if (tier != Tier.Base) Flag(parts, color, floor, 0.44f, 145f, final ? 2.1f : 1.8f);
+            if (final) Flag(parts, "yellow", floor, 0.44f, 215f, 2.1f);
 
             var root = new GameObject($"Mine_{tier}");
             PrefabBuilder.Bake(root.transform, "Body", parts, root.name);
@@ -484,7 +482,9 @@ namespace MiniKingdom.EditorTools
             var b = new BoardGeometry.MeshBuffer();
             BoardGeometry.Lathe(b, new[]
             {
-                new Ring(-0.02f, radius * 1.02f, SnowShade), new Ring(0.03f, radius, SnowShade), new Ring(0.08f, radius * 0.78f, Snow),
+                new Ring(-0.02f, radius * 1.02f, SnowShade), new Ring(0.03f, radius, SnowShade), new Ring(0.08f, radius * 0.78f, SnowShade),
+                // 같은 자리에 두 번 두어 한 띠가 두 색표 칸 사이(검은 칸)를 지나며 섞이지 않게 한다.
+                new Ring(0.08f, radius * 0.78f, Snow),
                 new Ring(0.11f, radius * 0.42f, Snow), new Ring(0.12f, 0f, Snow),
             }, 7, 0.5f);
             return b.ToMesh("snow");
