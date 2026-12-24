@@ -31,9 +31,9 @@
 ### 가져온 파일
 
 - Medieval: `hexagons_medieval.png`
-  - Tiles: `hex_grass.fbx`, `hex_water.fbx`, `hex_river_A.fbx`, `hex_river_A_curvy.fbx`, `hex_river_B.fbx`, `hex_coast_A.fbx`, `hex_coast_B.fbx`(강 판에 쓸 것. Task 11에서 판을 굽고 남는 것은 지운다)
+  - Tiles: `hex_grass.fbx` (강 판의 물과 다리는 육각 타일과 줄이 맞지 않아 코드로 그린다. 그래서 받았던 `hex_water`, `hex_river_*`, `hex_coast_*`는 Task 11에서 지웠다)
   - Nature: `waterlily_A.fbx`, `waterlily_B.fbx`, `waterplant_A.fbx`, `waterplant_B.fbx`, `waterplant_C.fbx`, `hills_A.fbx`, `hills_A_trees.fbx`, `hills_B_trees.fbx`, `hills_C_trees.fbx`, `mountain_A_grass_trees.fbx`, `mountain_B_grass_trees.fbx`, `rock_single_C.fbx`, `rock_single_D.fbx`, `rock_single_E.fbx`, `tree_single_A.fbx`, `tree_single_B.fbx`, `trees_A_large.fbx`, `trees_A_medium.fbx`, `trees_A_small.fbx`, `trees_B_large.fbx`, `trees_B_medium.fbx`, `trees_B_small.fbx`
-  - Buildings: `building_bridge_A.fbx`, `building_bridge_B.fbx`, `building_mine_blue.fbx`, `building_mine_green.fbx`, `building_mine_red.fbx`, `building_mine_yellow.fbx`(금광 단계별 색), `building_watermill_blue.fbx`, `building_watermill_green.fbx`, `building_watermill_red.fbx`, `building_watermill_yellow.fbx`(강 판 장식), `building_castle_blue.fbx`, `building_grain.fbx`, `building_home_A_red.fbx`, `building_home_B_red.fbx`, `building_tower_A_blue.fbx`, `building_tower_A_green.fbx`, `building_tower_A_red.fbx`, `building_tower_A_yellow.fbx`, `building_tower_B_blue.fbx`, `building_tower_B_green.fbx`, `building_tower_B_red.fbx`, `building_tower_B_yellow.fbx`, `building_tower_base_blue.fbx`, `building_tower_base_green.fbx`, `building_tower_base_red.fbx`, `building_tower_base_yellow.fbx`, `building_tower_catapult_blue.fbx`, `building_tower_catapult_green.fbx`, `building_tower_catapult_red.fbx`, `building_tower_catapult_yellow.fbx`, `building_well_blue.fbx`, `building_windmill_red.fbx`, `fence_wood_straight.fbx`, `projectile_catapult.fbx`, `wall_straight_gate.fbx`
+  - Buildings: `building_mine_blue.fbx`, `building_mine_green.fbx`, `building_mine_red.fbx`, `building_mine_yellow.fbx`(금광 단계별 색), `building_watermill_red.fbx`(강 판 장식. 다른 색 물레방아와 높은 돌다리 `building_bridge_A/B`는 쓰지 않아 Task 11에서 지웠다), `building_castle_blue.fbx`, `building_grain.fbx`, `building_home_A_red.fbx`, `building_home_B_red.fbx`, `building_tower_A_blue.fbx`, `building_tower_A_green.fbx`, `building_tower_A_red.fbx`, `building_tower_A_yellow.fbx`, `building_tower_B_blue.fbx`, `building_tower_B_green.fbx`, `building_tower_B_red.fbx`, `building_tower_B_yellow.fbx`, `building_tower_base_blue.fbx`, `building_tower_base_green.fbx`, `building_tower_base_red.fbx`, `building_tower_base_yellow.fbx`, `building_tower_catapult_blue.fbx`, `building_tower_catapult_green.fbx`, `building_tower_catapult_red.fbx`, `building_tower_catapult_yellow.fbx`, `building_well_blue.fbx`, `building_windmill_red.fbx`, `fence_wood_straight.fbx`, `projectile_catapult.fbx`, `wall_straight_gate.fbx`
   - Props: `barrel.fbx`, `crate_A_big.fbx`, `bucket_arrows.fbx`, `flag_blue.fbx`, `flag_green.fbx`, `flag_red.fbx`, `flag_yellow.fbx`, `resource_lumber.fbx`, `sack.fbx`, `wheelbarrow.fbx`
 - Skeletons: `Skeleton_Axe.fbx`, `Skeleton_Blade.fbx`, `Skeleton_Crossbow.fbx`, `Skeleton_Mage.fbx`, `Skeleton_Minion.fbx`, `Skeleton_Rogue.fbx`, `Skeleton_Shield_Large_A.fbx`, `Skeleton_Shield_Large_B.fbx`, `Skeleton_Shield_Small_A.fbx`, `Skeleton_Shield_Small_B.fbx`, `Skeleton_Staff.fbx`, `Skeleton_Warrior.fbx`, `skeleton_texture.png`
 - Adventurers: `arrow.fbx`, `RogueHooded.fbx`(궁수 모습과 석궁), `rogue_texture.png`
@@ -80,13 +80,13 @@
 
 ## 코드로 만든 것
 
-`Assets/Art/Generated/`의 파일은 `MeadowSceneBuilder.Build`가 만든다. 직접 고치지 않는다.
+`Assets/Art/Generated/`의 파일은 `SceneBuilder.Build`가 만든다(판마다 `Assets/Editor/Boards/`). 직접 고치지 않는다.
 
 | 파일 | 내용 |
 |---|---|
 | `meadow_palette.png` | KayKit `hexagons_medieval.png`(CC0)에서 잔디와 나뭇잎 칸의 색만 바꾼 것 |
-| `wood_planks.png`, `road.png`, `soft_shadow.png`, `scorch.png` | 나무, 길, 그림자, 그을린 자리 텍스처 (외부 그림 없음) |
-| `board_frame`, `board_shadow`, `road`, `table`, `die`, `meadow_details`, `cave_dark`, `flame`, `bone`, `ground_quad`, `arrow_tail`, `fx_piece`, `fx_coin` (`.asset`) | 판 테두리, 그림자 띠, 길, 탁자, 주사위, 꽃과 풀, 동굴 안쪽, 불꽃, 뼈, 바닥 사각형, 화살 꼬리, 파편, 금화 자리 모양 |
+| `wood_planks.png`, `road.png`, `river.png`, `soft_shadow.png`, `scorch.png` | 나무, 길, 강물과 물가, 그림자, 그을린 자리 텍스처 (외부 그림 없음) |
+| `board_frame`, `board_shadow`, `road`, `road_river`, `river_water`, `bridge`, `table`, `die`, `meadow_details`, `river_details`, `cave_dark`, `flame`, `bone`, `ground_quad`, `arrow_tail`, `fx_piece`, `fx_coin` (`.asset`) | 판 테두리, 그림자 띠, 길(두 지도), 강물 띠, 나무 다리, 탁자, 주사위, 꽃과 풀, 동굴 안쪽, 불꽃, 뼈, 바닥 사각형, 화살 꼬리, 파편, 금화 자리 모양 |
 | `fx_puff.png`, `fx_ring.png`, `fx_spark.png`, `fx_tail.png` | 먼지, 바닥 고리, 반짝임, 화살 꼬리 (외부 그림 없음) |
 | `skull.asset` | KayKit `Skeleton_Minion.fbx`(CC0)의 머리 부분만 떼어 낸 것 |
 

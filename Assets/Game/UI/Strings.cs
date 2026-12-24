@@ -9,7 +9,12 @@ namespace MiniKingdom.Game
         public const string Title = "미니어처 왕국";
         /// <summary>시작 화면 오른쪽 아래의 만든 사람 표시.</summary>
         public const string Byline = "by nicekkong@gmail.com";
+        /// <summary>시작 화면 제목 아래 리본의 한마디.</summary>
+        public const string Tagline = "왕국을 지켜라";
         public const string Start = "시작";
+        public const string Continue = "이어 하기";
+        public const string ChooseMap = "지도 고르기";
+        public const string Back = "돌아가기";
         public const string StartWave = "웨이브 시작";
 
         public const string Paused = "일시정지";
@@ -33,13 +38,21 @@ namespace MiniKingdom.Game
         public const string Quit = "끝내기";
 
         public const string Won = "승리!";
-        public const string WonLine = "초원 마을을 지켜 냈어요";
         public const string WonPerfectly = "한 마리도 놓치지 않았어요!";
         public const string Lost = "성이 무너졌어요";
         public const string WaveReached = "도달한 웨이브";
         public const string WavesHeld = "막아 낸 웨이브";
         public const string Kills = "쓰러뜨린 적";
         public const string LivesLeft = "남은 목숨";
+
+        /// <summary>이긴 지도의 이름을 넣은 한마디. 이름 끝 글자에 받침이 있으면 '을', 없으면 '를'을 붙인다.</summary>
+        public static string WonLine(string mapId)
+        {
+            string name = MapName(mapId);
+            char last = name[name.Length - 1];
+            bool batchim = last >= '가' && last <= '힣' && (last - '가') % 28 != 0;
+            return name + (batchim ? "을" : "를") + " 지켜 냈어요";
+        }
 
         /// <summary>waves: 이기려면 더 막아야 했던 웨이브 수(진 웨이브 포함).</summary>
         public static string LostLine(int waves) => waves <= 1 ? "마지막 웨이브였어요. 한 번만 더!" : $"웨이브 {waves}개만 더 막으면 이겨요!";
@@ -149,6 +162,17 @@ namespace MiniKingdom.Game
                 case MeadowVillage.Id: return "초원 마을";
                 case RiverBridge.Id: return "강과 다리";
                 default: return id;
+            }
+        }
+
+        /// <summary>지도 고르기 카드의 한 줄 설명.</summary>
+        public static string MapLine(string id)
+        {
+            switch (id)
+            {
+                case MeadowVillage.Id: return "굽이진 길을 따라 성을 지켜요";
+                case RiverBridge.Id: return "다리 두 곳을 건너는 적을 막아요";
+                default: return "";
             }
         }
 

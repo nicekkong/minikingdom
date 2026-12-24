@@ -92,7 +92,7 @@ namespace MiniKingdom.EditorTools
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 // 장면을 직접 넘기므로 빌드 설정의 장면 목록은 건드리지 않는다.
-                scenes = new[] { MeadowSceneBuilder.ScenePath },
+                scenes = new[] { SceneBuilder.ScenePath },
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,
                 locationPathName = path,

@@ -80,8 +80,8 @@ namespace MiniKingdom.Game
 
         void Update() => Step(Time.deltaTime);
 
-        /// <summary>같은 설정으로 처음부터 다시 시작한다. 첫 웨이브는 StartNextWave를 불러야 나온다.</summary>
-        public void Restart() => Begin(_config ?? MeadowVillage.CreateBattle());
+        /// <summary>같은 설정(같은 지도)으로 처음부터 다시 시작한다. 아직 설정이 없으면 첫 지도다. 첫 웨이브는 StartNextWave를 불러야 나온다.</summary>
+        public void Restart() => Begin(_config ?? MapCatalog.All[0].Create());
 
         public void Begin(BattleConfig config) => Use(config, new Battle(config), 0);
 

@@ -40,6 +40,12 @@ namespace MiniKingdom.Game.PlayTests
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
             _touch = InputSystem.AddDevice<Touchscreen>();
+            yield return Reload();
+        }
+
+        /// <summary>장면을 처음부터 다시 연다. 앱을 끄고 다시 켠 것과 같다.</summary>
+        protected IEnumerator Reload()
+        {
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/Meadow.unity", new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
             yield return null;
@@ -53,6 +59,7 @@ namespace MiniKingdom.Game.PlayTests
         public void Unload()
         {
             Time.timeScale = 1f;
+            SaveSlot.Clear(); // 웨이브를 막으며 남긴 저장이 다음 테스트의 시작 화면을 바꾸지 않게 한다
             GameSettings.DeleteAll();
             GameSettings.UseKeys(GameSettings.DefaultKeys);
             InputSystem.RemoveDevice(_touch);

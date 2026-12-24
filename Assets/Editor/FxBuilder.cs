@@ -23,7 +23,7 @@ namespace MiniKingdom.EditorTools
         [MenuItem("MiniKingdom/Build Everything")]
         public static void BuildAll()
         {
-            MeadowSceneBuilder.Build();
+            SceneBuilder.Build();
             UiBuilder.Build();
             Build();
             Debug.Log("[MK] FxBuilder.BuildAll 완료");
@@ -36,7 +36,7 @@ namespace MiniKingdom.EditorTools
             BuildRewardPopup();
 
             var scene = EditorSceneManager.GetActiveScene();
-            if (scene.path != MeadowSceneBuilder.ScenePath) scene = EditorSceneManager.OpenScene(MeadowSceneBuilder.ScenePath);
+            if (scene.path != SceneBuilder.ScenePath) scene = EditorSceneManager.OpenScene(SceneBuilder.ScenePath);
             foreach (GameObject old in scene.GetRootGameObjects())
                 if (old.name == RootName) Object.DestroyImmediate(old);
 
@@ -52,9 +52,9 @@ namespace MiniKingdom.EditorTools
                 ("_sign", Object.FindAnyObjectByType<WaveSign>(FindObjectsInactive.Include)), ("_flash", Object.FindAnyObjectByType<LeakFlash>(FindObjectsInactive.Include)),
                 ("_dust", Dust(root.transform)), ("_rings", Rings(root.transform)), ("_debris", Pieces(root.transform, "Debris", 2.2f, 120)),
                 ("_shards", Pieces(root.transform, "Shards", 0.9f, 140)), ("_sparks", Sparks(root.transform)),
-                ("_zaps", MeadowSceneBuilder.Glow(root.transform, "Zaps")));
+                ("_zaps", SceneBuilder.Glow(root.transform, "Zaps")));
 
-            EditorSceneManager.SaveScene(scene, MeadowSceneBuilder.ScenePath);
+            EditorSceneManager.SaveScene(scene, SceneBuilder.ScenePath);
             AssetDatabase.SaveAssets();
             Debug.Log("[MK] FxBuilder.Build 완료");
         }

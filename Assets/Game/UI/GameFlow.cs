@@ -1,14 +1,15 @@
 using System;
+using MiniKingdom.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace MiniKingdom.Game
 {
-    public enum GameScreen { Title, Battle, Result }
+    public enum GameScreen { Title, MapSelect, Battle, Result }
 
     /// <summary>
-    /// 시작 화면, 전투, 결과의 흐름. 지금 어디인지는 Screen 하나로, 멈췄는지는 BattleRunner.Paused 하나로만 안다.
-    /// 보이는 화면은 매번 그 둘에서 정한다.
+    /// 시작 화면, 지도 고르기, 전투, 결과의 흐름. 지금 어디인지는 Screen 하나로, 멈췄는지는 BattleRunner.Paused 하나로만 안다.
+    /// 보이는 화면은 매번 그 둘에서 정한다. 고른 지도는 따로 들고 있지 않고 BattleRunner의 전투 지도가 곧 그것이다.
     /// </summary>
     public class GameFlow : MonoBehaviour
     {
@@ -18,9 +19,11 @@ namespace MiniKingdom.Game
         [SerializeField] BattleRunner _runner;
         [SerializeField] PlacementController _placement;
         [SerializeField] TowerMenu _menu;
+        [SerializeField] BoardSet _boards;
         [Header("화면")]
         [SerializeField] UiScreen _hud;
         [SerializeField] StartPanel _title;
+        [SerializeField] MapSelectPanel _maps;
         [SerializeField] PausePanel _pause;
         [SerializeField] ResultPanel _result;
         [SerializeField] SettingsPanel _settings;
@@ -36,8 +39,15 @@ namespace MiniKingdom.Game
 
         void Awake()
         {
-            _title.Play.onClick.AddListener(StartBattle);
+            _title.Play.onClick.AddListener(OpenMaps);
+            _title.Continue.onClick.AddListener(ContinueBattle);
             _title.Settings.onClick.AddListener(OpenSettings);
+            _maps.Back.onClick.AddListener(CloseMaps);
+            for (int i = 0; i < _maps.Cards.Count; i++)
+            {
+                string id = MapCatalog.All[i].Id;
+                _maps.Cards[i].onClick.AddListener(() => StartBattle(id));
+            }
             _pause.Resume.onClick.AddListener(Resume);
             _pause.Restart.onClick.AddListener(() => _confirm.Ask(Strings.AskRestart, Strings.ProgressIsLost, Strings.Restart, PlayAgain));
             _pause.Settings.onClick.AddListener(OpenSettings);
@@ -45,7 +55,17 @@ namespace MiniKingdom.Game
             _result.Again.onClick.AddListener(PlayAgain);
             _result.Home.onClick.AddListener(GoHome);
             _settings.Close.onClick.AddListener(() => _settings.Show(false));
+            ShowLaunchBoard();
             Sync(true);
+        }
+
+        // 앱을 켜면 이어 할 판이 있을 때만 이어 하기가 나오고, 시작 화면 뒤에는 그 판의 지도가 보인다.
+        void ShowLaunchBoard()
+        {
+            bool saved = SaveSlot.TryLoad(out BattleSave save);
+            if (saved && _runner.Map.Id != save.MapId) _runner.Begin(MapCatalog.Find(save.MapId).Create());
+            _boards.Show(_runner.Map.Id);
+            _title.ShowContinue(saved);
         }
 
         void Update()
@@ -69,6 +89,7 @@ namespace MiniKingdom.Game
         {
             _hud.Show(Screen == GameScreen.Battle, instant);
             _title.Show(Screen == GameScreen.Title, instant);
+            _maps.Show(Screen == GameScreen.MapSelect, instant);
             _pause.Show(Screen == GameScreen.Battle && _runner.Paused, instant);
             _result.Show(Screen == GameScreen.Result, instant);
             // 다시 하기나 그만두기를 고르면 일시정지도 함께 닫히므로, 사라지는 동안 다시 드러내지 않는다.
@@ -89,12 +110,44 @@ namespace MiniKingdom.Game
 
         // ---- 흐름 ----
 
-        internal void StartBattle()
+        /// <summary>시작 화면 뒤에 보이던 지도로 새 판을 시작한다.</summary>
+        internal void StartBattle() => StartBattle(_runner.Map.Id);
+
+        /// <summary>
+        /// 그 지도로 새 판을 시작한다. 시작 화면 뒤의 판은 늘 막 연 판이므로, 같은 지도면 그 판을 그대로 쓴다.
+        /// </summary>
+        internal void StartBattle(string mapId)
         {
             if (AskingOrSetting) return;
             SaveSlot.Clear(); // 새 판을 시작하면 지난 저장은 버린다.
+            _title.ShowContinue(false);
+            if (_runner.Map.Id != mapId) _runner.Begin(MapCatalog.Find(mapId).Create());
+            _boards.Show(mapId);
             Go(GameScreen.Battle);
         }
+
+        /// <summary>저장한 판을 그 지도 위에서 잇는다. 이을 수 없으면 저장을 버리고 이어 하기 없이 시작 화면에 남는다.</summary>
+        internal void ContinueBattle()
+        {
+            if (AskingOrSetting) return;
+            if (SaveSlot.TryLoad(out BattleSave save) && _runner.Resume(MapCatalog.Find(save.MapId).Create(), save))
+            {
+                _title.ShowContinue(false);
+                _boards.Show(save.MapId);
+                Go(GameScreen.Battle);
+                return;
+            }
+            SaveSlot.Clear();
+            _title.ShowContinue(false);
+        }
+
+        internal void OpenMaps()
+        {
+            if (AskingOrSetting) return;
+            Go(GameScreen.MapSelect);
+        }
+
+        void CloseMaps() => Go(GameScreen.Title);
 
         void Resume()
         {
@@ -110,10 +163,11 @@ namespace MiniKingdom.Game
             Go(GameScreen.Battle);
         }
 
-        // 시작 화면 뒤에는 늘 빈 판이 보이고, 다음 전투도 그 판에서 시작한다.
+        // 시작 화면 뒤에는 늘 마지막에 고른 지도의 빈 판이 보이고, 다음 전투도 그 판에서 시작한다.
         internal void GoHome()
         {
             SaveSlot.Clear();
+            _title.ShowContinue(false);
             _runner.Restart();
             Go(GameScreen.Title);
         }
@@ -133,6 +187,7 @@ namespace MiniKingdom.Game
             if (_confirm.IsOpen) _confirm.Show(false);
             else if (_settings.IsOpen) _settings.Show(false);
             else if (Screen == GameScreen.Title) _confirm.Ask(Strings.AskQuit, Strings.SeeYou, Strings.Quit, () => Quit());
+            else if (Screen == GameScreen.MapSelect) CloseMaps();
             else if (Screen == GameScreen.Result) GoHome();
             else if (_runner.Paused) Resume();
             else if (_menu.IsOpen) _menu.Close();

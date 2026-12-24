@@ -9,7 +9,7 @@ using UnityEngine.UI;
 
 namespace MiniKingdom.EditorTools
 {
-    /// <summary>시작, 일시정지, 설정, 확인, 결과 화면. 나중에 만든 화면이 위에 놓인다.</summary>
+    /// <summary>시작, 지도 고르기, 일시정지, 설정, 확인, 결과 화면. 나중에 만든 화면이 위에 놓인다.</summary>
     public static partial class UiBuilder
     {
         const int Brown = 0xA4652E, BrownLip = 0x5E3314, Orange = 0xF2951A, OrangeLip = 0x9A4308, Red = 0xB8402C, RedLip = 0x661A10;
@@ -18,13 +18,15 @@ namespace MiniKingdom.EditorTools
         static void BuildScreens(GameObject root, UiScreen hud, BattleRunner runner, PlacementController placement, TowerMenu menu)
         {
             StartPanel title = BuildTitle(root.transform);
+            MapSelectPanel maps = BuildMaps(root.transform);
             PausePanel pause = BuildPause(root.transform, runner);
             ResultPanel result = BuildResult(root.transform, runner);
             SettingsPanel settings = BuildSettings(root.transform);
             ConfirmDialog confirm = BuildConfirm(root.transform);
             PrefabBuilder.Assign(root.GetComponent<GameFlow>(), ("_runner", runner), ("_placement", placement), ("_menu", menu), ("_hud", hud),
-                ("_title", title), ("_pause", pause), ("_result", result), ("_settings", settings), ("_confirm", confirm));
-            foreach (UiScreen screen in new UiScreen[] { title, pause, result, settings, confirm }) screen.gameObject.SetActive(false);
+                ("_boards", UnityEngine.Object.FindAnyObjectByType<BoardSet>()),
+                ("_title", title), ("_maps", maps), ("_pause", pause), ("_result", result), ("_settings", settings), ("_confirm", confirm));
+            foreach (UiScreen screen in new UiScreen[] { title, maps, pause, result, settings, confirm }) screen.gameObject.SetActive(false);
         }
 
         // 화면 전체를 덮어 뒤쪽 입력을 막는 그늘과, 안전 영역 안의 내용 자리
@@ -106,9 +108,9 @@ namespace MiniKingdom.EditorTools
             Picture(logo, "Castle", Illustration("Castle"), Centre, new Vector2(0f, 215f), 400f);
             Wood(logo, "Title Sign", Centre, new Vector2(0f, -70f), new Vector2(1120f, 270f), 46, 90, 33);
             Letters(logo, Strings.Title, new Vector2(0f, -62f), 176f);
-            RectTransform ribbon = Area(logo, "Map Ribbon", Centre, Centre, new Vector2(0f, -222f), new Vector2(500f, 88f));
+            RectTransform ribbon = Area(logo, "Tagline Ribbon", Centre, Centre, new Vector2(0f, -222f), new Vector2(500f, 88f));
             Ribbon(ribbon, "ribbon_map", 0xC23A2B, 0x7C1C14);
-            Label(ribbon, "Map Name", Strings.MapName(MeadowVillage.Id), 48f, Cream, TextAlignmentOptions.Center, Centre, new Vector2(0f, 2f), new Vector2(320f, 70f), middle: true);
+            Label(ribbon, "Tagline", Strings.Tagline, 48f, Cream, TextAlignmentOptions.Center, Centre, new Vector2(0f, 2f), new Vector2(320f, 70f), middle: true);
 
             UiButton play = Button(content, "Play", Bottom, new Vector2(0f, 64f), new Vector2(440f, 172f), null, Vector4.zero);
             RectTransform face = Stretch(play.transform, "Face", 0f);
@@ -117,12 +119,18 @@ namespace MiniKingdom.EditorTools
             Picture(face, "Icon", UiArt.SpeedOne(), Centre, new Vector2(-104f, 7f), 100f);
             Label(face, "Text", Strings.Start, 88f, Color.white, TextAlignmentOptions.Center, Centre, new Vector2(52f, 7f), new Vector2(230f, 120f), middle: true);
 
+            // 이어 할 판이 있을 때만 보인다. 시작 버튼 왼쪽에 조금 작게 둔다.
+            UiButton resume = Button(content, "Continue", Bottom, new Vector2(-421f, 75f), new Vector2(330f, 150f), UiArt.Plaque("button_continue", 330, 150, 34, 0x5F9E2C, 0x2F5A12), Vector4.zero);
+            Picture(resume.transform, "Icon", UiArt.Again(), Centre, new Vector2(-104f, 6f), 66f);
+            Label(resume.transform, "Text", Strings.Continue, 54f, Color.white, TextAlignmentOptions.Center, Centre, new Vector2(36f, 6f), new Vector2(220f, 100f), middle: true);
+            resume.gameObject.SetActive(false);
+
             UiButton settings = Button(content, "Title Settings", TopRight, new Vector2(-24f, -20f), new Vector2(112f, 112f), UiArt.Plaque("button_gear", 112, 112, 26, Brown, BrownLip), new Vector4(20f, 20f, 20f, 20f));
             Picture(settings.transform, "Icon", UiArt.Gear(), Centre, new Vector2(0f, 5f), 74f);
 
             Label(content, "Byline", Strings.Byline, 28f, Cream, TextAlignmentOptions.BottomRight, BottomRight, new Vector2(-36f, 24f), new Vector2(360f, 40f));
 
-            PrefabBuilder.Assign(screen, ("_play", play), ("_settings", settings), ("_playPulse", face), ("_glow", glow), ("_logo", logo));
+            PrefabBuilder.Assign(screen, ("_play", play), ("_continue", resume), ("_settings", settings), ("_playPulse", face), ("_glow", glow), ("_logo", logo));
             return screen;
         }
 
@@ -159,6 +167,50 @@ namespace MiniKingdom.EditorTools
             return text;
         }
 
+        // ---- 지도 고르기 ----
+
+        static MapSelectPanel BuildMaps(Transform root)
+        {
+            MapSelectPanel screen = Screen<MapSelectPanel>(root, "Map Screen", PanelShade(), Dark, out RectTransform content);
+            RectTransform header = Area(content, "Maps Header", Top, Top, new Vector2(0f, -26f), new Vector2(620f, 108f));
+            Ribbon(header, "ribbon_maps", 0x3F7FA8, 0x1E4964);
+            Label(header, "Title", Strings.ChooseMap, 60f, Color.white, TextAlignmentOptions.Center, Centre, new Vector2(0f, -3f), new Vector2(460f, 90f), middle: true);
+
+            UiButton back = Button(content, "Maps Back", TopLeft, new Vector2(28f, -22f), new Vector2(290f, 116f), UiArt.Plaque("button_back", 290, 116, 28, Brown, BrownLip), Touch(new Vector2(290f, 116f)));
+            Image arrow = Picture(back.transform, "Icon", UiArt.SpeedOne(), Centre, new Vector2(-96f, 5f), 54f);
+            arrow.rectTransform.localScale = new Vector3(-1f, 1f, 1f); // 시작 버튼의 세모를 뒤집어 왼쪽을 가리킨다
+            Label(back.transform, "Text", Strings.Back, 46f, Cream, TextAlignmentOptions.Center, Centre, new Vector2(28f, 5f), new Vector2(200f, 80f), middle: true);
+
+            var cards = new UiButton[MapCatalog.All.Count];
+            Sprite plaque = UiArt.Plaque("button_map_start", 300, 96, 26, Orange, OrangeLip);
+            for (int i = 0; i < cards.Length; i++)
+            {
+                string id = MapCatalog.All[i].Id;
+                float x = (i - (cards.Length - 1) * 0.5f) * 600f;
+                UiButton card = Button(content, "Map " + id, Centre, new Vector2(x, -50f), new Vector2(560f, 640f), null, Vector4.zero);
+                RectTransform frame = Wood(card.transform, "Map Frame " + i, Centre, Vector2.zero, new Vector2(560f, 640f), 34, 98, 81 + i);
+                frame.GetComponent<Image>().raycastTarget = false; // 카드 버튼이 눌린다
+                Paper(card.transform, "Paper", Top, new Vector2(0f, -24f), new Vector2(512f, 400f));
+                Draw(Area(card.transform, "Picture", Top, Top, new Vector2(0f, -36f), new Vector2(488f, 376f)).gameObject, MapPicture(id));
+                Label(card.transform, "Name", Strings.MapName(id), 58f, Cream, TextAlignmentOptions.Center, Centre, new Vector2(0f, -150f), new Vector2(500f, 70f), middle: true);
+                Label(card.transform, "Line", Strings.MapLine(id), 32f, new Color(1f, .87f, .60f), TextAlignmentOptions.Center, Centre, new Vector2(0f, -205f), new Vector2(510f, 46f), middle: true);
+                RectTransform start = Area(card.transform, "Start", Bottom, Centre, new Vector2(0f, -10f), new Vector2(300f, 96f));
+                Skin(start, plaque);
+                Picture(start, "Icon", UiArt.SpeedOne(), Centre, new Vector2(-78f, 5f), 54f);
+                Label(start, "Text", Strings.Start, 50f, Color.white, TextAlignmentOptions.Center, Centre, new Vector2(30f, 5f), new Vector2(160f, 76f), middle: true);
+                cards[i] = card;
+            }
+            PrefabBuilder.Assign(screen, ("_content", content), ("_cards", cards), ("_back", back));
+            return screen;
+        }
+
+        static Sprite MapPicture(string id)
+        {
+            string path = $"{UiArt.PortraitDir}/Map_{id}.png";
+            if (!File.Exists(path)) throw new FileNotFoundException("[MK] 지도 그림이 없다. Capture.MapPictures를 먼저 실행한다: " + path);
+            return UiArt.ImportSprite(path, Vector4.zero, true);
+        }
+
         // ---- 일시정지 ----
 
         static PausePanel BuildPause(Transform root, BattleRunner runner)
@@ -166,7 +218,7 @@ namespace MiniKingdom.EditorTools
             PausePanel screen = Screen<PausePanel>(root, "Pause Screen", PanelShade(), Dark, out RectTransform content);
             RectTransform panel = Wood(content, "Pause Panel", Centre, new Vector2(0f, -20f), new Vector2(780f, 580f), 34, 97, 41);
             Header(panel, Strings.Paused, "ribbon_panel", 520, 0x3F7FA8, 0x1E4964);
-            Label(panel, "Map", Strings.MapName(MeadowVillage.Id), 40f, new Color(1f, .87f, .60f), TextAlignmentOptions.Right, Centre, new Vector2(-188f, 186f), new Vector2(260f, 56f), middle: true);
+            TMP_Text map = Label(panel, "Map", Strings.MapName(MeadowVillage.Id), 40f, new Color(1f, .87f, .60f), TextAlignmentOptions.Right, Centre, new Vector2(-188f, 186f), new Vector2(260f, 56f), middle: true);
             Picture(panel, "Skull", UiArt.Skull(), Centre, new Vector2(-18f, 188f), 48f);
             TMP_Text progress = Label(panel, "Progress", "", 40f, Cream, TextAlignmentOptions.Left, Centre, new Vector2(146f, 186f), new Vector2(260f, 56f), middle: true);
             UiButton resume = WideButton(panel, "Resume", new Vector2(0f, 68f), new Vector2(690f, 150f), UiArt.Plaque("button_resume", 690, 150, 34, Orange, OrangeLip), UiArt.SpeedOne(), Strings.Resume, 64f, 250f);
@@ -175,7 +227,7 @@ namespace MiniKingdom.EditorTools
             UiButton restart = TileButton(panel, "Restart", new Vector2(-236f, -140f), size, tile, UiArt.Again(), Strings.Restart);
             UiButton settings = TileButton(panel, "Pause Settings", new Vector2(0f, -140f), size, tile, UiArt.Gear(), Strings.Settings);
             UiButton home = TileButton(panel, "Home", new Vector2(236f, -140f), size, tile, UiArt.Home(), Strings.Home);
-            PrefabBuilder.Assign(screen, ("_content", content), ("_shade", screen.GetComponent<Image>()), ("_runner", runner), ("_progress", progress), ("_resume", resume), ("_restart", restart), ("_settings", settings), ("_home", home));
+            PrefabBuilder.Assign(screen, ("_content", content), ("_shade", screen.GetComponent<Image>()), ("_runner", runner), ("_map", map), ("_progress", progress), ("_resume", resume), ("_restart", restart), ("_settings", settings), ("_home", home));
             return screen;
         }
 

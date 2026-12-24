@@ -42,6 +42,18 @@ namespace MiniKingdom.Game.Tests
         [OneTimeTearDown]
         public void CloseScene() => EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
 
+        static IEnumerable<string> MapIds => MapCatalog.All.Select(m => m.Id);
+
+        GameFlow Flow => Object.FindAnyObjectByType<GameFlow>();
+        BoardSet Boards => Object.FindAnyObjectByType<BoardSet>();
+
+        /// <summary>그 지도로 새 판을 연다. 판과 카메라 틀도 그 지도의 것이 된다.</summary>
+        void Use(string mapId)
+        {
+            Flow.StartBattle(mapId);
+            Assert.That(_runner.Map.Id, Is.EqualTo(mapId));
+        }
+
         /// <summary>왼쪽 노치. 펼친 접이식은 화면이 커서 같은 구멍이 차지하는 폭이 작다.</summary>
         static float Notch(float aspect) => aspect < 1.25f ? 40f : 80f;
 
@@ -136,7 +148,8 @@ namespace MiniKingdom.Game.Tests
             Resize(aspect, Notch(aspect));
             Rect safe = InCanvas(Object.FindAnyObjectByType<SafeArea>());
             UiButton[] buttons = _root.GetComponentsInChildren<UiButton>(true);
-            Assert.That(buttons.Length, Is.EqualTo(23));
+            // HUD 8(카드 5장), 타워 메뉴 5, 시작 3(이어 하기 포함), 지도 고르기 3, 일시정지 4, 설정 3, 확인 2, 결과 2
+            Assert.That(buttons.Length, Is.EqualTo(30));
             foreach (UiButton button in buttons)
             {
                 Rect touch = OnScreenTouch(button, safe);
@@ -154,7 +167,8 @@ namespace MiniKingdom.Game.Tests
         {
             Resize(aspect, Notch(aspect));
             Rect safe = InCanvas(Object.FindAnyObjectByType<SafeArea>());
-            foreach (string name in new[] { "Title Sign", "Pause Panel", "Settings Panel", "Confirm Panel", "Result Panel", "Play", "Title Settings", "Byline", "Close Settings" })
+            string[] maps = MapIds.Select(id => "Map " + id).ToArray();
+            foreach (string name in new[] { "Title Sign", "Pause Panel", "Settings Panel", "Confirm Panel", "Result Panel", "Play", "Continue", "Title Settings", "Byline", "Close Settings", "Maps Header", "Maps Back" }.Concat(maps))
             {
                 Rect rect = InCanvas(Find<RectTransform>(name));
                 Assert.That(rect.xMin >= safe.xMin && rect.xMax <= safe.xMax && rect.yMin >= safe.yMin && rect.yMax <= safe.yMax, Is.True, $"{name} {rect} / {safe}");
@@ -172,6 +186,7 @@ namespace MiniKingdom.Game.Tests
             Assert.That(byline.raycastTarget, Is.False);
             Assert.That(byline.GetPreferredValues().x, Is.LessThanOrEqualTo(at.width), "글이 자리를 넘치지 않는다");
             Assert.That(at.Overlaps(InCanvas(Find<RectTransform>("Play"))), Is.False);
+            Assert.That(at.Overlaps(InCanvas(Find<RectTransform>("Continue"))), Is.False);
         }
 
         [Test]
@@ -187,13 +202,24 @@ namespace MiniKingdom.Game.Tests
                 Assert.That(p.xMin >= safe.xMin && p.xMax <= safe.xMax && p.yMin >= safe.yMin && p.yMax <= safe.yMax, Is.True, $"{names[i]} {p} / {safe}");
                 for (int j = 0; j < i; j++) Assert.That(p.Overlaps(plates[j]), Is.False, $"{names[i]}, {names[j]}");
             }
+
+            // 카드 5장은 판 안에 한 줄로 서고 서로 겹치지 않는다.
+            Rect tray = plates[System.Array.IndexOf(names, "Card Tray")];
+            Rect[] cards = TowerCatalog.Kinds.Select(k => InCanvas(Find<RectTransform>(k + " Card"))).ToArray();
+            for (int i = 0; i < cards.Length; i++)
+            {
+                Rect c = cards[i];
+                Assert.That(c.xMin >= tray.xMin && c.xMax <= tray.xMax && c.yMin >= tray.yMin && c.yMax <= tray.yMax, Is.True, $"{TowerCatalog.Kinds[i]} 카드 {c} / {tray}");
+                if (i > 0) Assert.That(c.xMin, Is.GreaterThanOrEqualTo(cards[i - 1].xMax), "왼쪽에서 오른쪽으로 한 줄");
+                Assert.That(c.center.y, Is.EqualTo(cards[0].center.y).Within(0.01f));
+            }
         }
 
         [Test]
         public void Touch_areas_of_one_screen_never_overlap([ValueSource(nameof(Aspects))] float aspect)
         {
             Resize(aspect, Notch(aspect));
-            foreach (string screen in new[] { "Safe Area", "Title Screen", "Pause Screen", "Settings Screen", "Confirm Screen", "Result Screen" })
+            foreach (string screen in new[] { "Safe Area", "Title Screen", "Map Screen", "Pause Screen", "Settings Screen", "Confirm Screen", "Result Screen" })
             {
                 UiButton[] buttons = _root.Find(screen).GetComponentsInChildren<UiButton>(true);
                 Assert.That(buttons, Is.Not.Empty, screen);
@@ -229,7 +255,126 @@ namespace MiniKingdom.Game.Tests
             Assert.That(startText.GetPreferredValues(start).x, Is.LessThanOrEqualTo(startText.rectTransform.rect.width));
             Fits("Question", Strings.AskRestart, Strings.AskHome, Strings.AskQuit);
             Fits("Detail", Strings.ProgressIsLost, Strings.SeeYou);
-            Fits("Result Line", Strings.WonLine, Strings.WonPerfectly, Strings.LostLine(1), Strings.LostLine(5));
+            Fits("Result Line", MapIds.Select(Strings.WonLine).Concat(new[] { Strings.WonPerfectly, Strings.LostLine(1), Strings.LostLine(5) }).ToArray());
+            Fits("Tagline", Strings.Tagline);
+            Fits("Map", MapIds.Select(Strings.MapName).ToArray());
+            foreach (string id in MapIds)
+            {
+                Transform card = Find<RectTransform>("Map " + id);
+                foreach ((string part, string text) in new[] { ("Name", Strings.MapName(id)), ("Line", Strings.MapLine(id)) })
+                {
+                    var label = card.Find(part).GetComponent<TMP_Text>();
+                    Assert.That(label.text, Is.EqualTo(text));
+                    Assert.That(label.GetPreferredValues(text).x, Is.LessThanOrEqualTo(label.rectTransform.rect.width), text);
+                }
+            }
+        }
+
+        // ---- 지도 ----
+
+        [Test]
+        public void Every_map_has_a_korean_name_line_and_win_line()
+        {
+            Assert.That(MapIds.Select(Strings.MapName), Is.EqualTo(new[] { "초원 마을", "강과 다리" }), "화면에는 MapInfo.Name이 아니라 한국어 이름이 나온다");
+            foreach (MapInfo map in MapCatalog.All)
+            {
+                Assert.That(Strings.MapName(map.Id), Is.Not.EqualTo(map.Id).And.Not.EqualTo(map.Name), map.Id);
+                Assert.That(Strings.MapLine(map.Id), Is.Not.Empty.And.Not.EqualTo(map.Id), map.Id);
+            }
+            Assert.That(MapIds.Select(Strings.MapLine).Distinct().Count(), Is.EqualTo(MapCatalog.All.Count));
+            // 받침이 있으면 '을', 없으면 '를'
+            Assert.That(Strings.WonLine(MeadowVillage.Id), Is.EqualTo("초원 마을을 지켜 냈어요"));
+            Assert.That(Strings.WonLine(RiverBridge.Id), Is.EqualTo("강과 다리를 지켜 냈어요"));
+        }
+
+        [Test]
+        public void Title_ribbon_shows_the_tagline()
+        {
+            Assert.That(Find<TMP_Text>("Tagline").text, Is.EqualTo("왕국을 지켜라"));
+            Assert.That(Strings.Tagline, Is.EqualTo("왕국을 지켜라"));
+        }
+
+        // 지도를 바꾸고 다시 하기를 눌러도, 처음으로 나가도 보이는 판과 전투 지도가 같다.
+        [Test]
+        public void Board_matches_the_battle_map()
+        {
+            void Expect(string id, string when)
+            {
+                Assert.That(_runner.Map.Id, Is.EqualTo(id), when);
+                Assert.That(Boards.Shown, Is.EqualTo(id), when);
+                foreach (string other in MapIds)
+                    Assert.That(Boards.Root(other).activeSelf, Is.EqualTo(other == id), $"{when}: {other}");
+                Assert.That(_camera.GetComponent<BattleCamera>().FramePoints, Is.EqualTo(Boards.Frame(id)), when + ": 카메라 틀");
+            }
+            Expect(MeadowVillage.Id, "저장된 장면");
+            Use(RiverBridge.Id);
+            Expect(RiverBridge.Id, "강 지도를 고름");
+            Assert.That(Flow.Screen, Is.EqualTo(GameScreen.Battle));
+            Flow.PlayAgain();
+            Expect(RiverBridge.Id, "다시 하기");
+            Flow.GoHome();
+            Expect(RiverBridge.Id, "처음으로: 시작 화면 뒤에는 마지막에 고른 판");
+            Flow.StartBattle();
+            Expect(RiverBridge.Id, "같은 지도로 다시 시작");
+            Use(MeadowVillage.Id);
+            Expect(MeadowVillage.Id, "초원으로 돌아옴");
+        }
+
+        // 이어 하기는 저장한 판을 그 지도 위에서 그대로 잇는다. 새 판을 열지 않으므로 저장도 남는다.
+        [Test]
+        public void Continue_resumes_the_saved_map()
+        {
+            var battle = new Battle(RiverBridge.CreateBattle());
+            Assert.That(battle.TryPlace(TowerKind.Archer, OpenSpots(battle).First(), out _), Is.True);
+            battle.StartNextWave();
+            for (int i = 0; i < 20000 && battle.State == BattleState.Fighting; i++)
+            {
+                battle.Tick(0.05f);
+                foreach (Enemy enemy in battle.Enemies) battle.Damage(enemy, 9999f);
+            }
+            BattleSave save = battle.Snapshot(RiverBridge.Id);
+            Assert.That(save, Is.Not.Null);
+            SaveSlot.Save(save);
+            try
+            {
+                Flow.ContinueBattle();
+                Assert.That(Flow.Screen, Is.EqualTo(GameScreen.Battle));
+                Assert.That(_runner.Map.Id, Is.EqualTo(RiverBridge.Id));
+                Assert.That(Boards.Shown, Is.EqualTo(RiverBridge.Id));
+                Assert.That(_runner.Battle.WavesStarted, Is.EqualTo(1));
+                Assert.That(_runner.Battle.Towers.Count, Is.EqualTo(1));
+                Assert.That(SaveSlot.Has, Is.True, "이어 하기는 저장을 지우지 않는다");
+            }
+            finally
+            {
+                SaveSlot.Clear();
+            }
+        }
+
+        [Test]
+        public void Continue_without_a_save_stays_on_the_title()
+        {
+            SaveSlot.Clear();
+            Flow.GoHome();
+            Battle before = _runner.Battle;
+            Flow.ContinueBattle();
+            Assert.That(Flow.Screen, Is.EqualTo(GameScreen.Title));
+            Assert.That(_runner.Battle, Is.SameAs(before));
+            Assert.That(Find<UiButton>("Continue").gameObject.activeSelf, Is.False);
+        }
+
+        [Test]
+        public void Map_cards_follow_the_catalog_and_show_a_picture()
+        {
+            var panel = Object.FindAnyObjectByType<MapSelectPanel>(FindObjectsInactive.Include);
+            Assert.That(panel.Cards.Count, Is.EqualTo(MapCatalog.All.Count));
+            for (int i = 0; i < MapCatalog.All.Count; i++)
+            {
+                Assert.That(panel.Cards[i].name, Is.EqualTo("Map " + MapCatalog.All[i].Id));
+                Image picture = panel.Cards[i].transform.Find("Picture").GetComponent<Image>();
+                Assert.That(picture.sprite, Is.Not.Null);
+                Assert.That(picture.sprite.name, Is.EqualTo("Map_" + MapCatalog.All[i].Id));
+            }
         }
 
         [Test]
@@ -282,8 +427,9 @@ namespace MiniKingdom.Game.Tests
         // ---- 자리 ----
 
         [Test]
-        public void Every_open_spot_can_be_reached_with_the_finger([ValueSource(nameof(Aspects))] float aspect)
+        public void Every_open_spot_can_be_reached_with_the_finger([ValueSource(nameof(MapIds))] string map, [ValueSource(nameof(Aspects))] float aspect)
         {
+            Use(map);
             Resize(aspect);
             Rect tray = InCanvas(Find<RectTransform>("Card Tray"));
             int count = 0;
@@ -298,13 +444,14 @@ namespace MiniKingdom.Game.Tests
                 var inCanvas = new Vector2((finger.x - 0.5f) * _size.x, (finger.y - 0.5f) * _size.y);
                 Assert.That(tray.Contains(inCanvas), Is.False, $"{spot.X}, {spot.Y}: 손가락이 취소 영역에 놓인다");
             }
-            Assert.That(count, Is.GreaterThan(500));
+            Assert.That(count, Is.GreaterThan(300)); // 강 지도는 물이 자리를 차지해 초원(500여 곳)보다 적다
         }
 
         // 늘 떠 있는 HUD만 본다. 열린 타워 메뉴는 잠깐 가려도 된다.
         [Test]
-        public void Hud_leaves_the_play_area_uncovered([ValueSource(nameof(Aspects))] float aspect)
+        public void Hud_leaves_the_play_area_uncovered([ValueSource(nameof(MapIds))] string map, [ValueSource(nameof(Aspects))] float aspect)
         {
+            Use(map);
             Resize(aspect);
             Rect[] plates = new[] { "Purse", "Wave Sign", "Speed", "Pause", "Card Tray", "Next Wave" }.Select(n => InCanvas(Find<RectTransform>(n))).ToArray();
             void AssertVisible(Vector3 point, string what)
@@ -525,6 +672,49 @@ namespace MiniKingdom.Game.Tests
                 card.Refresh();
                 Assert.That(card.GetComponent<UiButton>().Dimmed, Is.True);
             }
+        }
+
+        [Test]
+        public void Five_cards_in_catalog_order_with_catalog_prices()
+        {
+            TowerCard[] cards = _root.GetComponentsInChildren<TowerCard>(true).OrderBy(c => InCanvas(c).xMin).ToArray();
+            Assert.That(cards.Select(c => c.Kind), Is.EqualTo(TowerCatalog.Kinds));
+            foreach (TowerCard card in cards)
+            {
+                Assert.That(card.name, Is.EqualTo(card.Kind + " Card"));
+                Assert.That(card.transform.Find("Price").GetComponent<TMP_Text>().text, Is.EqualTo(Strings.Number(TowerCatalog.Cost(card.Kind, Tier.Base))));
+                Assert.That(card.transform.Find("Picture").GetComponent<Image>().sprite.name, Is.EqualTo(card.Kind + "_Base"));
+            }
+        }
+
+        // 금광이 다 서 있으면 금광 카드만 흐려지고 끌어도 배치가 시작되지 않는다. 하나를 팔면 다시 된다.
+        [Test]
+        public void Mine_card_dims_and_refuses_drag_at_the_mine_limit()
+        {
+            Rich();
+            TowerCard mine = _root.GetComponentsInChildren<TowerCard>(true).Single(c => c.Kind == TowerKind.Mine);
+            TowerCard archer = _root.GetComponentsInChildren<TowerCard>(true).Single(c => c.Kind == TowerKind.Archer);
+            List<Vec2> spots = OpenSpots(_runner.Battle).ToList();
+            var mines = new List<Tower>();
+            for (int i = 0; i < TowerCatalog.MaxMines; i++)
+            {
+                mine.Refresh();
+                Assert.That(mine.GetComponent<UiButton>().Dimmed, Is.False, $"금광 {i}개");
+                Assert.That(_runner.Battle.TryPlace(TowerKind.Mine, spots.First(v => _runner.Battle.CheckPlacement(v) == PlacementResult.Ok), out Tower placed), Is.True);
+                mines.Add(placed);
+            }
+            Assert.That(_runner.Battle.MinesLeft, Is.Zero);
+            mine.Refresh();
+            archer.Refresh();
+            Assert.That(mine.GetComponent<UiButton>().Dimmed, Is.True);
+            Assert.That(archer.GetComponent<UiButton>().Dimmed, Is.False);
+            var pointer = new PointerEventData(EventSystem.current ?? Object.FindAnyObjectByType<EventSystem>()) { position = new Vector2(Screen.width * 0.5f, 10f) };
+            mine.OnBeginDrag(pointer);
+            Assert.That(_placement.Active, Is.False, "끌 수 없다");
+
+            Assert.That(_runner.Battle.TrySell(mines[0].Id, out _), Is.True);
+            mine.Refresh();
+            Assert.That(mine.GetComponent<UiButton>().Dimmed, Is.False, "팔면 다시 지을 수 있다");
         }
 
         [Test]

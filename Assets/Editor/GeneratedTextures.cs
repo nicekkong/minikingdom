@@ -116,6 +116,62 @@ namespace MiniKingdom.EditorTools
             return Import(Save("road", width, height, pixels), TextureWrapMode.Repeat, width, alpha: true);
         }
 
+        /// <summary>
+        /// 강물. 가운데는 깊은 파랑, 물가로 갈수록 옅은 물빛과 흰 물거품, 젖은 모래 둑, 그 바깥은 풀밭으로 스며드는 흙빛 그늘이다.
+        /// 가로(u)는 물이 흐르는 방향이고 이어 붙여도 이음매가 없다.
+        /// </summary>
+        public static string BuildRiver(float waterHalfWidth, float bankWidth, float meshHalfWidth)
+        {
+            const int width = 1024, height = 256;
+            var deep = new Color(.11f, .42f, .74f);
+            var shallow = new Color(.27f, .70f, .86f);
+            var foam = new Color(.90f, .98f, .97f);
+            var wet = new Color(.46f, .37f, .23f);
+            var sand = new Color(.86f, .73f, .50f);
+            var soil = new Color(.20f, .25f, .08f);
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+            {
+                float u = (float)x / width;
+                float side = ((y + 0.5f) / height * 2f - 1f) * meshHalfWidth;
+                float wobble = (Noise(u * 10f, side > 0f ? 2.5f : 7.5f, 10, 23) - 0.5f) * 0.08f;
+                float d = Mathf.Abs(side) + wobble;
+                Color c;
+                if (d < waterHalfWidth)
+                {
+                    float t = d / waterHalfWidth; // 0: 가운데, 1: 물가
+                    c = Color.Lerp(deep, shallow, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.30f, 1f, t)));
+                    // 물이 흐르는 쪽으로 길쭉한 밝은 물결
+                    float ripple = Noise(u * 26f, side * 7f + 3f, 26, 31);
+                    float streak = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.66f, 0.80f, ripple)) * (1f - Mathf.InverseLerp(0.80f, 1f, t));
+                    c = Color.Lerp(c, Color.Lerp(shallow, foam, 0.55f), streak * 0.6f);
+                    // 물가를 따라 끊어졌다 이어지는 거품 띠
+                    float edge = Mathf.Exp(-Mathf.Pow((d - (waterHalfWidth - 0.05f)) / 0.022f, 2f));
+                    float broken = Mathf.InverseLerp(0.30f, 0.65f, Noise(u * 44f, side * 3f + 11f, 44, 41));
+                    c = Color.Lerp(c, foam, Mathf.Clamp01(edge * (0.35f + 0.65f * broken)));
+                    c.a = 1f;
+                }
+                else if (d < waterHalfWidth + bankWidth)
+                {
+                    float t = (d - waterHalfWidth) / bankWidth;
+                    float grain = Noise(u * 64f, side * 16f + 40f, 64, 11) - 0.5f;
+                    c = Color.Lerp(wet, sand, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.55f, t)));
+                    c = Color.Lerp(c, soil, Mathf.InverseLerp(0.75f, 1f, t) * 0.55f);
+                    c *= 1f + grain * 0.12f;
+                    c.a = 1f;
+                }
+                else
+                {
+                    float outside = Mathf.InverseLerp(waterHalfWidth + bankWidth, meshHalfWidth - 0.03f, d);
+                    c = Color.Lerp(Color.Lerp(sand, soil, 0.55f), soil, Mathf.Clamp01(outside * 3f));
+                    c.a = Mathf.Pow(1f - outside, 1.6f) * 0.8f;
+                }
+                pixels[y * width + x] = c;
+            }
+            return Import(Save("river", width, height, pixels), TextureWrapMode.Repeat, width, alpha: true);
+        }
+
         static void DrawPebble(Color[] pixels, int width, int height, System.Random random, float roadShare)
         {
             int cx = random.Next(width);

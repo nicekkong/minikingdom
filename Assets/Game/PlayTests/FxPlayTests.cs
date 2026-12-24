@@ -146,6 +146,8 @@ namespace MiniKingdom.Game.PlayTests
             Assert.That(clicks, Is.EqualTo(1));
 
             yield return Wait(AfterFade);
+            yield return Tap(Centre("Map " + MeadowVillage.Id));
+            yield return Wait(AfterFade);
             BattleConfig slice = MeadowVillage.CreateBattle();
             _runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, 10, 20));
             yield return null;
