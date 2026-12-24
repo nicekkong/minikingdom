@@ -56,13 +56,27 @@ namespace MiniKingdom.Game
         internal bool Measuring => _measuring && !Done;
         public IReadOnlyList<Result> Results => _results;
 
+        /// <summary>부하 시험이 저장할 때 쓰는 이름. 게임 위에 덮어 깔아도 게임의 저장과 설정은 건드리지 않는다.</summary>
+        const string Keys = "stress.";
+
+        static void UseOwnKeys()
+        {
+            SaveSlot.UseKeys(Keys);
+            GameSettings.UseKeys(Keys);
+        }
+
 #if MK_STRESS && !UNITY_EDITOR
+        // 장면이 열리면 GameFlow가 바로 저장을 읽으므로 그 전에 이름을 바꾼다.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void KeepApart() => UseOwnKeys();
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot() => new GameObject("Stress").AddComponent<StressMode>();
 #endif
 
         void Start()
         {
+            UseOwnKeys(); // StartBattle이 저장을 지운다
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             _runner = FindAnyObjectByType<BattleRunner>();
             _stress = new StressBattle();

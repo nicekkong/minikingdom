@@ -2,6 +2,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using MiniKingdom.Core;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
@@ -17,6 +18,24 @@ namespace MiniKingdom.Game.PlayTests
     /// <summary>부하 시험을 짧게 처음부터 끝까지 돌린다.</summary>
     public class StressPlayTests : TouchPlayTests
     {
+        // 부하 시험은 저장 이름을 바꿔 둔다. 다음 테스트를 위해 재생 테스트의 이름으로 되돌린다.
+        [TearDown]
+        public void RestoreSaveKeys() => SaveSlot.UseKeys("test.play.");
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator Stress_run_never_touches_the_players_save()
+        {
+            SaveSlot.Save(new BattleSave { MapId = MeadowVillage.Id, WavesCleared = 1, Gold = 7, Lives = 20 });
+            new GameObject("Stress").AddComponent<StressMode>();
+            yield return null;
+            yield return null;
+            Assert.That(SaveSlot.Has, Is.False, "부하 시험은 자기 이름의 저장만 본다");
+            SaveSlot.UseKeys("test.play.");
+            Assert.That(SaveSlot.TryLoad(out BattleSave kept), Is.True, "게임의 저장이 남아 있다");
+            Assert.That(kept.Gold, Is.EqualTo(7));
+            SaveSlot.Clear();
+        }
+
         [UnityTest]
         public IEnumerator Game_asks_for_sixty_frames_in_both_qualities()
         {
@@ -49,7 +68,7 @@ namespace MiniKingdom.Game.PlayTests
             {
                 Assert.That(r.Average, Is.GreaterThan(0f));
                 Assert.That(r.FewestEnemies, Is.GreaterThanOrEqualTo(StressBattle.FewestAllowed));
-                Assert.That(r.AverageEnemies, Is.GreaterThanOrEqualTo(91f));
+                Assert.That(r.AverageEnemies, Is.GreaterThanOrEqualTo(StressBattle.FewestAllowed));
                 Assert.That(r.FewestTowers, Is.EqualTo(StressBattle.Towers));
             }
             for (int i = 0; i < 60; i++) yield return null;

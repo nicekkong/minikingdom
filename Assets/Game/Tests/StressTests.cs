@@ -50,20 +50,39 @@ namespace MiniKingdom.Game.Tests
         }
 
         [Test]
+        public void Stress_battle_is_the_river_boss_wave_with_every_tower_kind()
+        {
+            var stress = new StressBattle();
+            var battle = new Battle(stress.Config);
+            stress.Prepare(battle);
+            Assert.That(stress.Config.Map.Id, Is.EqualTo(RiverBridge.Id));
+            Assert.That(stress.Enemies, Is.GreaterThanOrEqualTo(85));
+            Assert.That(battle.Towers.Count, Is.EqualTo(25));
+            Assert.That(battle.Towers.Select(t => t.Kind).Distinct(), Is.EquivalentTo(TowerCatalog.Kinds));
+            Assert.That(battle.Towers.Count(t => TowerCatalog.Style(t.Kind, t.Tier) == AttackStyle.Beam), Is.EqualTo(4));
+            Assert.That(battle.Towers.Count(t => t.Kind == TowerKind.Frost), Is.EqualTo(4));
+            foreach (TowerKind kind in TowerCatalog.Kinds)
+                Assert.That(battle.Towers.Any(t => t.Kind == kind && (t.Tier == Tier.FinalA || t.Tier == Tier.FinalB)), Is.True, $"{kind} 끝 단계");
+            Assert.That(battle.Enemies.Count(e => e.Def.Kind == EnemyKind.King), Is.EqualTo(1));
+            // 체력만 늘리고 갑옷, 저항, 되살리기, 부르기는 게임 그대로여야 같은 일을 시킨다.
+            foreach (EnemyDef game in EnemyCatalog.All.Values)
+            {
+                EnemyDef def = stress.Config.Enemies[game.Kind];
+                Assert.That((def.Armor, def.ControlResist, def.ReviveEvery, def.ReviveCount, def.SummonCount),
+                    Is.EqualTo((game.Armor, game.ControlResist, game.ReviveEvery, game.ReviveCount, game.SummonCount)), game.Kind.ToString());
+            }
+        }
+
+        [Test]
         public void Stress_battle_stays_full_and_busy()
         {
             var stress = new StressBattle();
             var battle = new Battle(stress.Config);
             stress.Prepare(battle);
-            Assert.That(stress.Enemies, Is.EqualTo(92));
-            Assert.That(battle.Towers.Count, Is.EqualTo(25));
-            foreach (TowerKind kind in new[] { TowerKind.Archer, TowerKind.Catapult })
-                foreach (Tier tier in new[] { Tier.FinalA, Tier.FinalB })
-                    Assert.That(battle.Towers.Any(t => t.Kind == kind && t.Tier == tier), Is.True, $"{kind} {tier}");
 
-            int fewest = int.MaxValue;
+            int fewest = int.MaxValue, mostKings = 0, withKing = 0;
             var events = new List<BattleEvent>();
-            const int seconds = 90;
+            const int seconds = 180;
             float burning = 0f, walked = 0f, enemies = 0f;
             for (int i = 0; i < seconds * 60; i++)
             {
@@ -71,18 +90,24 @@ namespace MiniKingdom.Game.Tests
                 battle.Tick(BattleClock.Step);
                 fewest = Mathf.Min(fewest, battle.Enemies.Count);
                 enemies += battle.Enemies.Count;
+                int kings = battle.Enemies.Count(e => e.Def.Kind == EnemyKind.King);
+                mostKings = Mathf.Max(mostKings, kings);
+                if (kings > 0) withKing++;
                 burning += battle.Fires.Count;
                 walked += battle.Enemies.Average(e => e.Distance);
             }
             battle.DrainEvents(events);
             int Count(BattleEventType type) => events.Count(e => e.Type == type);
             int died = Count(BattleEventType.EnemyDied), leaked = Count(BattleEventType.EnemyLeaked);
-            TestContext.WriteLine($"{seconds}초: 가장 적을 때 {fewest}, 적 평균 {enemies / seconds / 60f:0.00}, 처치 {died}, 통과 {leaked}, 발사 {Count(BattleEventType.TowerFired)}, 불 평균 {burning / seconds / 60f:0.0}, 평균 거리 {walked / seconds / 60f:0.0}/{MeadowVillage.Map.Path.Length:0.0}");
+            TestContext.WriteLine($"{seconds}초: 가장 적을 때 {fewest}, 적 평균 {enemies / seconds / 60f:0.00}, 처치 {died}, 통과 {leaked}, 발사 {Count(BattleEventType.TowerFired)}, 파동 {Count(BattleEventType.FrostPulse)}, 왕의 부름 {Count(BattleEventType.KingSummoned)}, 불 평균 {burning / seconds / 60f:0.0}, 평균 거리 {walked / seconds / 60f:0.0}/{RiverBridge.Map.Path.Length:0.0}");
             Assert.That(fewest, Is.GreaterThanOrEqualTo(StressBattle.FewestAllowed));
-            Assert.That(enemies / seconds / 60f, Is.GreaterThanOrEqualTo(91f));
+            Assert.That(StressBattle.FewestAllowed, Is.GreaterThanOrEqualTo(85));
+            Assert.That(mostKings, Is.EqualTo(1));
+            Assert.That(withKing, Is.GreaterThanOrEqualTo(seconds * 60 * 99 / 100));
             Assert.That(died, Is.GreaterThan(seconds));
-            Assert.That(leaked, Is.LessThan(seconds / 2));
+            Assert.That(leaked, Is.LessThan(seconds));
             Assert.That(burning, Is.GreaterThan(0f));
+            Assert.That(Count(BattleEventType.FrostPulse), Is.GreaterThan(0));
             Assert.That(battle.State, Is.EqualTo(BattleState.Fighting));
         }
 
