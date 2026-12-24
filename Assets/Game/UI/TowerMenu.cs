@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace MiniKingdom.Game
 {
-    /// <summary>판을 눌러 고른 타워 옆에 업그레이드, 우선순위, 판매를 보여 준다. 겨누지 않는 금광에는 우선순위가 없다.</summary>
+    /// <summary>판을 눌러 고른 타워 옆에 업그레이드, 우선순위, 판매를 보여 준다. 겨누지 않는 금광과 서리 탑에는 우선순위가 없다.</summary>
     public class TowerMenu : MonoBehaviour, IPointerDownHandler, IPointerClickHandler
     {
         const float TowerHeight = 1.7f;   // 누를 수 있는 타워의 높이(월드)
@@ -176,7 +176,9 @@ namespace MiniKingdom.Game
                 _branchB.ShowUpgrade(kind, _shownTier, next[1], Portrait(kind, next[1]));
             }
             _refund.text = Strings.Bonus(_runner.Battle.RefundFor(_tower));
-            bool aims = TowerCatalog.Style(kind, _shownTier) != AttackStyle.None;
+            // 금광은 공격하지 않고 서리 파동은 사거리 안의 모두에게 닿으므로 고를 대상이 없다(R17).
+            AttackStyle style = TowerCatalog.Style(kind, _shownTier);
+            bool aims = style != AttackStyle.None && style != AttackStyle.Pulse;
             _priority.gameObject.SetActive(aims);
             if (aims) ShowPriority();
             _ring.Show(_tower.Position, _tower.Stats, RingLook.Selected);

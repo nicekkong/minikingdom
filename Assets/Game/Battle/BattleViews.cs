@@ -8,7 +8,8 @@ namespace MiniKingdom.Game
     public class BattleViews : MonoBehaviour
     {
         const float BarGap = 0.16f; // 머리 위 체력 막대까지의 틈
-        const int KingNotches = 3;  // 왕이 병사를 부르는 체력 75, 50, 25%(Battle.Abilities의 SummonThresholds)
+        /// <summary>왕의 막대에 긋는 눈금 수. 병사를 부르는 체력 자리마다 하나.</summary>
+        public const int KingNotches = MiniKingdom.Core.Battle.SummonThresholds;
         const int MaxBeams = 32;
 
         // 초원 마을 19웨이브(병사 96, 도적 45, 방패 20, 마법사 9, 모두 170명)가 한꺼번에 길에 있어도 새로 만들지 않는 수.
@@ -24,8 +25,9 @@ namespace MiniKingdom.Game
         };
         const int FirePrewarm = 8, BurstPrewarm = 24;
 
-        static readonly Color32 BeamGlowLow = new Color32(150, 70, 255, 120), BeamGlowHigh = new Color32(190, 110, 255, 230);
-        static readonly Color32 BeamCoreLow = new Color32(240, 200, 255, 170), BeamCoreHigh = new Color32(255, 245, 255, 255);
+        // 약한 광선은 옅은 보라 실, 센 광선은 짙은 보라 띠에 흰 심이다. 차이가 한눈에 보이게 양 끝을 멀리 둔다.
+        static readonly Color32 BeamGlowLow = new Color32(140, 70, 230, 80), BeamGlowHigh = new Color32(115, 35, 225, 255);
+        static readonly Color32 BeamCoreLow = new Color32(215, 185, 255, 110), BeamCoreHigh = new Color32(255, 250, 255, 255);
 
         [SerializeField] BattleRunner _runner;
         [SerializeField] Camera _camera;
@@ -53,6 +55,7 @@ namespace MiniKingdom.Game
         readonly float[] _beamWidths = new float[MaxBeams];
         int _beamCount;
         float _beamClock;
+        bool _arcaneHit;
         ViewPool<FireView> _firePool;
         ViewPool<BoneBurst> _burstPool;
         ViewSet<int, EnemyView> _enemies;
@@ -159,7 +162,15 @@ namespace MiniKingdom.Game
             switch (e.Type)
             {
                 case BattleEventType.EnemyHit:
-                    if (_enemies.TryGet(e.Id, out EnemyView hit)) hit.Hit();
+                    if (_enemies.TryGet(e.Id, out EnemyView hit)) hit.Hit(_arcaneHit);
+                    _arcaneHit = false;
+                    break;
+                // 맞은 적은 바로 다음 알림에 온다. 번개에 맞은 적은 보랏빛으로 번쩍인다.
+                case BattleEventType.ProjectileImpact:
+                    _arcaneHit = e.Amount <= 0f && _projectiles.TryGet(e.Id, out ProjectileView landed) && landed.Style == AttackStyle.Bolt;
+                    break;
+                case BattleEventType.ChainJumped:
+                    _arcaneHit = true;
                     break;
                 case BattleEventType.EnemyDied:
                     if (_enemies.Detach(e.Id, out EnemyView dead))
@@ -268,11 +279,14 @@ namespace MiniKingdom.Game
             float power = Mathf.InverseLerp(1f, Mathf.Max(1.01f, tower.Stats.BeamMax), tower.BeamPower);
             Vector3 from = view.Muzzle, to = target.transform.position + Vector3.up * (target.Height * 0.55f);
             int seed = (int)(_beamClock * 30f) + tower.Id * 977;
-            float glow = Mathf.Lerp(0.16f, 0.46f, power), core = Mathf.Lerp(0.05f, 0.15f, power);
-            _beams.Add(from, to, glow, Color32.Lerp(BeamGlowLow, BeamGlowHigh, power), 0.05f, seed, 6);
-            _beams.Add(from, to, core, Color32.Lerp(BeamCoreLow, BeamCoreHigh, power), 0.02f, seed + 1, 6);
-            _beams.AddGlow(to, glow * 1.9f, Color32.Lerp(BeamGlowLow, BeamGlowHigh, power));
-            _beams.AddGlow(from, glow * 1.6f, Color32.Lerp(BeamCoreLow, BeamCoreHigh, power));
+            float glow = Mathf.Lerp(0.16f, 0.75f, power), core = Mathf.Lerp(0.04f, 0.25f, power);
+            Color32 outer = Color32.Lerp(BeamGlowLow, BeamGlowHigh, power), inner = Color32.Lerp(BeamCoreLow, BeamCoreHigh, power);
+            _beams.Add(from, to, glow, outer, 0.05f, seed, 6);
+            _beams.Add(from, to, core, inner, 0.02f, seed + 1, 6);
+            // 끝의 빛도 배율을 따라 커진다.
+            _beams.AddGlow(to, Mathf.Lerp(0.3f, 1.3f, power), outer);
+            _beams.AddGlow(to, Mathf.Lerp(0.12f, 0.5f, power), inner);
+            _beams.AddGlow(from, Mathf.Lerp(0.2f, 0.8f, power), inner);
             _beamTowers[_beamCount] = tower.Id;
             _beamWidths[_beamCount] = glow;
             _beamCount++;

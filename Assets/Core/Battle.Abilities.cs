@@ -8,7 +8,8 @@ namespace MiniKingdom.Core
     {
         const float ReviveHpRatio = 0.5f;
         const float SummonSpacing = 0.3f;
-        const int SummonThresholds = 3; // 최대 체력의 75, 50, 25%
+        /// <summary>왕이 병사를 부르는 문턱의 수. 최대 체력을 이 수 + 1로 똑같이 나눈 자리(75, 50, 25%)다.</summary>
+        public const int SummonThresholds = 3;
 
         // 되살릴 수 있는 병사의 시체. 되살리면 빠지므로 한 번만 되살아난다.
         readonly List<(float Distance, float Time)> _fallen = new List<(float Distance, float Time)>();

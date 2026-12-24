@@ -445,6 +445,28 @@ namespace MiniKingdom.Game.Tests
             Assert.That(_runner.Battle.Projectiles[0].Style, Is.EqualTo(AttackStyle.Bolt));
         }
 
+        // 번개에 맞은 적은 하얗지 않고 보랏빛으로 번쩍인다. 흰 번쩍임이 튀는 번개 줄을 가리지 않게 한다.
+        [TestCase(TowerKind.Magic, Tier.FinalA, "EnemyFlashArcane")]
+        [TestCase(TowerKind.Archer, Tier.Base, "EnemyFlash")]
+        public void Lightning_hits_flash_violet(TowerKind kind, Tier tier, string flash)
+        {
+            Begin(minions: 4, interval: 0.3f, hp: 1e6f);
+            Build(kind, NearRoad, tier);
+            int hit = -1;
+            _runner.OnBattleEvent += e => { if (e.Type == BattleEventType.EnemyHit && hit < 0) hit = e.Id; };
+            _runner.Battle.StartNextWave();
+            RunUntil(() => hit >= 0);
+            Assert.That(_views.TryGetEnemy(hit, out EnemyView view), Is.True);
+            Assert.That(view.GetComponentInChildren<SkinnedMeshRenderer>().sharedMaterial.name, Is.EqualTo(flash));
+        }
+
+        // 왕 막대의 눈금은 Core가 정한 부르는 문턱 수와 같다.
+        [Test]
+        public void King_bar_notches_follow_the_summon_thresholds()
+        {
+            Assert.That(BattleViews.KingNotches, Is.EqualTo(Battle.SummonThresholds));
+        }
+
         // 광선은 배율이 오를수록 굵어지고, 대상이 없으면 사라진다.
         [Test]
         public void Beam_reaches_its_target_and_thickens_with_the_ramp()

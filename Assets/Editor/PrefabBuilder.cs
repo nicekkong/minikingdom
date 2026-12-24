@@ -128,7 +128,7 @@ namespace MiniKingdom.EditorTools
             model.transform.localScale = Vector3.one * scale;
             GameObject ice = IceBlock(root.transform, kind, height);
             Assign(root.AddComponent<EnemyView>(), ("_kind", kind), ("_model", model.transform), ("_animator", animator), ("_renderer", skin),
-                ("_material", skin.sharedMaterial), ("_flashMaterial", ArtImport.LoadMaterial("EnemyFlash")),
+                ("_material", skin.sharedMaterial), ("_flashMaterial", ArtImport.LoadMaterial("EnemyFlash")), ("_arcaneFlashMaterial", ArtImport.LoadMaterial("EnemyFlashArcane")),
                 ("_chillMaterial", ArtImport.LoadMaterial("EnemyChill")), ("_ice", ice),
                 ("_strideSpeed", stride), ("_height", height), ("_barScale", barScale), ("_deathClipSeconds", death.length));
             SavePrefab(root);

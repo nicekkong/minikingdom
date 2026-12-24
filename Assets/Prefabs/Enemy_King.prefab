@@ -895,6 +895,7 @@ MonoBehaviour:
   _renderer: {fileID: 709379679659923670}
   _material: {fileID: 2100000, guid: 450003e81a7fe440ea573178a53abda5, type: 2}
   _flashMaterial: {fileID: 2100000, guid: ca3d73a9cc93e4dfd941eed8c2041b8a, type: 2}
+  _arcaneFlashMaterial: {fileID: 2100000, guid: 179ae79cd33ae4dfdb64ff66cc0296d1, type: 2}
   _chillMaterial: {fileID: 2100000, guid: d264862a7081e4b29a818ea165a0df06, type: 2}
   _ice: {fileID: 2323842971869784618}
   _strideSpeed: 0.48259562

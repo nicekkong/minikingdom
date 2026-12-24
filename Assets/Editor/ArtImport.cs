@@ -69,6 +69,12 @@ namespace MiniKingdom.EditorTools
             flash.EnableKeyword("_EMISSION");
             flash.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             flash.SetColor("_EmissionColor", Color.white * .85f);
+            // 번개에 맞은 적: 짙은 보라로 번쩍여 밝은 번개 줄이 그 위에서 보인다.
+            Material arcaneFlash = EnsureLit("EnemyFlashArcane", null);
+            arcaneFlash.SetColor("_BaseColor", new Color(.42f, .18f, .75f));
+            arcaneFlash.EnableKeyword("_EMISSION");
+            arcaneFlash.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            arcaneFlash.SetColor("_EmissionColor", new Color(.38f, .10f, .85f) * .8f);
             Transparent(EnsureMaterial("HealthBar", "Universal Render Pipeline/Particles/Unlit"), 3100);
             Material scorch = Transparent(EnsureMaterial("Scorch", "Universal Render Pipeline/Unlit"), 2530);
             scorch.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(GeneratedTextures.BuildScorch()));
@@ -77,8 +83,11 @@ namespace MiniKingdom.EditorTools
             Effect("FxDust", GeneratedTextures.BuildPuff(), 2950);
             Effect("FxTail", GeneratedTextures.BuildTail(), 2960);
             Effect("FxSpark", GeneratedTextures.BuildSpark(), 3120, glows: true);
-            // 번개 줄과 광선은 뒤의 색에 더해 빛난다. 띠가 어느 쪽을 향해도 보이게 양면으로 그린다.
-            Effect("FxBeam", GeneratedTextures.BuildBeam(), 3115, glows: true).SetFloat("_Cull", 0f);
+            // 번개 줄과 광선. 밝은 모래 위에서도 보이게 더하지 않고 덮어 그리며, 색을 1보다 크게 올려 가운데가 Bloom에 번진다.
+            // 띠가 어느 쪽을 향해도 보이게 양면으로 그린다.
+            Material arc = Effect("FxBeam", GeneratedTextures.BuildBeam(), 3115);
+            arc.SetFloat("_Cull", 0f);
+            arc.SetColor("_BaseColor", new Color(1.6f, 1.6f, 1.6f, 1f));
             Effect("FxBoltTail", GeneratedTextures.BuildTail(), 2965, glows: true).SetColor("_BaseColor", new Color(.80f, .50f, 1f));
             EnsureMaterial("FxPiece", "Universal Render Pipeline/Particles/Simple Lit");
             AssetDatabase.SaveAssets();

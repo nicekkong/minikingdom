@@ -28,6 +28,8 @@ namespace MiniKingdom.Game
         [SerializeField] SkinnedMeshRenderer _renderer;
         [SerializeField] Material _material;
         [SerializeField] Material _flashMaterial;
+        [Tooltip("번개에 맞았을 때의 보랏빛 번쩍임. 흰 번쩍임이 번개 줄을 가리지 않게 한다")]
+        [SerializeField] Material _arcaneFlashMaterial;
         [Tooltip("서리에 느려진 동안 입는 푸르게 빛나는 재질")]
         [SerializeField] Material _chillMaterial;
         [Tooltip("얼어 있는 동안 몸을 감싸는 얼음 덩어리")]
@@ -49,6 +51,7 @@ namespace MiniKingdom.Game
         float _playing;
         float _rise = -1f; // 솟아오른 시간. 음수면 솟아오르고 있지 않다
         bool _chilled;
+        bool _arcane;
         Material _shown;
         Vector3 _modelScale;
 
@@ -159,8 +162,10 @@ namespace MiniKingdom.Game
             React(deltaTime, 0f);
         }
 
-        public void Hit()
+        /// <summary>arcane이면 번개에 맞은 것이라 보랏빛으로 번쩍인다.</summary>
+        public void Hit(bool arcane = false)
         {
+            _arcane = arcane;
             _flash = FlashSeconds;
             _flinch = FlinchSeconds;
         }
@@ -174,6 +179,7 @@ namespace MiniKingdom.Game
             _phase = Phase.Collapsing;
             _phaseTime = 0f;
             _flash = FlashSeconds;
+            _arcane = false;
             _flinch = 0f;
             _animator.CrossFadeInFixedTime(DeathState, 0.05f, 0);
         }
@@ -220,7 +226,7 @@ namespace MiniKingdom.Game
         void React(float deltaTime, float sway)
         {
             if (_flash > 0f) _flash -= deltaTime;
-            Wear(_flash > 0f ? _flashMaterial : _chilled ? _chillMaterial : _material);
+            Wear(_flash > 0f ? (_arcane ? _arcaneFlashMaterial : _flashMaterial) : _chilled ? _chillMaterial : _material);
             if (_flinch <= 0f && sway == 0f && _phase <= Phase.Standing && _model.localScale == _modelScale)
             {
                 _model.localRotation = Quaternion.identity;

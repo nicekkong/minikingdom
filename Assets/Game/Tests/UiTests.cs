@@ -670,7 +670,7 @@ namespace MiniKingdom.Game.Tests
             }
         }
 
-        // 금광은 겨누지 않으므로 우선순위가 없고, 사거리는 현상금 갈래에만 있다.
+        // 금광과 서리 탑은 겨누지 않으므로 우선순위가 없고, 금광의 사거리는 현상금 갈래에만 있다.
         [Test]
         public void Mine_menu_has_no_priority_and_a_ring_only_for_bounty()
         {
@@ -686,9 +686,12 @@ namespace MiniKingdom.Game.Tests
             Assert.That(ring.Visible, Is.False);
             _menu.Open(Build(TowerKind.Mine, new Vec2(0f, 1.7f), Tier.BranchB));
             Assert.That(ring.Visible, Is.True);
+            // 서리 파동은 사거리 안의 모두에게 닿으므로 우선순위가 쓸모없다(R17).
             _menu.Open(Place(TowerKind.Frost, new Vec2(-1.9f, 1.7f)));
-            Assert.That(Find<UiButton>("Priority").gameObject.activeInHierarchy, Is.True);
+            Assert.That(Find<UiButton>("Priority").gameObject.activeInHierarchy, Is.False);
             Assert.That(ring.Visible, Is.True);
+            _menu.Open(Place(TowerKind.Magic, new Vec2(2.2f, -1.0f)));
+            Assert.That(Find<UiButton>("Priority").gameObject.activeInHierarchy, Is.True);
         }
 
         [Test]

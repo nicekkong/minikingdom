@@ -68,11 +68,13 @@ namespace MiniKingdom.Game
         static readonly Color32[] Parts = { new Color32(176, 116, 62, 255), new Color32(156, 156, 166, 255), new Color32(206, 148, 84, 255), new Color32(196, 196, 204, 255) };
         static readonly Color32[] Golds = { new Color32(255, 206, 60, 255), new Color32(255, 232, 130, 255), new Color32(246, 168, 34, 255) };
         static readonly Color32[] Arcane = { new Color32(196, 120, 255, 255), new Color32(240, 200, 255, 255) };
-        static readonly Color32 ZapGlow = new Color32(180, 110, 255, 240), ZapCore = new Color32(250, 235, 255, 255);
+        static readonly Color32 ZapGlow = new Color32(110, 40, 215, 255), ZapCore = new Color32(240, 225, 255, 255); // 짙은 보라 띠와 흰 심
         static readonly Color32 FrostRing = new Color32(170, 226, 255, 210);
         static readonly Color32[] Frost = { new Color32(200, 240, 255, 255), new Color32(140, 210, 255, 255) };
         static readonly Color32[] Ice = { new Color32(214, 242, 255, 255), new Color32(150, 214, 250, 255), new Color32(236, 250, 255, 255) };
-        static readonly Color32[] Smoke = { new Color32(120, 150, 120, 220), new Color32(96, 110, 104, 220), new Color32(150, 170, 140, 200) };
+        // 되살아나는 연기는 밝은 모래와 풀 위에서 보이게 짙고 불투명하다. 바닥에는 어두운 고리가 퍼진다.
+        static readonly Color32[] Smoke = { new Color32(70, 105, 70, 255), new Color32(52, 66, 58, 255), new Color32(96, 130, 84, 245) };
+        static readonly Color32 RevivePit = new Color32(36, 56, 36, 235);
         static readonly Color32[] Ghostly = { new Color32(150, 255, 160, 255), new Color32(210, 255, 200, 255) };
         static readonly Color32 KingRing = new Color32(150, 80, 200, 200);
         static readonly Color32[] KingSparks = { new Color32(190, 100, 255, 255), new Color32(255, 200, 90, 255) };
@@ -265,8 +267,9 @@ namespace MiniKingdom.Game
                     }
                     break;
                 case BattleEventType.EnemyRevived:
-                    Burst(_dust, at + Vector3.up * 0.2f, 10, 0.7f, 1.5f, 0.55f, 0.8f, Smoke);
-                    Burst(_sparks, InFront(at + Vector3.up * 0.4f, 0.8f), 6, 0.8f, 1.9f, 0.3f, 0.6f, Ghostly);
+                    Ring(at, 1.9f, 0.7f, RevivePit);
+                    Burst(_dust, at + Vector3.up * 0.25f, 18, 0.8f, 1.6f, 0.85f, 0.95f, Smoke);
+                    Burst(_sparks, InFront(at + Vector3.up * 0.5f, 0.8f), 10, 0.9f, 2.1f, 0.38f, 0.7f, Ghostly);
                     _sound.Play(Sfx.Revive, at);
                     break;
                 case BattleEventType.KingSummoned:
@@ -393,8 +396,9 @@ namespace MiniKingdom.Game
                 Color32 glow = ZapGlow, core = ZapCore;
                 glow.a = (byte)(glow.a * left);
                 core.a = (byte)(core.a * left);
-                _zaps.Add(zap.From, zap.To, 0.34f, glow, 0.16f, seed, 5);
-                _zaps.Add(zap.From, zap.To, 0.1f, core, 0.16f, seed, 5);
+                _zaps.Add(zap.From, zap.To, 0.55f, glow, 0.16f, seed, 5);
+                _zaps.Add(zap.From, zap.To, 0.15f, core, 0.16f, seed, 5);
+                _zaps.AddGlow(zap.To, 0.6f, glow);
             }
             _zaps.End();
         }

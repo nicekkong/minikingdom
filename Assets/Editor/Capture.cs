@@ -552,13 +552,15 @@ namespace MiniKingdom.EditorTools
             Debug.Log("[MK] Capture.NewTowers 완료");
         }
 
-        // 이 적들만 나오는 두 웨이브. hp는 적 체력의 배율이다.
-        static void Waves(HudStage ui, float hp, params (EnemyKind kind, int count, float interval)[] groups)
+        // 이 적들만 나오는 두 웨이브. hp와 speed는 적 체력과 빠르기의 배율이다.
+        static void Waves(HudStage ui, float hp, params (EnemyKind kind, int count, float interval)[] groups) => Waves(ui, hp, 1f, groups);
+
+        static void Waves(HudStage ui, float hp, float speed, params (EnemyKind kind, int count, float interval)[] groups)
         {
             var defs = EnemyCatalog.All.ToDictionary(p => p.Key, p =>
             {
                 EnemyDef d = p.Value;
-                return new EnemyDef(d.Kind, d.Hp * hp, d.Speed, d.Reward, d.LeakDamage, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
+                return new EnemyDef(d.Kind, d.Hp * hp, d.Speed * speed, d.Reward, d.LeakDamage, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
             });
             var wave = new WaveDef(groups.Select(g => new SpawnGroup(g.kind, g.count, g.interval, 0f)).ToArray());
             ui.Runner.Begin(new BattleConfig(MeadowVillage.Map, new[] { wave, wave }, defs, 9000, 999));
@@ -583,12 +585,22 @@ namespace MiniKingdom.EditorTools
             }
             using (var ui = new HudStage(size))
             {
-                Waves(ui, 40f, (EnemyKind.Shield, 4, 1.2f));
-                ui.Build(TowerKind.Magic, new Vec2(0.9f, 1.7f), Tier.FinalB);
-                Tower beam = ui.Runner.Battle.Towers[0];
+                // 적이 사거리 가운데쯤에 올 때 탑을 세우고, 아주 느리게 걷게 해 센 광선도 같은 거리에서 찍는다.
+                var spot = new Vec2(0.9f, 1.7f);
+                float reach = TowerCatalog.Stats(TowerKind.Magic, Tier.FinalB).Range * 0.6f;
+                Waves(ui, 400f, 0.12f, (EnemyKind.Shield, 1, 1f));
                 ui.Runner.Battle.StartNextWave();
+                for (int i = 0; i < 60 * 400; i++)
+                {
+                    IReadOnlyList<Enemy> enemies = ui.Runner.Battle.Enemies;
+                    if (enemies.Count > 0 && Vec2.Distance(spot, MeadowVillage.Map.Path.PointAt(enemies[0].Distance)) <= reach) break;
+                    ui.Runner.Step(BattleClock.Step); // 화면은 찍을 때만 맞춘다
+                }
+                ui.Build(TowerKind.Magic, spot, Tier.FinalB);
+                Tower beam = ui.Runner.Battle.Towers[0];
                 ui.RunUntil(e => e.Type == BattleEventType.BeamTick);
-                ui.Run(0.1f);
+                ui.Run(0.8f); // 세우는 효과와 웨이브 팻말이 지나가도록. 배율은 아직 낮다
+                Debug.Log($"[MK] 약한 광선 배율 {beam.BeamPower:0.00}/{beam.Stats.BeamMax}");
                 ui.Save("tower_beam_low" + at);
                 for (int i = 0; i < 60 * 30 && beam.BeamPower < beam.Stats.BeamMax * 0.98f; i++) ui.Run(BattleClock.Step);
                 ui.Save("tower_beam_high" + at);
