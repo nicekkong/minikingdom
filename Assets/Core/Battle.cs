@@ -187,12 +187,15 @@ namespace MiniKingdom.Core
             e.Hp -= amount;
             if (direct) Raise(BattleEventType.EnemyHit, e.Id, pos, amount);
             else e.BurnAccum += amount;
-            if (e.Hp > 0f) return;
+            if (e.Hp <= 0f) Kill(e);
+        }
 
+        void Kill(Enemy e)
+        {
             FlushBurn(e);
             e.Alive = false;
             Gold += e.Def.Reward;
-            Raise(BattleEventType.EnemyDied, e.Id, pos, e.Def.Reward);
+            Raise(BattleEventType.EnemyDied, e.Id, PositionOf(e), e.Def.Reward);
         }
 
         // ---- Tick 단계 ----
@@ -238,7 +241,17 @@ namespace MiniKingdom.Core
             }
         }
 
-        void RemoveDeadEnemies() => _enemies.RemoveAll(e => !e.Alive);
+        void RemoveDeadEnemies()
+        {
+            // 목록에서 빠지는 적을 광선이 가리킨 채로 두지 않는다.
+            foreach (Tower t in _towers)
+            {
+                if (!t.BeamTargetId.HasValue) continue;
+                Enemy target = FindEnemy(t.BeamTargetId.Value);
+                if (!target.Alive) StopBeam(t, target);
+            }
+            _enemies.RemoveAll(e => !e.Alive);
+        }
 
         void CheckLost()
         {
@@ -301,6 +314,13 @@ namespace MiniKingdom.Core
             for (int g = 0; g < wave.Groups.Count; g++)
                 if (_spawned[g] < wave.Groups[g].Count) return false;
             return true;
+        }
+
+        Enemy FindEnemy(int id)
+        {
+            foreach (Enemy e in _enemies)
+                if (e.Id == id) return e;
+            return null;
         }
 
         Tower FindTower(int id)

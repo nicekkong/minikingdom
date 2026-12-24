@@ -12,11 +12,18 @@ namespace MiniKingdom.Core
         public int Invested { get; internal set; }
         /// <summary>지금 겨누고 있는 적. 없으면 null.</summary>
         public int? TargetId { get; internal set; }
+        /// <summary>광선이 지금 닿아 있는 적. 광선이 아니거나 쏘지 않으면 null.</summary>
+        public int? BeamTargetId { get; internal set; }
+        /// <summary>광선의 지금 배율. 쏘지 않으면 1.</summary>
+        public float BeamPower { get; internal set; } = 1f;
         public TowerStats Stats => TowerCatalog.Stats(Kind, Tier);
 
         internal float Cooldown;   // 다음 공격까지 남은 시간(0 이하면 쏠 수 있다)
         internal int BurstLeft;    // 이번 연발에서 아직 안 쏜 화살 수
         internal float BurstTimer; // 다음 연발 화살까지 남은 시간
+        internal float BeamTime;   // 지금 대상을 계속 쏜 시간
+        internal float BeamAccum;  // 아직 BeamTick으로 알리지 않은 광선 피해
+        internal float BeamClock;  // 마지막 알림 뒤 광선을 쏜 시간
 
         internal Tower(int id, TowerKind kind, Vec2 position, int invested)
         {

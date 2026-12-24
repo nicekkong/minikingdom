@@ -34,7 +34,7 @@ namespace MiniKingdom.Core
         public readonly float ChainRange;
         /// <summary>튈 때마다 피해에 곱하는 값.</summary>
         public readonly float ChainFalloff;
-        /// <summary>광선 배율이 초당 늘어나는 양.</summary>
+        /// <summary>광선 배율이 초당 늘어나는 양. 광선의 Damage는 초당 피해이고 Interval은 0(끊김 없음)이다.</summary>
         public readonly float BeamRamp;
         public readonly float BeamMax;
         /// <summary>적의 속도를 줄이는 비율 0~1.</summary>
@@ -84,12 +84,14 @@ namespace MiniKingdom.Core
     {
         public const float Radius = 0.55f;
         public const float ArrowSpeed = 12f;
+        public const float BoltSpeed = 10f;
         public const float BurstInterval = 0.08f;
         public const float BoulderFlightTime = 0.8f;
         const float CatapultMinRange = 1.0f;
 
         static readonly int[] ArcherCost = { 100, 80, 150, 160, 260, 280 };
         static readonly int[] CatapultCost = { 150, 110, 190, 180, 320, 300 };
+        static readonly int[] MagicCost = { 120, 100, 180, 180, 300, 300 };
 
         // Tier enum 순서: Base, Reinforced, BranchA, BranchB, FinalA, FinalB
         static readonly TowerStats[] Archer =
@@ -112,6 +114,16 @@ namespace MiniKingdom.Core
             new TowerStats(range: 4.8f, damage: 45f, interval: 2.1f, minRange: CatapultMinRange, splash: 1.6f, fireDps: 28f, fireTime: 4f),
         };
 
+        static readonly TowerStats[] Magic =
+        {
+            new TowerStats(range: 3.2f, damage: 12f, interval: 1.0f),
+            new TowerStats(range: 3.5f, damage: 22f, interval: 0.95f),
+            new TowerStats(range: 3.5f, damage: 20f, interval: 1.0f, chain: 3, chainRange: 1.6f, chainFalloff: 0.8f),
+            new TowerStats(range: 3.6f, damage: 20f, interval: 0f, beamRamp: 0.5f, beamMax: 3f),
+            new TowerStats(range: 3.8f, damage: 34f, interval: 0.9f, chain: 5, chainRange: 1.8f, chainFalloff: 0.85f),
+            new TowerStats(range: 4.0f, damage: 34f, interval: 0f, beamRamp: 0.6f, beamMax: 4f),
+        };
+
         /// <summary>모든 타워, 카드 순서.</summary>
         public static readonly IReadOnlyList<TowerKind> Kinds =
             new[] { TowerKind.Archer, TowerKind.Catapult, TowerKind.Magic, TowerKind.Frost, TowerKind.Mine };
@@ -131,6 +143,7 @@ namespace MiniKingdom.Core
             {
                 case TowerKind.Archer: return ArcherCost[i];
                 case TowerKind.Catapult: return CatapultCost[i];
+                case TowerKind.Magic: return MagicCost[i];
                 default: return 0;
             }
         }
@@ -141,11 +154,14 @@ namespace MiniKingdom.Core
             {
                 case TowerKind.Archer: return AttackStyle.Arrow;
                 case TowerKind.Catapult: return AttackStyle.Boulder;
+                case TowerKind.Magic:
+                    return tier == Tier.BranchB || tier == Tier.FinalB ? AttackStyle.Beam : AttackStyle.Bolt;
                 default: return AttackStyle.None;
             }
         }
 
-        public static DamageType DamageOf(TowerKind kind) => DamageType.Physical;
+        public static DamageType DamageOf(TowerKind kind) =>
+            kind == TowerKind.Magic ? DamageType.Magic : DamageType.Physical;
 
         static readonly Tier[] None = new Tier[0];
         static readonly Tier[] ToReinforced = { Tier.Reinforced };
@@ -172,6 +188,7 @@ namespace MiniKingdom.Core
             {
                 case TowerKind.Archer: return Archer;
                 case TowerKind.Catapult: return Catapult;
+                case TowerKind.Magic: return Magic;
                 default: return null;
             }
         }
