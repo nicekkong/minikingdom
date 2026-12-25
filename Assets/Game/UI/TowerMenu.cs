@@ -19,6 +19,7 @@ namespace MiniKingdom.Game
         [SerializeField] BattleRunner _runner;
         [SerializeField] PlacementController _placement;
         [SerializeField] Hud _hud;
+        [SerializeField] TowerInfoBubble _bubble;
         [SerializeField] Camera _camera;
         [SerializeField] RangeRing _ring;
         [SerializeField] GameObject _tapSurface;
@@ -71,6 +72,12 @@ namespace MiniKingdom.Game
         {
             // 메뉴나 HUD의 빈 곳을 누른 것도 여기로 올라오므로 판을 누른 것만 받는다.
             if (pointer.pointerPressRaycast.gameObject != _tapSurface || pointer.button != PointerEventData.InputButton.Left) return;
+            // 카드 말풍선이 떠 있으면 첫 누름은 말풍선만 닫는다. 잘못 누른 타워의 메뉴가 열리지 않게 한다.
+            if (_bubble.IsOpen)
+            {
+                _bubble.Close();
+                return;
+            }
             if (!_placement.Active) Tap(pointer.position, _pressedAt);
         }
 

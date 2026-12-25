@@ -168,7 +168,7 @@ namespace MiniKingdom.Game.Tests
             Resize(aspect, Notch(aspect));
             Rect safe = InCanvas(Object.FindAnyObjectByType<SafeArea>());
             string[] maps = MapIds.Select(id => "Map " + id).ToArray();
-            foreach (string name in new[] { "Title Sign", "Pause Panel", "Settings Panel", "Confirm Panel", "Result Panel", "Play", "Continue", "Title Settings", "Byline", "Close Settings", "Maps Header", "Maps Back" }.Concat(maps))
+            foreach (string name in new[] { "Title Sign", "Pause Panel", "Settings Panel", "Confirm Panel", "Result Panel", "Play", "Continue", "Title Settings", "Byline", "Close Settings", "Maps Header", "Maps Back", "Tower Info" }.Concat(maps))
             {
                 Rect rect = InCanvas(Find<RectTransform>(name));
                 Assert.That(rect.xMin >= safe.xMin && rect.xMax <= safe.xMax && rect.yMin >= safe.yMin && rect.yMax <= safe.yMax, Is.True, $"{name} {rect} / {safe}");
@@ -231,6 +231,10 @@ namespace MiniKingdom.Game.Tests
                     Assert.That(width > 0.01f && height > 0.01f, Is.False, $"{buttons[i].name}, {buttons[j].name}");
                 }
             }
+            // 카드 말풍선은 누를 곳이 아니다. 떠 있어도 아래 카드와 판이 그대로 눌린다.
+            Transform bubble = Find<RectTransform>("Tower Info");
+            Assert.That(bubble.GetComponentsInChildren<UiButton>(true), Is.Empty);
+            Assert.That(bubble.GetComponentsInChildren<Graphic>(true).Where(g => g.raycastTarget).Select(g => g.name), Is.Empty, "Tower Info");
         }
 
         [Test]
@@ -814,6 +818,64 @@ namespace MiniKingdom.Game.Tests
             Assert.That(ghosts.Cast<Transform>().Count(t => t.name.StartsWith("Ghost") && t.gameObject.activeSelf), Is.EqualTo(1));
             _placement.Cancel();
             Assert.That(ghosts.Cast<Transform>().Any(t => t.gameObject.activeSelf), Is.False);
+        }
+
+        // ---- 카드 설명 말풍선 ----
+
+        TowerInfoBubble Bubble => Find<TowerInfoBubble>("Tower Info");
+
+        RectTransform CardOf(TowerKind kind) => Find<RectTransform>(kind + " Card");
+
+        static IEnumerable<TowerKind> Kinds => TowerCatalog.Kinds;
+
+        // 가장 왼쪽(궁수)과 가장 오른쪽(금광) 카드도 좁은 화면 밖으로 나가지 않는다. 판만 밀리고 화살표는 카드를 가리킨다.
+        [Test]
+        public void Bubble_fits_over_every_card([ValueSource(nameof(Aspects))] float aspect)
+        {
+            Resize(aspect, Notch(aspect));
+            Rect safe = InCanvas(Object.FindAnyObjectByType<SafeArea>());
+            string[] names = { "Purse", "Wave Sign", "Speed", "Pause", "Next Wave", "Card Tray" };
+            Rect[] plates = names.Select(n => InCanvas(Find<RectTransform>(n))).ToArray();
+            TowerInfoBubble bubble = Bubble;
+            foreach (TowerKind kind in TowerCatalog.Kinds)
+            {
+                bubble.Toggle(kind, CardOf(kind));
+                Assert.That(bubble.Shown, Is.EqualTo(kind));
+                Rect panel = InCanvas(bubble), tail = InCanvas(bubble.transform.Find("Tail")), card = InCanvas(CardOf(kind));
+                foreach ((string part, Rect r) in new[] { ("판", panel), ("화살표", tail) })
+                {
+                    Assert.That(r.xMin >= safe.xMin && r.xMax <= safe.xMax && r.yMin >= safe.yMin && r.yMax <= safe.yMax, Is.True, $"{kind} {part} {r} / {safe}");
+                    for (int i = 0; i < plates.Length; i++) Assert.That(r.Overlaps(plates[i]), Is.False, $"{kind} {part}, {names[i]}");
+                }
+                Assert.That(tail.center.x, Is.InRange(card.xMin, card.xMax), $"{kind}: 화살표 끝이 카드를 가리킨다");
+                Assert.That(tail.yMax, Is.GreaterThan(panel.yMin), "화살표는 판에 붙어 있다");
+                Assert.That(tail.xMin - panel.xMin, Is.GreaterThanOrEqualTo(30f), "둥근 모서리에 걸리지 않는다");
+                Assert.That(panel.xMax - tail.xMax, Is.GreaterThanOrEqualTo(30f), "둥근 모서리에 걸리지 않는다");
+            }
+            bubble.Toggle(TowerKind.Mine, CardOf(TowerKind.Mine));
+            Assert.That(bubble.IsOpen, Is.False, "같은 카드를 다시 누르면 닫힌다");
+        }
+
+        [Test]
+        public void Bubble_shows_name_price_role_rows_and_good_against([ValueSource(nameof(Kinds))] TowerKind kind)
+        {
+            TowerInfoBubble bubble = Bubble;
+            bubble.Toggle(kind, CardOf(kind));
+            TMP_Text[] texts = bubble.GetComponentsInChildren<TMP_Text>(false);
+            string[] shown = texts.Select(t => t.text).ToArray();
+            var expected = new List<string>
+            {
+                Strings.TowerName(kind, Tier.Base), Strings.Number(TowerCatalog.Cost(kind, Tier.Base)), Strings.TowerRole(kind), Strings.GoodAgainst(kind), Strings.DragToPlace,
+            };
+            foreach (TowerInfo.Row row in TowerInfo.Rows(kind)) expected.AddRange(new[] { row.Label, row.Value });
+            foreach (string text in expected) Assert.That(shown, Has.Member(text));
+            Assert.That(shown, Has.No.Member(Strings.Problem(PlacementResult.MineLimit)), "금광이 남아 있으면 한도 줄은 없다");
+            foreach (TMP_Text text in texts)
+            {
+                text.ForceMeshUpdate(true);
+                Assert.That(text.textBounds.size.x, Is.LessThanOrEqualTo(text.rectTransform.rect.width + 0.5f), text.text);
+                Assert.That(text.fontSize, Is.GreaterThanOrEqualTo(24f), text.text + ": 폰에서 읽을 수 있는 크기");
+            }
         }
 
         // ---- 새 타워 ----

@@ -332,5 +332,22 @@ namespace MiniKingdom.EditorTools
             Func<Vector2, float> up = p => Mathf.Min(Polygon(p, V(26, 62), V(102, 62), V(64, 104)) - 4f, Box(p, V(64, 42), V(14, 24), 5f));
             return Icon(up, Hex(0xFFE27A), Hex(0xF5A01F)).Save("icon_drag", true);
         }
+
+        /// <summary>
+        /// 말풍선 나무 판 아래로 내민 뾰족한 끝. 위쪽은 판 뒤로 들어가고 아래 끝이 카드를 가리킨다.
+        /// 판의 아래 가장자리처럼 밝은 테두리 안에 한 단 어두운 나무가 있다.
+        /// </summary>
+        public static Sprite BubbleTail(int width, int height)
+        {
+            var paint = new Painter(width, height);
+            float w = width, h = height;
+            Func<Vector2, float> outer = p => Polygon(p, V(2f, h + 4f), V(w - 2f, h + 4f), V(w * 0.5f, 2f));
+            paint.Fill(p => outer(p + new Vector2(0f, 4f)), new Color(.08f, .03f, .01f, .55f), 6f);
+            paint.Fill(outer, Ink, 1.5f);
+            Color rim = Shade(Color.Lerp(Hex(0x9A5D2E), Hex(0xB9763D), .35f), .86f), face = Shade(Hex(0x9A5D2E), .96f);
+            paint.Fill(p => outer(p) + 4f, rim);
+            paint.Fill(p => outer(p) + 12f, p => Color.Lerp(Shade(face, .82f), face, Mathf.Clamp01(p.y / h)));
+            return paint.Save("bubble_tail", false);
+        }
     }
 }

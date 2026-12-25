@@ -229,12 +229,19 @@ namespace MiniKingdom.Game.PlayTests
             GameObject note = Hidden("Limit Note"), hint = Hidden("Drag Hint");
             Assert.That(note.activeInHierarchy, Is.False, "누르기 전");
 
+            // 누르면 말풍선이 까닭을 쓰므로 쪽지는 겹쳐 띄우지 않는다.
             yield return Tap(Centre("Mine Card"));
-            Assert.That(note.activeInHierarchy, Is.True, "누름");
-            Assert.That(note.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("금광은 3개까지예요"));
+            Transform limit = Bubble().transform.Find("Limit Line");
+            Assert.That(limit.gameObject.activeInHierarchy, Is.True, "누름");
+            Assert.That(limit.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("금광은 3개까지예요"));
+            Assert.That(note.activeInHierarchy, Is.False, "말풍선과 겹치지 않는다");
             Assert.That(hint.activeInHierarchy, Is.False, "끌기 안내와 겹치지 않는다");
             Assert.That(sound.Playing(Sfx.Denied), Is.EqualTo(1));
             Assert.That(sound.Playing(Sfx.Button), Is.Zero);
+            yield return Wait(0.5f);
+            yield return Tap(Centre("Mine Card"));
+            Assert.That(Bubble().IsOpen, Is.False);
+            Assert.That(note.activeInHierarchy, Is.True, "말풍선이 없으면 예전처럼 쪽지로 알린다");
             yield return Wait(3.3f);
             Assert.That(note.activeInHierarchy, Is.False, "잠깐만 보인다");
 
@@ -250,6 +257,139 @@ namespace MiniKingdom.Game.PlayTests
             yield return null;
             Assert.That(note.activeInHierarchy, Is.False, "자리가 나면 바로 사라진다");
             LogAssert.NoUnexpectedReceived();
+        }
+
+        // ---- 카드 설명 말풍선 ----
+
+        static TowerInfoBubble Bubble() => Object.FindAnyObjectByType<TowerInfoBubble>(FindObjectsInactive.Include);
+
+        [UnityTest]
+        public IEnumerator Tapping_a_card_opens_then_closes_its_bubble()
+        {
+            TowerInfoBubble bubble = Bubble();
+            Assert.That(bubble.IsOpen, Is.False, "처음에는 닫혀 있다");
+            _runner.Battle.StartNextWave();
+            float end = Time.realtimeSinceStartup + 10f;
+            while (_runner.Battle.Enemies.Count == 0 && Time.realtimeSinceStartup < end) yield return null;
+            Enemy enemy = _runner.Battle.Enemies[0];
+            float walked = enemy.Distance;
+
+            yield return Tap(Centre("Magic Card"));
+            Assert.That(bubble.Shown, Is.EqualTo(TowerKind.Magic));
+            yield return Tap(Centre("Frost Card"));
+            Assert.That(bubble.Shown, Is.EqualTo(TowerKind.Frost), "다른 카드를 누르면 그 카드로 바뀐다");
+            yield return Wait(0.3f);
+            Assert.That(Time.timeScale, Is.GreaterThan(0f), "게임은 멈추지 않는다");
+            Assert.That(_runner.Paused, Is.False);
+            Assert.That(enemy.Distance, Is.GreaterThan(walked), "말풍선이 떠 있어도 적은 걷는다");
+            yield return Tap(Centre("Frost Card"));
+            Assert.That(bubble.IsOpen, Is.False, "같은 카드를 다시 누르면 닫힌다");
+            Assert.That(bubble.gameObject.activeSelf, Is.False);
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
+        public IEnumerator First_board_tap_only_closes_the_bubble()
+        {
+            Tower tower = RichTower();
+            TowerInfoBubble bubble = Bubble();
+            yield return Tap(Centre("Catapult Card"));
+            Assert.That(bubble.Shown, Is.EqualTo(TowerKind.Catapult));
+            yield return Tap(TowerOnScreen());
+            Assert.That(bubble.IsOpen, Is.False, "판을 누르면 말풍선이 닫힌다");
+            Assert.That(_menu.IsOpen, Is.False, "그 누름으로 타워 메뉴가 열리지 않는다");
+            yield return Tap(TowerOnScreen());
+            Assert.That(_menu.Tower, Is.SameAs(tower), "한 번 더 누르면 메뉴가 열린다");
+            yield return Tap(Centre("Archer Card"));
+            Assert.That(bubble.Shown, Is.EqualTo(TowerKind.Archer));
+            Assert.That(_menu.IsOpen, Is.False, "둘이 함께 떠 있지 않는다");
+        }
+
+        [UnityTest]
+        public IEnumerator Dragging_a_card_closes_the_bubble_and_still_places()
+        {
+            TowerInfoBubble bubble = Bubble();
+            yield return Tap(Centre("Archer Card"));
+            Assert.That(bubble.Shown, Is.EqualTo(TowerKind.Archer));
+            int before = _runner.Battle.Towers.Count;
+            yield return DragStart(1, "Archer Card", Spot);
+            Assert.That(bubble.IsOpen, Is.False, "끌기 시작하면 닫힌다");
+            Assert.That(_placement.Active, Is.True);
+            yield return Touch(1, TouchPhase.Ended, FingerFor(Spot));
+            Assert.That(_runner.Battle.Towers.Count, Is.EqualTo(before + 1));
+            Assert.That(bubble.IsOpen, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator Poor_or_capped_card_still_explains()
+        {
+            BattleConfig slice = MeadowVillage.CreateBattle();
+            _runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, 0, slice.StartLives));
+            var hud = Object.FindAnyObjectByType<Hud>();
+            int denied = 0;
+            void Count() => denied++;
+            hud.Denied += Count;
+            TowerInfoBubble bubble = Bubble();
+            try
+            {
+                yield return Tap(Centre("Catapult Card"));
+                Assert.That(bubble.Shown, Is.EqualTo(TowerKind.Catapult), "금화가 모자라도 설명은 보인다");
+                Assert.That(bubble.transform.Find("Price/Amount").GetComponent<TMP_Text>().color, Is.EqualTo(Hud.DeniedColor), "모자란 가격은 붉다");
+                Assert.That(denied, Is.EqualTo(1), "금화가 모자라다는 알림도 그대로");
+            }
+            finally
+            {
+                hud.Denied -= Count;
+            }
+
+            FullOfMines();
+            yield return null;
+            Assert.That(bubble.IsOpen, Is.False, "새 판이면 닫힌다");
+            yield return Tap(Centre("Mine Card"));
+            Assert.That(bubble.Shown, Is.EqualTo(TowerKind.Mine), "금광이 다 서도 설명은 보인다");
+            Assert.That(bubble.transform.Find("Limit Line").gameObject.activeInHierarchy, Is.True);
+            Assert.That(bubble.transform.Find("Limit Line").GetComponentInChildren<TMP_Text>().text, Is.EqualTo(Strings.Problem(PlacementResult.MineLimit)));
+            Assert.That(bubble.transform.Find("Drag Line").gameObject.activeInHierarchy, Is.False, "끌 수 없으니 끌기 안내 대신");
+            Assert.That(Hidden("Limit Note").activeInHierarchy, Is.False, "같은 말을 쪽지로 겹쳐 띄우지 않는다");
+            Assert.That(bubble.transform.Find("Price/Amount").GetComponent<TMP_Text>().color, Is.Not.EqualTo(Hud.DeniedColor), "금화는 넉넉하다");
+        }
+
+        [UnityTest]
+        public IEnumerator Bubble_is_gone_after_pause_restart_and_result()
+        {
+            TowerInfoBubble bubble = Bubble();
+            yield return Tap(Centre("Archer Card"));
+            Assert.That(bubble.IsOpen, Is.True);
+            yield return Tap(Centre("Pause"));
+            Assert.That(_runner.Paused, Is.True);
+            Assert.That(bubble.IsOpen, Is.False, "일시정지");
+
+            _runner.Paused = false;
+            yield return Wait(AfterFade);
+            yield return Tap(Centre("Archer Card"));
+            Assert.That(bubble.IsOpen, Is.True);
+            _flow.PlayAgain();
+            yield return null;
+            Assert.That(bubble.IsOpen, Is.False, "다시 하기");
+            Assert.That(bubble.gameObject.activeSelf, Is.False);
+
+            yield return Wait(AfterFade);
+            BattleConfig slice = MeadowVillage.CreateBattle();
+            _runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, slice.StartGold, 1));
+            yield return Tap(Centre("Archer Card"));
+            Assert.That(bubble.IsOpen, Is.True);
+            _runner.Battle.StartNextWave();
+            while (!_runner.Finished)
+            {
+                _runner.Step(0.1f);
+                if (_runner.Battle.State == BattleState.Intermission) _runner.Battle.StartNextWave();
+            }
+            Assert.That(_runner.Battle.State, Is.EqualTo(BattleState.Lost));
+            yield return null;
+            Assert.That(bubble.IsOpen, Is.False, "진 판");
+            yield return Wait(GameFlow.ResultDelay + 0.2f);
+            Assert.That(_flow.Screen, Is.EqualTo(GameScreen.Result));
+            Assert.That(bubble.gameObject.activeInHierarchy, Is.False, "결과 화면");
         }
 
         [UnityTest]

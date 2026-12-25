@@ -171,6 +171,10 @@ namespace MiniKingdom.EditorTools
             foreach (Graphic graphic in limit.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
             limit.gameObject.SetActive(false);
 
+            // 카드를 누르면 뜨는 설명은 카드 판과 쪽지 위에 그린다.
+            TowerInfoBubble bubble = BuildBubble(root, safe, tray, runner, placement, menu);
+            foreach (TowerCard card in tray.GetComponentsInChildren<TowerCard>(true)) PrefabBuilder.Assign(card, ("_bubble", bubble));
+
             // 오른쪽 아래: 시작과 다음 웨이브
             UiButton next = Button(safe, "Next Wave", BottomRight, new Vector2(-28f, 22f), new Vector2(340f, 150f), null, Vector4.zero);
             RectTransform startFace = Stretch(next.transform, "Start Face", 0f);
@@ -195,11 +199,12 @@ namespace MiniKingdom.EditorTools
             tag.gameObject.SetActive(false);
 
             BuildMenu(root, safe, tap.gameObject, runner, placement, hud, menu, menuRing);
+            PrefabBuilder.Assign(menu, ("_bubble", bubble));
             BuildScreens(root, hudScreen, runner, placement, menu);
 
             PrefabBuilder.Assign(placement, ("_runner", runner), ("_camera", Camera.main), ("_ghosts", ghosts), ("_ring", placementRing),
                 ("_canvas", canvas), ("_cancelArea", tray), ("_tag", tag), ("_tagText", tagText));
-            PrefabBuilder.Assign(hud, ("_runner", runner), ("_placement", placement), ("_lives", lives), ("_gold", goldText), ("_goldGroup", gold), ("_wave", wave),
+            PrefabBuilder.Assign(hud, ("_runner", runner), ("_placement", placement), ("_bubble", bubble), ("_lives", lives), ("_gold", goldText), ("_goldGroup", gold), ("_wave", wave),
                 ("_speed", speed), ("_speedText", speedText), ("_speedIcon", speedIcon), ("_speedOne", UiArt.SpeedOne()), ("_speedTwo", UiArt.SpeedTwo()),
                 ("_pause", pause),
                 ("_next", next), ("_startFace", startFace.gameObject), ("_countdownFace", countdownFace.gameObject), ("_startPulse", startFace), ("_glow", glow),

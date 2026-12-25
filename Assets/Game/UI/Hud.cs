@@ -14,10 +14,12 @@ namespace MiniKingdom.Game
         const float ShakeDistance = 12f;
         const float HintSeconds = 3f;
 
-        static readonly Color DeniedColor = new Color(1f, .45f, .36f);
+        /// <summary>해 줄 수 없다고 알리는 붉은 글 색. 카드 말풍선의 모자란 가격도 이 색이다.</summary>
+        public static readonly Color DeniedColor = new Color(1f, .45f, .36f);
 
         [SerializeField] BattleRunner _runner;
         [SerializeField] PlacementController _placement;
+        [SerializeField] TowerInfoBubble _bubble;
         [SerializeField] TMP_Text _lives;
         [SerializeField] TMP_Text _gold;
         [SerializeField] RectTransform _goldGroup;
@@ -45,7 +47,7 @@ namespace MiniKingdom.Game
         Vector2 _goldRest, _noteRest;
         bool _ready;
         int _shownLives, _shownGold, _shownWave, _shownWaves, _shownSpeed, _shownSeconds, _shownBonus;
-        float _shakeLeft, _hintLeft, _noteLeft, _pulseTime;
+        float _shakeLeft, _noteLeft, _pulseTime;
 
         void Awake()
         {
@@ -85,8 +87,6 @@ namespace MiniKingdom.Game
         /// <summary>카드나 버튼이 누른 일을 해 줄 수 없었다.</summary>
         public event Action Denied;
 
-        public void ShowDragHint() => _hintLeft = HintSeconds;
-
         public void Refresh(float deltaTime)
         {
             Prepare();
@@ -102,7 +102,7 @@ namespace MiniKingdom.Game
             }
             RefreshNext(battle, deltaTime);
             RefreshLimitNote(battle, deltaTime);
-            RefreshHint(battle, deltaTime);
+            RefreshHint(battle);
             ShakeGold(deltaTime);
         }
 
@@ -147,18 +147,18 @@ namespace MiniKingdom.Game
             _glow.color = glow;
         }
 
-        // 첫 타워를 세우기 전에는 늘, 그 뒤에는 카드를 짧게 눌렀을 때만 잠깐 보인다.
-        void RefreshHint(Battle battle, float deltaTime)
+        // 첫 타워를 세우기 전에만 보인다. 카드 말풍선이 떠 있으면 같은 안내가 말풍선에 있으므로 숨긴다.
+        void RefreshHint(Battle battle)
         {
-            _hintLeft = Mathf.Max(0f, _hintLeft - deltaTime);
             bool firstTime = battle.State == BattleState.Preparing && battle.Towers.Count == 0;
-            SetActive(_hint, !_placement.Active && !_limitNote.gameObject.activeSelf && (firstTime || _hintLeft > 0f));
+            SetActive(_hint, firstTime && !_placement.Active && !_limitNote.gameObject.activeSelf && !_bubble.IsOpen);
         }
 
         // 금광을 팔거나 새 판이 되어 자리가 나면 남은 시간과 상관없이 지운다.
+        // 카드 말풍선이 떠 있으면 말풍선이 한도를 알리므로 쪽지는 띄우지 않는다.
         void RefreshLimitNote(Battle battle, float deltaTime)
         {
-            _noteLeft = battle.MinesLeft > 0 ? 0f : Mathf.Max(0f, _noteLeft - deltaTime);
+            _noteLeft = battle.MinesLeft > 0 || _bubble.IsOpen ? 0f : Mathf.Max(0f, _noteLeft - deltaTime);
             SetActive(_limitNote.gameObject, !_placement.Active && _noteLeft > 0f);
             float shake = Mathf.Max(0f, _noteLeft - (HintSeconds - ShakeSeconds));
             _limitNote.anchoredPosition = _noteRest + Shake(shake);

@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 namespace MiniKingdom.Game
 {
-    /// <summary>아래쪽 타워 카드. 끌면 배치가 시작된다.</summary>
+    /// <summary>아래쪽 타워 카드. 누르면 설명 말풍선이 뜨고, 끌면 배치가 시작된다.</summary>
     [RequireComponent(typeof(UiButton))]
     public class TowerCard : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler
     {
@@ -14,6 +14,7 @@ namespace MiniKingdom.Game
         [SerializeField] BattleRunner _runner;
         [SerializeField] PlacementController _placement;
         [SerializeField] Hud _hud;
+        [SerializeField] TowerInfoBubble _bubble;
         [SerializeField] UiButton _button;
         [SerializeField] TMP_Text _price;
         [Tooltip("더 지을 수 없을 때 붙는 자물쇠. 금화가 모자란 카드와 달라 보이게 한다")]
@@ -41,6 +42,7 @@ namespace MiniKingdom.Game
 
         public void OnBeginDrag(PointerEventData pointer)
         {
+            _bubble.Close();
             if (_placement.Active) return; // 둘째 손가락
             if (!Available) _hud.DenyMineLimit();
             else if (!Affordable) _hud.DenyGold();
@@ -54,9 +56,10 @@ namespace MiniKingdom.Game
         public void OnPointerClick(PointerEventData pointer)
         {
             if (pointer.dragging || _placement.Active) return;
+            // 지을 수 없을 때도 무엇인지는 보여 준다.
+            _bubble.Toggle(_kind, (RectTransform)transform);
             if (!Available) _hud.DenyMineLimit();
-            else if (Affordable) _hud.ShowDragHint();
-            else _hud.DenyGold();
+            else if (!Affordable) _hud.DenyGold();
         }
     }
 }
