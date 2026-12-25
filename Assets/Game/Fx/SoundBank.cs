@@ -6,7 +6,8 @@ namespace MiniKingdom.Game
     public enum Sfx
     {
         Place, Upgrade, Sell, ArrowFire, ArrowHit, CatapultFire, BoulderHit, FireBurn, EnemyDie, Leak,
-        WaveStart, WaveClear, Win, Lose, Button, Denied
+        WaveStart, WaveClear, Win, Lose, Button, Denied,
+        MagicFire, MagicHit, ChainZap, BeamLoop, FrostPulse, Freeze, MineCoins, Revive, KingRoar, KingSummon
     }
 
     /// <summary>효과음마다 쓰는 소리와 크기. FxBuilder.Build가 Assets/Audio에서 만든다.</summary>

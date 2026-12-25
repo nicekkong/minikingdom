@@ -48,6 +48,20 @@ namespace MiniKingdom.EditorTools
             Material flame = EnsureMaterial("Flame", "Universal Render Pipeline/Unlit");
             flame.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(SkeletonTexture));
             flame.SetColor("_BaseColor", new Color(1.2f, 1.08f, 1f));
+            // 서리 탑의 얼음과 마법 탑의 수정. 색표의 색이 조금 스스로 빛나 Bloom에 번지되, 면의 명암은 남긴다.
+            Glowing(EnsureLit("CrystalGlow", SkeletonTexture, 0.55f), Color.white * 0.45f);
+            // 해골 색표에는 진한 보라가 없어서, 흰-회색 칸에 보라를 곱한다.
+            Material arcane = Glowing(EnsureLit("ArcaneGlow", SkeletonTexture, 0.55f), new Color(.55f, .22f, .95f) * 0.9f);
+            arcane.SetColor("_BaseColor", new Color(.72f, .45f, 1f));
+            // 날아가는 번개 수정. 탑의 수정보다 훨씬 밝게 빛나 Bloom에 번진다.
+            Material bolt = Glowing(EnsureLit("BoltGlow", SkeletonTexture, 0.55f), new Color(.75f, .40f, 1f) * 2.4f);
+            bolt.SetColor("_BaseColor", new Color(.85f, .65f, 1f));
+            // 서리에 느려진 해골: 푸르게 물들고 조금 스스로 빛난다.
+            Material chill = Glowing(EnsureLit("EnemyChill", SkeletonTexture), new Color(.10f, .30f, .55f));
+            chill.SetColor("_BaseColor", new Color(.62f, .84f, 1f));
+            // 얼린 적을 감싸는 얼음. 속이 비쳐 보인다.
+            Material ice = Glowing(Transparent(EnsureLit("IceBlock", SkeletonTexture, 0.85f), 3000), new Color(.30f, .50f, .65f));
+            ice.SetColor("_BaseColor", new Color(.86f, .96f, 1f, .58f));
             Material adventurer = EnsureLit("Adventurer", RogueTexture);
             for (int i = 0; i < GrassTints.Length; i++)
                 EnsureLit($"Grass_{i + 1}", MedievalTexture).SetColor("_BaseColor", GrassTints[i]);
@@ -55,6 +69,12 @@ namespace MiniKingdom.EditorTools
             flash.EnableKeyword("_EMISSION");
             flash.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             flash.SetColor("_EmissionColor", Color.white * .85f);
+            // 번개에 맞은 적: 짙은 보라로 번쩍여 밝은 번개 줄이 그 위에서 보인다.
+            Material arcaneFlash = EnsureLit("EnemyFlashArcane", null);
+            arcaneFlash.SetColor("_BaseColor", new Color(.42f, .18f, .75f));
+            arcaneFlash.EnableKeyword("_EMISSION");
+            arcaneFlash.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            arcaneFlash.SetColor("_EmissionColor", new Color(.38f, .10f, .85f) * .8f);
             Transparent(EnsureMaterial("HealthBar", "Universal Render Pipeline/Particles/Unlit"), 3100);
             Material scorch = Transparent(EnsureMaterial("Scorch", "Universal Render Pipeline/Unlit"), 2530);
             scorch.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(GeneratedTextures.BuildScorch()));
@@ -63,6 +83,13 @@ namespace MiniKingdom.EditorTools
             Effect("FxDust", GeneratedTextures.BuildPuff(), 2950);
             Effect("FxTail", GeneratedTextures.BuildTail(), 2960);
             Effect("FxSpark", GeneratedTextures.BuildSpark(), 3120, glows: true);
+            // 번개 줄과 광선. 밝은 모래 위에서도 보이게 더하지 않고 덮어 그리며, 색을 1보다 크게 올려 가운데가 Bloom에 번진다.
+            // 띠가 어느 쪽을 향해도 보이게 양면으로 그린다.
+            // 체력 막대(3100)보다 먼저 그려 센 광선의 빛이 막대를 가리지 않는다.
+            Material arc = Effect("FxBeam", GeneratedTextures.BuildBeam(), 3090);
+            arc.SetFloat("_Cull", 0f);
+            arc.SetColor("_BaseColor", new Color(1.6f, 1.6f, 1.6f, 1f));
+            Effect("FxBoltTail", GeneratedTextures.BuildTail(), 2965, glows: true).SetColor("_BaseColor", new Color(.80f, .50f, 1f));
             EnsureMaterial("FxPiece", "Universal Render Pipeline/Particles/Simple Lit");
             AssetDatabase.SaveAssets();
 
@@ -140,15 +167,26 @@ namespace MiniKingdom.EditorTools
             return material;
         }
 
+        static Material Glowing(Material material, Color emission)
+        {
+            material.EnableKeyword("_EMISSION");
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            material.SetTexture("_EmissionMap", material.GetTexture("_BaseMap"));
+            material.SetColor("_EmissionColor", emission);
+            return material;
+        }
+
         // 입자마다 색을 입히는 투명 재질. glows이면 뒤의 색에 더해 밝게 빛난다.
-        static void Effect(string name, string texturePath, int queue, bool glows = false)
+        static Material Effect(string name, string texturePath, int queue, bool glows = false)
         {
             Material material = Transparent(EnsureMaterial(name, "Universal Render Pipeline/Particles/Unlit"), queue);
             material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath));
-            if (!glows) return;
+            material.SetColor("_BaseColor", Color.white);
+            if (!glows) return material;
             material.SetFloat("_Blend", 2f);
             material.SetFloat("_DstBlend", (float)BlendMode.One);
             material.SetFloat("_DstBlendAlpha", (float)BlendMode.One);
+            return material;
         }
 
         static bool IsCharacter(string path)

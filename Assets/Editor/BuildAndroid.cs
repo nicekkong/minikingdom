@@ -16,11 +16,13 @@ namespace MiniKingdom.EditorTools
     /// </summary>
     public static class BuildAndroid
     {
-        const string GamePath = "Builds/minikingdom-stage1.apk", StressPath = "Builds/minikingdom-stress.apk";
+        const string StressPath = "Builds/minikingdom-stress.apk";
         const string TestResources = "Assets/Resources", StressSuffix = ".stress";
 
         [MenuItem("MiniKingdom/Build APK")]
-        public static void Apk() => Build(GamePath, false);
+        public static void Apk() => Build(GamePath(PlayerSettings.bundleVersion), false);
+
+        static string GamePath(string version) => $"Builds/minikingdom-v{version}.apk";
 
         /// <summary>프레임을 재는 부하 버전. 게임과 나란히 설치되게 이름과 앱 ID가 다르다.</summary>
         [MenuItem("MiniKingdom/Build Stress APK")]
@@ -92,7 +94,7 @@ namespace MiniKingdom.EditorTools
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 // 장면을 직접 넘기므로 빌드 설정의 장면 목록은 건드리지 않는다.
-                scenes = new[] { MeadowSceneBuilder.ScenePath },
+                scenes = new[] { SceneBuilder.ScenePath },
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,
                 locationPathName = path,

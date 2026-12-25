@@ -12,7 +12,7 @@ namespace MiniKingdom.Core
         public const float IntermissionSeconds = 12f;
         const float SpawnEpsilon = 1e-5f;
         const float RangeEpsilon = 1e-4f;
-        const float BurnReportSeconds = 0.5f;
+        internal const float DamageReportSeconds = 0.5f;
 
         readonly BattleConfig _config;
         readonly List<Enemy> _enemies = new List<Enemy>();
@@ -50,6 +50,61 @@ namespace MiniKingdom.Core
         public IReadOnlyList<Projectile> Projectiles => _projectiles;
         public IReadOnlyList<FirePatch> Fires => _fires;
 
+        /// <summary>더 놓을 수 있는 금광 수.</summary>
+        public int MinesLeft
+        {
+            get
+            {
+                int left = TowerCatalog.MaxMines;
+                foreach (Tower t in _towers)
+                    if (t.Kind == TowerKind.Mine) left--;
+                return left;
+            }
+        }
+
+        /// <summary>지금 전투를 저장할 모양으로 옮긴다. 웨이브 사이가 아니면 null. 쓰러뜨린 수(Kills)는 부르는 쪽이 적는다.</summary>
+        public BattleSave Snapshot(string mapId)
+        {
+            if (State != BattleState.Intermission) return null;
+            var save = new BattleSave { MapId = mapId, WavesCleared = WavesStarted, Gold = Gold, Lives = Lives };
+            foreach (Tower t in _towers)
+                save.Towers.Add(new SavedTower
+                {
+                    Kind = t.Kind, Tier = t.Tier, X = t.Position.X, Y = t.Position.Y, Priority = t.Priority, Invested = t.Invested,
+                });
+            return save;
+        }
+
+        /// <summary>
+        /// 저장한 웨이브 사이에서 이어 한다. 타워의 쿨다운은 0부터다.
+        /// 지도나 웨이브 수가 맞지 않거나, 이미 진 판이거나, 지금 규칙으로 놓을 수 없는 타워가 하나라도 있으면 null.
+        /// </summary>
+        public static Battle Resume(BattleConfig config, BattleSave save)
+        {
+            if (save == null || save.MapId != config.Map.Id) return null;
+            if (save.WavesCleared < 1 || save.WavesCleared >= config.Waves.Count || save.Lives <= 0 || save.Gold < 0) return null;
+
+            var battle = new Battle(config)
+            {
+                Gold = save.Gold,
+                Lives = save.Lives,
+                WavesStarted = save.WavesCleared,
+                State = BattleState.Intermission,
+                Countdown = IntermissionSeconds,
+            };
+            foreach (SavedTower saved in save.Towers)
+            {
+                var pos = new Vec2(saved.X, saved.Y);
+                if (battle.CheckPlacement(saved.Kind, pos) != PlacementResult.Ok) return null;
+                battle._towers.Add(new Tower(battle._nextTowerId++, saved.Kind, pos, saved.Invested)
+                {
+                    Tier = saved.Tier,
+                    Priority = saved.Priority,
+                });
+            }
+            return battle;
+        }
+
         public bool StartNextWave()
         {
             if (State == BattleState.Preparing)
@@ -78,6 +133,7 @@ namespace MiniKingdom.Core
                 UpdateTowers(dt);
                 UpdateProjectiles(dt);
                 UpdateFires(dt);
+                UpdateAbilities(dt);
                 RemoveDeadEnemies();
                 CheckLost();
                 CheckWaveCleared();
@@ -98,12 +154,20 @@ namespace MiniKingdom.Core
             return Placement.Check(_config.Map, pos, TowerCatalog.Radius, circles);
         }
 
+        /// <summary>그 종류의 타워를 놓을 수 있는지. 자리가 되어도 금광이 이미 다 서 있으면 MineLimit.</summary>
+        public PlacementResult CheckPlacement(TowerKind kind, Vec2 pos)
+        {
+            PlacementResult result = CheckPlacement(pos);
+            if (result == PlacementResult.Ok && kind == TowerKind.Mine && MinesLeft <= 0) return PlacementResult.MineLimit;
+            return result;
+        }
+
         /// <summary>타워를 세운다. 끝난 전투이거나, 자리가 안 되거나, 금화가 모자라면 false이고 아무것도 바뀌지 않는다.</summary>
         public bool TryPlace(TowerKind kind, Vec2 pos, out Tower tower)
         {
             tower = null;
             if (State == BattleState.Won || State == BattleState.Lost) return false;
-            if (CheckPlacement(pos) != PlacementResult.Ok) return false;
+            if (CheckPlacement(kind, pos) != PlacementResult.Ok) return false;
             int cost = TowerCatalog.Cost(kind, Tier.Base);
             if (Gold < cost) return false;
 
@@ -169,26 +233,72 @@ namespace MiniKingdom.Core
         }
 
         /// <summary>적에게 피해를 준다. 목록은 건드리지 않으므로 Enemies를 순회하며 불러도 안전하다(죽은 적은 다음 정리 단계에서 빠진다).</summary>
-        public void Damage(Enemy e, float amount)
+        public void Damage(Enemy e, float amount) => Damage(e, amount, DamageType.Physical);
+
+        /// <summary>물리 피해는 적의 갑옷만큼 줄어든다.</summary>
+        public void Damage(Enemy e, float amount, DamageType type)
         {
-            if (State == BattleState.Won || State == BattleState.Lost) return;
+            if (e == null || State == BattleState.Won || State == BattleState.Lost) return;
+            if (type == DamageType.Physical) amount *= 1f - e.Def.Armor;
             Hit(e, amount, true);
         }
 
-        // direct가 거짓이면 불 피해다. EnemyHit는 바로 올리지 않고 모아 두었다가 FlushBurn에서 올린다.
+        // 모든 피해(화살, 돌, 번개, 파동, 불, 광선)가 지나는 곳. 갑옷을 뺀 뒤의 값에 한파를 곱해 깎고, 깎은 값을 돌려준다.
+        float Wound(Enemy e, float amount)
+        {
+            if (e.VulnerableLeft > 0f) amount *= 1f + e.Vulnerable;
+            e.Hp -= amount;
+            return amount;
+        }
+
+        // direct가 거짓이면 불 피해다(갑옷을 무시한다). EnemyHit는 바로 올리지 않고 모아 두었다가 FlushBurn에서 올린다.
         void Hit(Enemy e, float amount, bool direct)
         {
             if (e == null || !e.Alive) return;
             Vec2 pos = PositionOf(e);
-            e.Hp -= amount;
+            amount = Wound(e, amount);
             if (direct) Raise(BattleEventType.EnemyHit, e.Id, pos, amount);
             else e.BurnAccum += amount;
-            if (e.Hp > 0f) return;
+            if (e.Hp <= 0f) Kill(e);
+        }
 
+        // 모아 둔 광선과 불 피해를 쓰러졌다는 알림보다 앞서 알린다.
+        void Kill(Enemy e)
+        {
+            foreach (Tower t in _towers)
+                if (t.BeamTargetId == e.Id) StopBeam(t, e);
             FlushBurn(e);
             e.Alive = false;
-            Gold += e.Def.Reward;
-            Raise(BattleEventType.EnemyDied, e.Id, pos, e.Def.Reward);
+            RememberFallen(e);
+            Gold += e.Reward;
+            Raise(BattleEventType.EnemyDied, e.Id, PositionOf(e), e.Reward);
+            if (e.Reward > 0) PayBounty(e);
+        }
+
+        // 겹친 현상금 금광은 가장 큰 것 하나만 준다.
+        void PayBounty(Enemy e)
+        {
+            Vec2 pos = PositionOf(e);
+            int bounty = 0;
+            foreach (Tower t in _towers)
+            {
+                TowerStats s = t.Stats;
+                if (s.Bounty > bounty && Vec2.Distance(t.Position, pos) <= s.Range + RangeEpsilon) bounty = s.Bounty;
+            }
+            if (bounty == 0) return;
+            Gold += bounty;
+            Raise(BattleEventType.BountyPaid, e.Id, pos, bounty);
+        }
+
+        void PayMines()
+        {
+            foreach (Tower t in _towers)
+            {
+                int income = t.Stats.Income;
+                if (income <= 0) continue;
+                Gold += income;
+                Raise(BattleEventType.MinePaid, t.Id, t.Position, income);
+            }
         }
 
         // ---- Tick 단계 ----
@@ -207,17 +317,33 @@ namespace MiniKingdom.Core
                 Enemy e = _enemies[i];
                 if (!e.Alive) continue;
 
-                float moving = dt;
-                if (e.StunLeft > 0f)
-                {
-                    float stunned = Math.Min(e.StunLeft, dt);
-                    e.StunLeft -= stunned;
-                    moving -= stunned;
-                }
-                e.Distance += e.Def.Speed * moving;
+                e.Distance += WalkDistance(e, dt);
+                CountDownStatus(e, dt);
                 if (e.Distance >= length) Leak(e);
             }
         }
+
+        // 앞으로 seconds 동안 걷는 거리. 멈춰 있는 동안은 걷지 않고, 느려진 동안은 덜 걷는다.
+        static float WalkDistance(Enemy e, float seconds)
+        {
+            float stunned = Math.Min(e.StunLeft, seconds);
+            float slowed = Math.Max(0f, Math.Min(e.SlowLeft, seconds) - stunned);
+            return e.Def.Speed * (seconds - stunned - slowed * e.Slow);
+        }
+
+        static void CountDownStatus(Enemy e, float dt)
+        {
+            e.StunLeft = CountDown(e.StunLeft, dt);
+            e.FrozenLeft = CountDown(e.FrozenLeft, dt);
+            e.ControlLockout = CountDown(e.ControlLockout, dt);
+            e.SlowLeft = CountDown(e.SlowLeft, dt);
+            if (e.SlowLeft <= 0f) e.Slow = 0f;
+            e.VulnerableLeft = CountDown(e.VulnerableLeft, dt);
+            if (e.VulnerableLeft <= 0f) e.Vulnerable = 0f;
+        }
+
+        // 부동소수점 찌꺼기는 0으로 친다.
+        static float CountDown(float left, float dt) => left - dt > RangeEpsilon ? left - dt : 0f;
 
         void SpawnDueEnemies()
         {
@@ -234,7 +360,17 @@ namespace MiniKingdom.Core
             }
         }
 
-        void RemoveDeadEnemies() => _enemies.RemoveAll(e => !e.Alive);
+        void RemoveDeadEnemies()
+        {
+            // 통과해서 목록에서 빠지는 적을 광선이 가리킨 채로 두지 않는다(쓰러진 적은 Kill에서 이미 놓았다).
+            foreach (Tower t in _towers)
+            {
+                if (!t.BeamTargetId.HasValue) continue;
+                Enemy target = FindEnemy(t.BeamTargetId.Value);
+                if (!target.Alive) StopBeam(t, target);
+            }
+            _enemies.RemoveAll(e => !e.Alive);
+        }
 
         void CheckLost()
         {
@@ -250,6 +386,7 @@ namespace MiniKingdom.Core
             int bonus = 40 + 10 * WavesStarted;
             Gold += bonus;
             Raise(BattleEventType.WaveCleared, WavesStarted, default, bonus);
+            PayMines();
 
             if (WavesStarted >= _config.Waves.Count)
             {
@@ -269,6 +406,7 @@ namespace MiniKingdom.Core
         {
             WavesStarted++;
             _waveTime = 0f;
+            _fallen.Clear();
             _spawned = new int[_config.Waves[WavesStarted - 1].Groups.Count];
             State = BattleState.Fighting;
             Countdown = 0f;
@@ -278,10 +416,15 @@ namespace MiniKingdom.Core
         // late: 이번 Tick 안에서 나올 시각보다 늦은 만큼. 그만큼 이미 걸은 것으로 친다.
         void Spawn(EnemyKind kind, float late)
         {
-            EnemyDef def = _config.Enemies[kind];
-            var e = new Enemy(_nextEnemyId++, def) { Distance = def.Speed * late };
-            _enemies.Add(e);
+            Enemy e = AddEnemy(kind, _config.Enemies[kind].Speed * late);
             Raise(BattleEventType.EnemySpawned, e.Id, PositionOf(e), 0f);
+        }
+
+        Enemy AddEnemy(EnemyKind kind, float distance)
+        {
+            var e = new Enemy(_nextEnemyId++, _config.Enemies[kind]) { Distance = distance };
+            _enemies.Add(e);
+            return e;
         }
 
         void Leak(Enemy e)
@@ -297,6 +440,13 @@ namespace MiniKingdom.Core
             for (int g = 0; g < wave.Groups.Count; g++)
                 if (_spawned[g] < wave.Groups[g].Count) return false;
             return true;
+        }
+
+        Enemy FindEnemy(int id)
+        {
+            foreach (Enemy e in _enemies)
+                if (e.Id == id) return e;
+            return null;
         }
 
         Tower FindTower(int id)

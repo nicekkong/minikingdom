@@ -78,7 +78,7 @@ namespace MiniKingdom.Game.Tests
             Assert.That(_runner.Kills, Is.GreaterThan(0));
             _runner.Paused = true;
             _runner.Restart();
-            Assert.That(_runner.Battle.Gold, Is.EqualTo(250));
+            Assert.That(_runner.Battle.Gold, Is.EqualTo(MeadowVillage.CreateBattle().StartGold));
             Assert.That(_runner.Battle.Lives, Is.EqualTo(20));
             Assert.That(_runner.Battle.Lives, Is.EqualTo(_runner.StartLives));
             Assert.That(_runner.Battle.Towers, Is.Empty);
@@ -91,7 +91,7 @@ namespace MiniKingdom.Game.Tests
 
         void Lose()
         {
-            BattleConfig slice = MeadowVillage.CreateSlice();
+            BattleConfig slice = MeadowVillage.CreateBattle();
             _runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, 250, 1));
             _runner.Battle.StartNextWave();
             for (int i = 0; i < 120 && !_runner.Finished; i++) Run(1f);

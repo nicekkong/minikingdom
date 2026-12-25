@@ -36,8 +36,18 @@ namespace MiniKingdom.Game.Tests
         [TestCase(Sfx.ArrowHit)]
         [TestCase(Sfx.BoulderHit)]
         [TestCase(Sfx.EnemyDie)]
+        [TestCase(Sfx.MagicFire)]
+        [TestCase(Sfx.MagicHit)]
         public void Frequent_sfx_have_three_variants(Sfx sfx) =>
             Assert.That(Bank.Clips(sfx).Distinct().Count(), Is.GreaterThanOrEqualTo(3));
+
+        // 새 효과음은 enum 맨 뒤에 붙는다. 저장된 값이나 장면이 가리키는 번호가 바뀌지 않는다.
+        [Test]
+        public void New_sfx_come_after_the_old_ones()
+        {
+            Assert.That((int)Sfx.Denied, Is.EqualTo(15));
+            Assert.That(All.Skip(16), Is.EqualTo(new[] { Sfx.MagicFire, Sfx.MagicHit, Sfx.ChainZap, Sfx.BeamLoop, Sfx.FrostPulse, Sfx.Freeze, Sfx.MineCoins, Sfx.Revive, Sfx.KingRoar, Sfx.KingSummon }));
+        }
 
         [Test]
         public void Same_clip_never_repeats_back_to_back()
@@ -83,7 +93,8 @@ namespace MiniKingdom.Game.Tests
         {
             foreach (Sfx sfx in All)
             {
-                float spread = sfx == Sfx.ArrowFire || sfx == Sfx.ArrowHit ? 0.08f : sfx == Sfx.CatapultFire || sfx == Sfx.FireBurn ? 0.05f : 0f;
+                float spread = sfx == Sfx.ArrowFire || sfx == Sfx.ArrowHit ? 0.08f
+                    : sfx == Sfx.CatapultFire || sfx == Sfx.FireBurn || sfx == Sfx.MagicFire || sfx == Sfx.MagicHit ? 0.05f : 0f;
                 Assert.That(Bank.PitchSpread(sfx), Is.EqualTo(spread).Within(1e-5f), sfx.ToString());
             }
         }

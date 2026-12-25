@@ -107,10 +107,13 @@ namespace MiniKingdom.EditorTools
 
         // ---- 길 ----
 
-        /// <summary>길을 따라가는 띠. 꺾은선의 각을 부드럽게 다듬고 앞뒤를 조금 늘린다.</summary>
-        public static Mesh Road(string name, MapPath path, float halfWidth, float extendStart, float extendEnd, float height, float uvLength)
+        /// <summary>
+        /// 길을 따라가는 띠. 꺾은선의 각을 앞뒤 smoothing만큼 평균 내어 부드럽게 다듬고 앞뒤를 조금 늘린다.
+        /// 굽이가 좁은 길일수록 평균이 안쪽으로 당겨지므로 smoothing을 줄인다.
+        /// </summary>
+        public static Mesh Road(string name, MapPath path, float halfWidth, float extendStart, float extendEnd, float height, float uvLength, float smoothing = 0.28f)
         {
-            const float step = 0.08f, smoothing = 0.28f;
+            const float step = 0.08f;
             int count = Mathf.CeilToInt((path.Length + extendStart + extendEnd) / step);
             var vertices = new List<Vector3>();
             var uvs = new List<Vector2>();
@@ -136,6 +139,39 @@ namespace MiniKingdom.EditorTools
                 if (i == 0) continue;
                 int v = i * 2;
                 triangles.AddRange(new[] { v - 2, v, v - 1, v, v + 1, v - 1 });
+            }
+            return Store(name, vertices, uvs, triangles);
+        }
+
+        /// <summary>
+        /// 여러 줄기를 한 메시에 담는 띠. 길과 달리 끝을 늘리거나 동굴 쪽으로 굽히지 않는다.
+        /// 세로 UV는 왼쪽 가장자리 1, 오른쪽 0이고 가로 UV는 줄기를 따라 간 거리다.
+        /// </summary>
+        public static Mesh Ribbons(string name, IEnumerable<MapPath> paths, float halfWidth, float height, float uvLength)
+        {
+            const float step = 0.08f;
+            var vertices = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var triangles = new List<int>();
+            float offset = 0f; // 줄기마다 무늬가 같지 않게 UV를 민다
+            foreach (MapPath path in paths)
+            {
+                int count = Mathf.CeilToInt(path.Length / step), first = vertices.Count;
+                for (int i = 0; i <= count; i++)
+                {
+                    float d = path.Length * i / count;
+                    Vec2 p = path.PointAt(d), t = path.DirectionAt(Mathf.Clamp(d, 0.05f, path.Length - 0.05f));
+                    var centre = new Vector2(p.X, p.Y);
+                    var left = new Vector2(-t.Y, t.X);
+                    vertices.Add(At(centre + left * halfWidth, height));
+                    vertices.Add(At(centre - left * halfWidth, height));
+                    uvs.Add(new Vector2((d + offset) / uvLength, 1f));
+                    uvs.Add(new Vector2((d + offset) / uvLength, 0f));
+                    if (i == 0) continue;
+                    int v = first + i * 2;
+                    triangles.AddRange(new[] { v - 2, v, v - 1, v, v + 1, v - 1 });
+                }
+                offset += 0.37f * uvLength;
             }
             return Store(name, vertices, uvs, triangles);
         }

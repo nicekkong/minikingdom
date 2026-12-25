@@ -5,7 +5,7 @@ using UnityEngine;
 namespace MiniKingdom.Game
 {
     /// <summary>
-    /// 전투에서 일어난 일을 보고 먼지, 파편, 숫자, 흔들림, 소리, 진동으로 바꾼다. 규칙은 하나도 바꾸지 않는다.
+    /// 전투에서 일어난 일을 보고 먼지, 파편, 번개 줄, 숫자, 흔들림, 소리, 진동으로 바꾼다. 규칙은 하나도 바꾸지 않는다.
     /// 전투 효과는 배속을 따르고, 멈추면 함께 멈춘다.
     /// </summary>
     public class FxDirector : MonoBehaviour
@@ -15,6 +15,19 @@ namespace MiniKingdom.Game
         const float BuzzGap = 0.5f;
         const float CrashShakeSeconds = 0.15f;
         const float CrashShakeGap = 0.45f;
+        const float ZapSeconds = 0.18f;
+        /// <summary>한꺼번에 보이는 번개 줄의 최대 수. 넘으면 새 줄은 그리지 않는다.</summary>
+        public const int MaxZaps = 24;
+        /// <summary>바닥 고리 그림에서 고리가 가장 진한 곳의 지름. 그림 전체의 지름에 대한 비율이다.</summary>
+        public const float RingReach = 0.9f;
+        const int ShotMemory = 256; // 투사체 번호마다 공격 방식을 기억하는 칸(날고 있는 투사체보다 넉넉히)
+
+        struct Zap
+        {
+            public Vector3 From, To;
+            public float Age;
+            public int Seed;
+        }
 
         enum CueKind { Landed, Assembled }
 
@@ -33,6 +46,8 @@ namespace MiniKingdom.Game
         [SerializeField] RewardPopups _rewards;
         [SerializeField] WaveSign _sign;
         [SerializeField] LeakFlash _flash;
+        [Tooltip("적에서 적으로 튀는 번개 줄")]
+        [SerializeField] GlowLines _zaps;
         [Header("입자")]
         [SerializeField] ParticleSystem _dust;
         [SerializeField] ParticleSystem _rings;
@@ -52,12 +67,29 @@ namespace MiniKingdom.Game
         static readonly Color32[] Rubble = { new Color32(138, 138, 146, 255), new Color32(110, 108, 118, 255), new Color32(150, 104, 62, 255), new Color32(176, 170, 164, 255) };
         static readonly Color32[] Parts = { new Color32(176, 116, 62, 255), new Color32(156, 156, 166, 255), new Color32(206, 148, 84, 255), new Color32(196, 196, 204, 255) };
         static readonly Color32[] Golds = { new Color32(255, 206, 60, 255), new Color32(255, 232, 130, 255), new Color32(246, 168, 34, 255) };
+        static readonly Color32[] Arcane = { new Color32(196, 120, 255, 255), new Color32(240, 200, 255, 255) };
+        static readonly Color32 ZapGlow = new Color32(110, 40, 215, 255), ZapCore = new Color32(240, 225, 255, 255); // 짙은 보라 띠와 흰 심
+        static readonly Color32 FrostRing = new Color32(170, 226, 255, 210);
+        static readonly Color32[] Frost = { new Color32(200, 240, 255, 255), new Color32(140, 210, 255, 255) };
+        static readonly Color32[] Ice = { new Color32(214, 242, 255, 255), new Color32(150, 214, 250, 255), new Color32(236, 250, 255, 255) };
+        // 되살아나는 연기는 밝은 모래와 풀 위에서 보이게 짙고 불투명하다. 바닥에는 어두운 고리가 퍼진다.
+        static readonly Color32[] Smoke = { new Color32(70, 105, 70, 255), new Color32(52, 66, 58, 255), new Color32(96, 130, 84, 245) };
+        static readonly Color32 RevivePit = new Color32(36, 56, 36, 235);
+        static readonly Color32[] Ghostly = { new Color32(150, 255, 160, 255), new Color32(210, 255, 200, 255) };
+        static readonly Color32 KingRing = new Color32(150, 80, 200, 200);
+        static readonly Color32[] KingSparks = { new Color32(190, 100, 255, 255), new Color32(255, 200, 90, 255) };
 
         readonly List<Cue> _cues = new List<Cue>(32);
+        readonly Zap[] _zapList = new Zap[MaxZaps];
+        readonly AttackStyle[] _shotStyles = new AttackStyle[ShotMemory];
         ParticleSystem[] _systems;
         Battle _battle;
         bool _connected;
-        bool _arrowLanded; // 바로 앞 알림이 화살 명중이었다
+        AttackStyle _landed = AttackStyle.None; // 바로 앞 알림이 화살이나 번개의 명중이었다
+        int _pendingZap = -1;  // 바로 앞 알림이 번개가 튄 것이었다. 맞은 적의 겉모습 자리로 줄 끝을 옮긴다
+        int _chainShot = -1;   // 마지막으로 적을 맞힌 번개
+        Vector3 _chainFrom;    // 그 번개가 다음에 튀어 나갈 자리
+        int _zapCount;
         float _sinceLeakSound, _sinceBuzz, _sinceCrash;
         float _particleSpeed = 1f;
 
@@ -71,6 +103,9 @@ namespace MiniKingdom.Game
                 return count;
             }
         }
+
+        /// <summary>보이는 번개 줄의 수.</summary>
+        public int ZapCount => _zapCount;
 
         ParticleSystem[] Systems => _systems ?? (_systems = new[] { _dust, _rings, _debris, _shards, _sparks });
 
@@ -112,6 +147,7 @@ namespace MiniKingdom.Game
                 Fire(cue);
             }
             StepParticles(timeScale, elapsed);
+            StepZaps(elapsed);
             _rewards.Refresh(elapsed);
             // 팻말과 번쩍임은 읽고 느낄 시간이 필요하므로 배속을 따르지 않는다.
             if (_runner.Paused) return;
@@ -147,7 +183,10 @@ namespace MiniKingdom.Game
             _sign.Hide();
             _flash.Hide();
             _camera.StopShake();
-            _arrowLanded = false;
+            _landed = AttackStyle.None;
+            _pendingZap = _chainShot = -1;
+            _zapCount = 0;
+            _zaps.Clear();
             _sinceLeakSound = _sinceBuzz = _sinceCrash = float.MaxValue;
         }
 
@@ -157,8 +196,11 @@ namespace MiniKingdom.Game
         {
             FollowRestart();
             var at = new Vector3(e.Position.X, 0f, e.Position.Y);
-            bool arrowLanded = _arrowLanded;
-            _arrowLanded = false;
+            // 명중과 튐은 맞은 적이 바로 다음 알림에 온다.
+            AttackStyle landed = _landed;
+            int pendingZap = _pendingZap;
+            _landed = AttackStyle.None;
+            _pendingZap = -1;
             switch (e.Type)
             {
                 case BattleEventType.TowerPlaced:
@@ -177,21 +219,74 @@ namespace MiniKingdom.Game
                     _sound.Play(Sfx.Sell, at);
                     break;
                 case BattleEventType.TowerFired:
-                    _sound.Play(_views.TryGetTower(e.Id, out TowerView tower) && tower.Kind == TowerKind.Catapult ? Sfx.CatapultFire : Sfx.ArrowFire, at);
+                    Fired(e.Id, at);
                     break;
                 case BattleEventType.ProjectileImpact:
-                    if (e.Amount <= 0f) _arrowLanded = true; // 맞은 적은 바로 다음 알림에 온다
-                    else Crash(at, e.Amount);
+                    if (e.Amount > 0f) Crash(at, e.Amount);
+                    else
+                    {
+                        _landed = _shotStyles[e.Id & (ShotMemory - 1)];
+                        _chainShot = e.Id;
+                    }
                     break;
                 case BattleEventType.EnemyHit:
-                    if (arrowLanded) Pierce(_views.TryGetEnemy(e.Id, out EnemyView hit) ? hit.transform.position : at);
+                    Hit(_views.TryGetEnemy(e.Id, out EnemyView hit) ? hit.transform.position : at, landed, pendingZap);
+                    break;
+                case BattleEventType.ChainJumped:
+                    Jump(e.Id, at);
+                    break;
+                case BattleEventType.BeamTick:
+                    Burst(_sparks, InFront(at + Vector3.up * ChestHeight, 0.8f), 3, 1.1f, 1.2f, 0.32f, 0.3f, Arcane);
+                    break;
+                case BattleEventType.FrostPulse:
+                    Ring(at, 2f * e.Amount / RingReach, 0.5f, FrostRing);
+                    Burst(_sparks, at + Vector3.up * 0.9f, 6, 1.7f, 0.6f, 0.34f, 0.5f, Frost);
+                    _sound.Play(Sfx.FrostPulse, at);
+                    break;
+                case BattleEventType.Frozen:
+                    Vector3 frozen = _views.TryGetEnemy(e.Id, out EnemyView chilled) ? chilled.transform.position : at;
+                    Burst(_shards, frozen + Vector3.up * 0.45f, 8, 1.3f, 2.4f, 0.08f, 0.45f, Ice);
+                    _sound.Play(Sfx.Freeze, frozen);
+                    break;
+                case BattleEventType.MinePaid:
+                    Burst(_shards, at + Vector3.up * 0.9f, 12, 1.3f, 3.6f, 0.13f, 0.75f, Golds);
+                    Burst(_sparks, InFront(at + Vector3.up * 1.0f, 1.2f), 5, 1.2f, 1.2f, 0.5f, 0.4f, Sparks);
+                    _rewards.Show((int)e.Amount, at + Vector3.up * 1.7f);
+                    _sound.Play(Sfx.MineCoins, at);
+                    break;
+                case BattleEventType.BountyPaid:
+                    // 쓰러진 자리의 숫자에 더해진다.
+                    _rewards.Show((int)e.Amount, at + Vector3.up * 1.15f);
+                    Burst(_sparks, InFront(at + Vector3.up * 0.8f, 0.8f), 4, 1.0f, 1.6f, 0.36f, 0.4f, Golds);
+                    break;
+                case BattleEventType.EnemySpawned:
+                    if (KindOf(e.Id) == EnemyKind.King)
+                    {
+                        _sound.Play(Sfx.KingRoar, at);
+                        _camera.Shake(0.1f, 0.3f);
+                    }
+                    break;
+                case BattleEventType.EnemyRevived:
+                    Ring(at, 1.9f, 0.7f, RevivePit);
+                    Burst(_dust, at + Vector3.up * 0.25f, 18, 0.8f, 1.6f, 0.85f, 0.95f, Smoke);
+                    Burst(_sparks, InFront(at + Vector3.up * 0.5f, 0.8f), 10, 0.9f, 2.1f, 0.38f, 0.7f, Ghostly);
+                    _sound.Play(Sfx.Revive, at);
+                    break;
+                case BattleEventType.KingSummoned:
+                    Ring(at, 4.6f, 0.55f, KingRing);
+                    DustRing(at, 18, 0.7f, 2.6f, Soil);
+                    Burst(_sparks, InFront(at + Vector3.up * 1.2f, 1.2f), 10, 2.2f, 1.6f, 0.4f, 0.6f, KingSparks);
+                    _camera.Shake(0.14f, 0.35f);
+                    _sound.Play(Sfx.KingSummon, at);
+                    Haptics.Tick();
                     break;
                 case BattleEventType.FireStarted:
                     Burst(_sparks, at + Vector3.up * 0.1f, 8, e.Amount * 0.8f, 2.2f, 0.34f, 0.5f, Embers);
                     _sound.Play(Sfx.FireBurn, at);
                     break;
                 case BattleEventType.EnemyDied:
-                    _rewards.Show((int)e.Amount, at + Vector3.up * 1.15f); // 체력 막대보다 위
+                    // 되살아나거나 불려 나온 적은 금화를 주지 않는다. "+0"은 띄우지 않는다.
+                    if (e.Amount > 0f) _rewards.Show((int)e.Amount, at + Vector3.up * 1.15f); // 체력 막대보다 위
                     _sound.Play(Sfx.EnemyDie, at);
                     break;
                 case BattleEventType.EnemyLeaked:
@@ -214,6 +309,98 @@ namespace MiniKingdom.Game
                     _sound.Play(Sfx.Lose);
                     break;
             }
+        }
+
+        // 쏜 타워에서 방금 나온 투사체를 찾아 공격 방식을 기억한다. 맞을 때의 효과가 이것을 따른다.
+        void Fired(int towerId, Vector3 at)
+        {
+            AttackStyle style = AttackStyle.Arrow;
+            IReadOnlyList<Projectile> flying = _runner.Battle.Projectiles;
+            for (int i = flying.Count - 1; i >= 0; i--)
+            {
+                if (flying[i].TowerId != towerId) continue;
+                style = flying[i].Style;
+                _shotStyles[flying[i].Id & (ShotMemory - 1)] = style;
+                break;
+            }
+            switch (style)
+            {
+                case AttackStyle.Boulder:
+                    _sound.Play(Sfx.CatapultFire, at);
+                    break;
+                case AttackStyle.Bolt:
+                    if (_views.TryGetTower(towerId, out TowerView tower)) Burst(_sparks, tower.Muzzle, 4, 0.9f, 0.6f, 0.34f, 0.25f, Arcane);
+                    _sound.Play(Sfx.MagicFire, at);
+                    break;
+                default:
+                    _sound.Play(Sfx.ArrowFire, at);
+                    break;
+            }
+        }
+
+        EnemyKind? KindOf(int enemyId)
+        {
+            IReadOnlyList<Enemy> enemies = _runner.Battle.Enemies;
+            for (int i = enemies.Count - 1; i >= 0; i--)
+                if (enemies[i].Id == enemyId) return enemies[i].Def.Kind;
+            return null;
+        }
+
+        void Hit(Vector3 enemy, AttackStyle landed, int pendingZap)
+        {
+            Vector3 chest = enemy + Vector3.up * ChestHeight;
+            if (pendingZap >= 0)
+            {
+                _zapList[pendingZap].To = chest;
+                _chainFrom = chest;
+                Burst(_sparks, InFront(chest, 0.8f), 3, 1.6f, 0.8f, 0.36f, 0.2f, Arcane);
+            }
+            if (landed == AttackStyle.Arrow) Pierce(enemy);
+            else if (landed == AttackStyle.Bolt)
+            {
+                _chainFrom = chest;
+                Vector3 front = InFront(chest, 0.8f);
+                Emit(_sparks, front, Vector3.zero, 1.4f, 0.16f, Arcane[1]);
+                Burst(_sparks, front, 6, 2.6f, 1.0f, 0.4f, 0.26f, Arcane);
+                _sound.Play(Sfx.MagicHit, front);
+            }
+        }
+
+        // 번개가 맞은 적에서 다음 적으로 튄다. 줄 끝은 다음 알림(맞은 적)이 겉모습 자리로 옮긴다.
+        void Jump(int shot, Vector3 next)
+        {
+            if (shot != _chainShot || _zapCount >= MaxZaps) return;
+            Vector3 to = next + Vector3.up * ChestHeight;
+            _zapList[_zapCount] = new Zap { From = _chainFrom, To = to, Age = 0f, Seed = shot * 13 + _zapCount };
+            _pendingZap = _zapCount++;
+            _chainFrom = to;
+            _sound.Play(Sfx.ChainZap, next);
+        }
+
+        // 번개 줄은 짧게 번쩍이며 모양이 바뀌다가 사라진다.
+        void StepZaps(float elapsed)
+        {
+            _zaps.Begin(_camera.transform);
+            for (int i = _zapCount - 1; i >= 0; i--)
+            {
+                _zapList[i].Age += elapsed;
+                if (_zapList[i].Age < ZapSeconds) continue;
+                _zapList[i] = _zapList[--_zapCount];
+                if (_pendingZap == _zapCount) _pendingZap = i;
+            }
+            for (int i = 0; i < _zapCount; i++)
+            {
+                Zap zap = _zapList[i];
+                float left = 1f - zap.Age / ZapSeconds;
+                int seed = zap.Seed + (int)(zap.Age * 45f);
+                Color32 glow = ZapGlow, core = ZapCore;
+                glow.a = (byte)(glow.a * left);
+                core.a = (byte)(core.a * left);
+                _zaps.Add(zap.From, zap.To, 0.55f, glow, 0.16f, seed, 5);
+                _zaps.Add(zap.From, zap.To, 0.15f, core, 0.16f, seed, 5);
+                _zaps.AddGlow(zap.To, 0.6f, glow);
+            }
+            _zaps.End();
         }
 
         void Fire(Cue cue)

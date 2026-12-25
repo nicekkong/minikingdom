@@ -46,7 +46,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c1301e744a42c4eecb6391cf29027eda, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MiniKingdom.Game::MiniKingdom.Game.ProjectileView
-  _kind: 0
+  _style: 0
   _model: {fileID: 6320303743544607764}
   _flames: {fileID: 0}
   _tail: {fileID: 5439526809403927149}

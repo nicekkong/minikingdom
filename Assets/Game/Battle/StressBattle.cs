@@ -7,20 +7,51 @@ using MiniKingdom.Core;
 namespace MiniKingdom.Game
 {
     /// <summary>
-    /// 다섯째 웨이브만큼의 적과 타워 25개가 끝없이 싸우는 전투. 규칙은 게임과 같고, 빠진 적만 바로 채운다.
+    /// 강과 다리에서 20웨이브(해골 왕)만큼의 적과 타워 25개가 끝없이 싸우는 전투. 규칙은 게임과 같고, 빠진 적만 바로 채운다.
     /// </summary>
     public class StressBattle
     {
         public const int Towers = 25;
-        /// <summary>빈자리를 채우는 사이에 잠깐 줄어도 되는 적의 수. 계산으로는 82까지 준다.</summary>
-        public const int FewestAllowed = 82;
-        const float Toughness = 44f;       // 적이 길을 거의 다 걷고 쓰러지게 하는 체력 배율
+        /// <summary>빈자리를 채우는 사이에 잠깐 줄어도 되는 적의 수.</summary>
+        public const int FewestAllowed = 85;
         const float SpawnGap = 0.06f;      // 같은 종류가 한꺼번에 겹쳐 나오지 않게 하는 틈(초)
         const float RunUpSeconds = 60f;
-        static readonly Tier[] Tiers = { Tier.FinalA, Tier.FinalB, Tier.BranchA, Tier.BranchB, Tier.Reinforced };
+
+        // 게임의 웨이브와 속도를 바꿔도 부하를 견줄 수 있게 정해 둔다. 처음 값은 강과 다리 20웨이브다.
+        // 체력 배율은 적이 길을 거의 다 걷고 쓰러지게 하는 값이다. 갑옷, 저항, 되살리기, 부르기는 게임 그대로다.
+        static readonly (EnemyKind kind, int wanted, float speed, float toughness)[] Crowd =
+        {
+            (EnemyKind.Minion, 55, 1.3f, 40f),
+            (EnemyKind.Rogue, 27, 2.2f, 40f),
+            (EnemyKind.Shield, 13, 0.9f, 15f),
+            (EnemyKind.Mage, 6, 1.0f, 20f),
+            (EnemyKind.King, 1, 0.6f, 4f),
+        };
+
+        // 다섯 종류 25기. 길 가까운 자리부터 차례로 세우므로 광선과 서리를 앞에 둔다.
+        static readonly (TowerKind kind, Tier tier)[] Plans =
+        {
+            (TowerKind.Magic, Tier.FinalB), (TowerKind.Frost, Tier.FinalA), (TowerKind.Magic, Tier.BranchB), (TowerKind.Frost, Tier.FinalB),
+            (TowerKind.Magic, Tier.FinalB), (TowerKind.Frost, Tier.BranchA), (TowerKind.Magic, Tier.BranchB), (TowerKind.Frost, Tier.BranchB),
+            (TowerKind.Magic, Tier.FinalA), (TowerKind.Magic, Tier.BranchA), (TowerKind.Magic, Tier.FinalA), (TowerKind.Magic, Tier.Reinforced),
+            (TowerKind.Archer, Tier.FinalA), (TowerKind.Catapult, Tier.FinalA), (TowerKind.Archer, Tier.FinalB), (TowerKind.Catapult, Tier.FinalB),
+            (TowerKind.Archer, Tier.BranchA), (TowerKind.Catapult, Tier.BranchA), (TowerKind.Archer, Tier.BranchB), (TowerKind.Catapult, Tier.BranchB),
+            (TowerKind.Archer, Tier.Reinforced), (TowerKind.Catapult, Tier.Reinforced),
+            (TowerKind.Mine, Tier.FinalA), (TowerKind.Mine, Tier.FinalB), (TowerKind.Mine, Tier.BranchB),
+        };
+
+        // Plans와 같은 순서의 자리. 길에 가까운 것부터다. 강과 다리는 빈 곳이 좁아 차례로 채우면 25기가 다 들어가지 않으므로
+        // 미리 찾아 둔 자리에 세운다. 지도가 바뀌어 놓을 수 없게 되면 Prepare가 알린다.
+        static readonly Vec2[] Spots =
+        {
+            new Vec2(5.32f, -2.68f), new Vec2(-5.92f, -2.16f), new Vec2(-6.04f, 1.8f), new Vec2(3.96f, 1.8f), new Vec2(-7.28f, 2.52f),
+            new Vec2(-5.24f, -3.56f), new Vec2(-1f, 0.08f), new Vec2(-0.8f, 2.68f), new Vec2(4.24f, -2.44f), new Vec2(-4.04f, 2.08f),
+            new Vec2(-4.24f, 0.88f), new Vec2(-0.24f, -1.56f), new Vec2(6.24f, -1.84f), new Vec2(-4.92f, -0.08f), new Vec2(5.72f, 2.88f),
+            new Vec2(-3.96f, -1.56f), new Vec2(-0.12f, 1.72f), new Vec2(-0.72f, -2.56f), new Vec2(5.12f, 3.84f), new Vec2(1.56f, -0.56f),
+            new Vec2(1.56f, 0.56f), new Vec2(1.84f, 2.4f), new Vec2(-1.84f, -2.44f), new Vec2(-1.24f, -1f), new Vec2(-3.88f, -0.44f),
+        };
 
         readonly SpawnGroup[] _groups; // 전투가 보고 있는 목록. 늘리면 적이 더 나온다
-        readonly int[] _wanted;
         readonly int[] _alive;
         readonly float[] _wait;
         readonly BattleClock _clock = new BattleClock(); // BattleRunner와 같은 시간을 받아 같은 횟수를 센다
@@ -31,25 +62,19 @@ namespace MiniKingdom.Game
 
         public StressBattle()
         {
-            BattleConfig slice = MeadowVillage.CreateSlice();
-            IReadOnlyList<SpawnGroup> fifth = slice.Waves[slice.Waves.Count - 1].Groups;
-            _wanted = fifth.Select(g => g.Count).ToArray();
-            Enemies = _wanted.Sum();
-            // 게임의 수를 바꾸더라도 부하는 정해 둔 92마리 아래로 내려가지 않는다.
-            if (Enemies < 92) _wanted[0] += 92 - Enemies;
-            Enemies = _wanted.Sum();
-            _alive = new int[_wanted.Length];
-            _wait = new float[_wanted.Length];
-            _groups = fifth.Select(g => new SpawnGroup(g.Kind, 0, 0f, 0f)).ToArray();
-            var tough = slice.Enemies.ToDictionary(e => e.Key,
-                e => new EnemyDef(e.Key, e.Value.Hp * Toughness, e.Value.Speed, e.Value.Reward, e.Value.LeakDamage));
-            int gold = Plans().Sum(p => Path(p.tier).Sum(t => TowerCatalog.Cost(p.kind, t)));
-            Config = new BattleConfig(slice.Map, new[] { new WaveDef(_groups) }, tough, gold, 999);
-        }
-
-        static IEnumerable<(TowerKind kind, Tier tier)> Plans()
-        {
-            for (int i = 0; i < Towers; i++) yield return (i % 2 == 0 ? TowerKind.Archer : TowerKind.Catapult, Tiers[i % Tiers.Length]);
+            BattleConfig river = RiverBridge.CreateBattle();
+            Enemies = Crowd.Sum(c => c.wanted);
+            _alive = new int[Crowd.Length];
+            _wait = new float[Crowd.Length];
+            _groups = Crowd.Select(c => new SpawnGroup(c.kind, 0, 0f, 0f)).ToArray();
+            var tough = Crowd.ToDictionary(c => c.kind, c =>
+            {
+                EnemyDef e = river.Enemies[c.kind];
+                return new EnemyDef(c.kind, e.Hp * c.toughness, c.speed, e.Reward, e.LeakDamage, e.Armor, e.ControlResist,
+                    e.ReviveEvery, e.ReviveRange, e.ReviveCount, e.SummonCount);
+            });
+            int gold = Plans.Sum(p => Path(p.tier).Sum(t => TowerCatalog.Cost(p.kind, t)));
+            Config = new BattleConfig(river.Map, new[] { new WaveDef(_groups) }, tough, gold, 9999);
         }
 
         static IEnumerable<Tier> Path(Tier last)
@@ -62,23 +87,14 @@ namespace MiniKingdom.Game
             if (last == Tier.FinalA || last == Tier.FinalB) yield return last;
         }
 
-        /// <summary>타워를 길가부터 세우고, 길이 적으로 찰 때까지 화면 없이 미리 진행한다.</summary>
+        /// <summary>타워를 세우고, 길이 적으로 찰 때까지 화면 없이 미리 진행한다.</summary>
         public void Prepare(Battle battle)
         {
-            MapDef map = Config.Map;
-            var spots = new List<Vec2>();
-            for (float y = map.Min.Y; y <= map.Max.Y; y += 0.1f)
-            for (float x = map.Min.X; x <= map.Max.X; x += 0.1f)
-                if (battle.CheckPlacement(new Vec2(x, y)) == PlacementResult.Ok) spots.Add(new Vec2(x, y));
-            var near = new Queue<Vec2>(spots.OrderBy(s => (int)(map.Path.DistanceTo(s) * 4f)).ThenBy(s => s.X));
-            foreach ((TowerKind kind, Tier tier) in Plans())
+            for (int i = 0; i < Plans.Length; i++)
             {
-                Tower tower = null;
-                while (tower == null)
-                {
-                    if (near.Count == 0) throw new InvalidOperationException("[MK] 부하 시험의 타워를 세울 자리가 모자란다.");
-                    battle.TryPlace(kind, near.Dequeue(), out tower);
-                }
+                (TowerKind kind, Tier tier) = Plans[i];
+                if (!battle.TryPlace(kind, Spots[i], out Tower tower))
+                    throw new InvalidOperationException($"[MK] 부하 시험의 {i}번째 타워를 ({Spots[i].X}, {Spots[i].Y})에 세울 수 없다.");
                 foreach (Tier step in Path(tier).Skip(1)) battle.TryUpgrade(tower.Id, tower.Tier, step);
             }
             battle.StartNextWave();
@@ -102,7 +118,7 @@ namespace MiniKingdom.Game
             for (int g = 0; g < _groups.Length; g++)
             {
                 _wait[g] -= steps * BattleClock.Step;
-                if (steps == 0 || _alive[g] >= _wanted[g] || _wait[g] > 0f) continue;
+                if (steps == 0 || _alive[g] >= Crowd[g].wanted || _wait[g] > 0f) continue;
                 _wait[g] = SpawnGap;
                 _groups[g] = new SpawnGroup(_groups[g].Kind, _groups[g].Count + 1, 0f, _waveTime); // 지금 길 입구에 나온다
             }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using MiniKingdom.Core;
 using UnityEngine;
 
@@ -7,6 +8,7 @@ namespace MiniKingdom.Game
     /// <summary>
     /// 효과음과 음악을 낸다. 같은 효과음은 0.05초 안에 다시 내지 않고 4개까지만 겹치며, 모두 합쳐 24개를 넘지 않는다.
     /// 전투 소리는 멈추면 함께 멈추고 다시 시작하면 바로 사라진다. 화면 조작 소리는 멈춰 있어도 난다.
+    /// 광선은 쏘는 타워마다 이어지는 소리를 하나씩 따로 낸다(효과음 자리를 쓰지 않는다).
     /// </summary>
     public class SoundDirector : MonoBehaviour
     {
@@ -21,6 +23,17 @@ namespace MiniKingdom.Game
         const float FireFadeSeconds = 0.3f;
         const float LongestStep = 0.1f;     // 앱이 뒤에 있던 시간은 소리의 시간으로 치지 않는다
         const float ReviveSeconds = 0.5f;
+        /// <summary>한꺼번에 내는 광선 소리의 최대 수. 더 많은 광선은 소리 없이 쏜다.</summary>
+        public const int MaxBeamLoops = 6;
+        const float BeamFadeSeconds = 0.08f;
+
+        class Loop
+        {
+            public AudioSource Source;
+            public int Tower = -1; // 소리를 내는 광선 타워. -1이면 비어 있다
+            public float Share;    // 0~1. 켜고 끌 때 짧게 오르내린다
+            public bool Wanted;
+        }
 
         class Voice
         {
@@ -39,6 +52,7 @@ namespace MiniKingdom.Game
         [SerializeField] Camera _camera;
 
         Voice[] _voices;
+        Loop[] _beams;
         float[] _sinceLast;
         AudioSource _menu, _battleTrack, _fire;
         float _menuShare, _battleShare, _fireShare;
@@ -54,7 +68,7 @@ namespace MiniKingdom.Game
             Prepare();
             GameSettings.Changed += ApplyVolumes;
             UiButton.Clicked += OnButton;
-            _hud.GoldDenied += OnDenied;
+            _hud.Denied += OnDenied;
             _placement.Refused += OnDenied;
         }
 
@@ -62,7 +76,7 @@ namespace MiniKingdom.Game
         {
             GameSettings.Changed -= ApplyVolumes;
             UiButton.Clicked -= OnButton;
-            _hud.GoldDenied -= OnDenied;
+            _hud.Denied -= OnDenied;
             _placement.Refused -= OnDenied;
         }
 
@@ -131,16 +145,30 @@ namespace MiniKingdom.Game
             return count;
         }
 
-        /// <summary>울리고 있는 전투 소리의 수(타는 소리 포함).</summary>
+        /// <summary>울리고 있는 전투 소리의 수(타는 소리와 광선 소리 포함).</summary>
         public int BattleVoices
         {
             get
             {
-                int count = _fireShare > 0f ? 1 : 0;
+                int count = (_fireShare > 0f ? 1 : 0) + BeamLoops;
                 if (_voices != null) foreach (Voice voice in _voices) if (voice.Busy && !IsUi(voice.Sfx)) count++;
                 return count;
             }
         }
+
+        /// <summary>울리고 있는(멈춤으로 잠시 쉬는 것 포함) 광선 소리의 수.</summary>
+        public int BeamLoops
+        {
+            get
+            {
+                int count = 0;
+                if (_beams != null) foreach (Loop loop in _beams) if (loop.Share > 0f) count++;
+                return count;
+            }
+        }
+
+        /// <summary>광선 소리가 멈춤 때문에 잠시 쉬고 있다.</summary>
+        public bool BeamLoopsHeld => _frozen && BeamLoops > 0;
 
         internal float SfxVolume(Sfx sfx)
         {
@@ -167,6 +195,7 @@ namespace MiniKingdom.Game
                 if (!voice.Busy) voice.Source.Stop();
             }
             StepFire(deltaTime);
+            StepBeams(deltaTime);
             StepMusic(deltaTime);
             Revive(deltaTime);
         }
@@ -181,6 +210,7 @@ namespace MiniKingdom.Game
             if (_menuShare > 0f && !_menu.isPlaying) _menu.Play();
             if (_battleShare > 0f && !_battleTrack.isPlaying) _battleTrack.Play();
             if (_fireShare > 0f && !_frozen && !_fire.isPlaying) _fire.Play();
+            foreach (Loop loop in _beams) if (loop.Share > 0f && !_frozen && !loop.Source.isPlaying) loop.Source.Play();
         }
 
         /// <summary>전투가 새로 시작했으면 지난 전투의 소리를 모두 끈다.</summary>
@@ -196,6 +226,7 @@ namespace MiniKingdom.Game
             }
             _fire.Stop();
             _fireShare = 0f;
+            foreach (Loop loop in _beams) Silence(loop);
         }
 
         void Freeze(bool frozen)
@@ -204,6 +235,7 @@ namespace MiniKingdom.Game
             _frozen = frozen;
             foreach (Voice voice in _voices) if (voice.Busy && !IsUi(voice.Sfx)) Hold(voice.Source);
             Hold(_fire);
+            foreach (Loop loop in _beams) if (loop.Share > 0f) Hold(loop.Source);
 
             void Hold(AudioSource source)
             {
@@ -222,6 +254,62 @@ namespace MiniKingdom.Game
             _fireShare = Mathf.MoveTowards(_fireShare, target, deltaTime / FireFadeSeconds);
             _fire.volume = _fireShare * _bank.FireVolume * GameSettings.Sfx;
             if (_fireShare == 0f) _fire.Stop();
+        }
+
+        // 광선을 쏘는 타워마다 이어지는 소리를 하나씩 맞춘다. 배율이 오를수록 조금 높게 낸다. 멈춰 있으면 그대로 둔다.
+        void StepBeams(float deltaTime)
+        {
+            if (_frozen) return;
+            if (_runner.Finished)
+            {
+                // 전투가 끝나면 결과 화면이 시간을 멈출 수 있으므로 기다리지 않고 바로 끈다.
+                foreach (Loop loop in _beams) if (loop.Share > 0f) Silence(loop);
+                return;
+            }
+            foreach (Loop loop in _beams) loop.Wanted = false;
+            IReadOnlyList<Tower> towers = _battle.Towers;
+            for (int i = 0; i < towers.Count; i++) // foreach는 목록을 감싸느라 메모리를 잡는다
+            {
+                Tower tower = towers[i];
+                if (!tower.BeamTargetId.HasValue) continue;
+                Loop loop = LoopFor(tower.Id);
+                if (loop == null) continue;
+                loop.Wanted = true;
+                TowerStats stats = tower.Stats;
+                loop.Source.pitch = 1f + 0.18f * Mathf.InverseLerp(1f, Mathf.Max(1.01f, stats.BeamMax), tower.BeamPower);
+                loop.Source.panStereo = PanWidth * Mathf.Clamp(_camera.WorldToViewportPoint(new Vector3(tower.Position.X, 0f, tower.Position.Y)).x * 2f - 1f, -1f, 1f);
+            }
+            int sounding = 0;
+            foreach (Loop loop in _beams) if (loop.Wanted) sounding++;
+            foreach (Loop loop in _beams)
+            {
+                if (loop.Share == 0f && !loop.Wanted) continue;
+                if (loop.Share == 0f) loop.Source.Play();
+                loop.Share = Mathf.MoveTowards(loop.Share, loop.Wanted ? 1f : 0f, deltaTime / BeamFadeSeconds);
+                // 여럿이 함께 울려도 한꺼번에 커지지 않게 한다.
+                loop.Source.volume = loop.Share * _bank.Volume(Sfx.BeamLoop) * GameSettings.Sfx / (1f + 0.25f * Mathf.Max(0, sounding - 1));
+                if (loop.Share == 0f) Silence(loop);
+            }
+        }
+
+        Loop LoopFor(int tower)
+        {
+            Loop free = null;
+            foreach (Loop loop in _beams)
+            {
+                if (loop.Tower == tower) return loop;
+                if (free == null && loop.Tower < 0) free = loop;
+            }
+            if (free != null) free.Tower = tower;
+            return free;
+        }
+
+        static void Silence(Loop loop)
+        {
+            loop.Share = 0f;
+            loop.Wanted = false;
+            loop.Tower = -1;
+            loop.Source.Stop();
         }
 
         void StepMusic(float deltaTime)
@@ -261,6 +349,8 @@ namespace MiniKingdom.Game
             _voices = new Voice[MaxVoices];
             for (int i = 0; i < _voices.Length; i++) _voices[i] = new Voice { Source = Source(null, false) };
             _fire = Source(_bank.FireLoop, true);
+            _beams = new Loop[MaxBeamLoops];
+            for (int i = 0; i < _beams.Length; i++) _beams[i] = new Loop { Source = Source(_bank.Clips(Sfx.BeamLoop)[0], true) };
             _menu = Source(_bank.MenuMusic, true);
             _battleTrack = Source(_bank.BattleMusic, true);
             _menu.priority = _battleTrack.priority = 0;

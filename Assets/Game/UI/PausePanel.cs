@@ -7,6 +7,7 @@ namespace MiniKingdom.Game
     public class PausePanel : UiScreen
     {
         [SerializeField] BattleRunner _runner;
+        [SerializeField] TMP_Text _map;
         [SerializeField] TMP_Text _progress;
         [SerializeField] UiButton _resume;
         [SerializeField] UiButton _restart;
@@ -18,7 +19,10 @@ namespace MiniKingdom.Game
         public UiButton Settings => _settings;
         public UiButton Home => _home;
 
-        protected override void Opened() =>
+        protected override void Opened()
+        {
+            _map.text = Strings.MapName(_runner.Map.Id);
             _progress.text = Strings.Wave(Mathf.Max(1, _runner.Battle.WavesStarted), _runner.WaveCount);
+        }
     }
 }

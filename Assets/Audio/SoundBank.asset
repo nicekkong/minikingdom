@@ -106,6 +106,65 @@ MonoBehaviour:
     - {fileID: 8300000, guid: a5f1f503a203e467db429663f01e8ba0, type: 3}
     Volume: 0.47
     PitchSpread: 0
+  - Sfx: 16
+    Clips:
+    - {fileID: 8300000, guid: fad4ff55e669b4fb3a6df8f24dcc943c, type: 3}
+    - {fileID: 8300000, guid: c3015af49cfbc4d6592ea603eb9f2094, type: 3}
+    - {fileID: 8300000, guid: a4f31ef4c47bd440f8166f1696c411c6, type: 3}
+    Volume: 0.16
+    PitchSpread: 0.05
+  - Sfx: 17
+    Clips:
+    - {fileID: 8300000, guid: 5746408e4d6b645cba5286cc340f96db, type: 3}
+    - {fileID: 8300000, guid: c481da08f941848a3974088132056848, type: 3}
+    - {fileID: 8300000, guid: 20eb5bf43f4364c93b4d7e3c7fe6eab6, type: 3}
+    Volume: 0.15
+    PitchSpread: 0.05
+  - Sfx: 18
+    Clips:
+    - {fileID: 8300000, guid: 02e647be0e8194b3f95c55d97283a633, type: 3}
+    - {fileID: 8300000, guid: a5a01fd050d9e41e49924c38303ade12, type: 3}
+    Volume: 0.26
+    PitchSpread: 0
+  - Sfx: 19
+    Clips:
+    - {fileID: 8300000, guid: a4a52f7a506674efcb285deff53c2620, type: 3}
+    Volume: 0.24
+    PitchSpread: 0
+  - Sfx: 20
+    Clips:
+    - {fileID: 8300000, guid: b9a55f1fc07514ba4bbc4b4a9b3b81a7, type: 3}
+    - {fileID: 8300000, guid: d56a052a4f4e84471b00f25a662e6e93, type: 3}
+    Volume: 0.2
+    PitchSpread: 0
+  - Sfx: 21
+    Clips:
+    - {fileID: 8300000, guid: eef50f8aa127142bf8fdb321663e2a9b, type: 3}
+    - {fileID: 8300000, guid: 36a92d1dd83cc45df94ab1892fee89ba, type: 3}
+    Volume: 0.41
+    PitchSpread: 0
+  - Sfx: 22
+    Clips:
+    - {fileID: 8300000, guid: 539400096a48c477685133d401895c67, type: 3}
+    - {fileID: 8300000, guid: 1bf8ca859b47f4df690da6606f0c8ed8, type: 3}
+    - {fileID: 8300000, guid: 9ba8d2b07953044cf8cba40736428232, type: 3}
+    Volume: 0.66
+    PitchSpread: 0
+  - Sfx: 23
+    Clips:
+    - {fileID: 8300000, guid: 8e3dabbcfc5794dfd9f0d50d142b5823, type: 3}
+    Volume: 0.33
+    PitchSpread: 0
+  - Sfx: 24
+    Clips:
+    - {fileID: 8300000, guid: d9f3aa6be8a454834b185aad4e6ec59b, type: 3}
+    Volume: 0.92
+    PitchSpread: 0
+  - Sfx: 25
+    Clips:
+    - {fileID: 8300000, guid: a6d13be74d0964b4babf5b58e602d704, type: 3}
+    Volume: 0.39
+    PitchSpread: 0
   _menuMusic: {fileID: 8300000, guid: ed92bf3283dde4f658dd07802cf88d8a, type: 3}
   _battleMusic: {fileID: 8300000, guid: fa2e71f3877e0411ab515e815b8e6095, type: 3}
   _fireLoop: {fileID: 8300000, guid: e6c13dd327d234a90ae8d02f1609f262, type: 3}

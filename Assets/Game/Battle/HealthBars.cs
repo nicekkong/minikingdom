@@ -7,8 +7,10 @@ namespace MiniKingdom.Game
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public class HealthBars : MonoBehaviour
     {
-        const int Capacity = 128;
+        const int Capacity = 192; // 초원 마을 19웨이브에는 적이 170명쯤 한꺼번에 있다
         const int QuadsPerBar = 3;
+        const int MaxQuads = Capacity * QuadsPerBar + 24; // 눈금은 왕의 막대에만 있다
+        const float NotchWidth = 0.022f;
         const float Width = 0.46f, Height = 0.12f, Border = 0.028f;
         const float TowardsCamera = 2.4f; // 앞에 선 타워에도 가리지 않게 카메라 쪽으로 당긴다
 
@@ -17,18 +19,20 @@ namespace MiniKingdom.Game
         static readonly Color32 Full = Linear(90, 220, 40);
         static readonly Color32 Half = Linear(255, 196, 40);
         static readonly Color32 Low = Linear(244, 66, 46);
+        static readonly Color32 Notch = Linear(30, 18, 12);
 
         static readonly Bounds Everywhere = new Bounds(Vector3.zero, Vector3.one * 200f);
 
         // 꼭짓점 색은 텍스처와 달리 자동으로 변환되지 않으므로 선형 값으로 바꿔 넣는다.
         static Color32 Linear(byte r, byte g, byte b) => ((Color)new Color32(r, g, b, 255)).linear;
 
-        readonly Vector3[] _vertices = new Vector3[Capacity * QuadsPerBar * 4];
-        readonly Color32[] _colors = new Color32[Capacity * QuadsPerBar * 4];
+        readonly Vector3[] _vertices = new Vector3[MaxQuads * 4];
+        readonly Color32[] _colors = new Color32[MaxQuads * 4];
         Mesh _mesh;
         Vector3 _right, _up, _eye;
         float _scale;
         int _count;
+        int _quads;
 
         /// <summary>지금 그리고 있는 막대 수.</summary>
         public int Count => _count;
@@ -38,24 +42,31 @@ namespace MiniKingdom.Game
         {
             if (_mesh == null) CreateMesh();
             _count = 0;
+            _quads = 0;
             _right = view.right;
             _up = view.up;
             _eye = view.position;
         }
 
-        public void Add(Vector3 centre, float fraction)
+        /// <summary>size는 막대의 크기 배율이다. 왕처럼 큰 적은 크게 그린다. notches개의 눈금이 막대를 똑같이 나눈다(왕이 병사를 부르는 자리).</summary>
+        public void Add(Vector3 centre, float fraction, float size = 1f, int notches = 0)
         {
-            if (_count >= Capacity) return;
+            if (_count >= Capacity || _quads + QuadsPerBar + notches > MaxQuads) return;
             // 시선을 따라 당기고 그만큼 줄이면 화면에서의 자리와 크기는 그대로다.
             Vector3 toEye = _eye - centre;
             float share = TowardsCamera / toEye.magnitude;
             centre += toEye * share;
-            _scale = 1f - share;
+            _scale = (1f - share) * size;
             Color32 color = fraction > 0.6f ? Full : fraction > 0.3f ? Half : Low;
             float half = Width * 0.5f, inner = half - Border;
-            Quad(centre, -half, half, Height * 0.5f, Edge, 0);
-            Quad(centre, -inner, inner, Height * 0.5f - Border, Empty, 1);
-            Quad(centre, -inner, Mathf.Lerp(-inner, inner, Mathf.Clamp(fraction, 0.06f, 1f)), Height * 0.5f - Border, color, 2);
+            Quad(centre, -half, half, Height * 0.5f, Edge);
+            Quad(centre, -inner, inner, Height * 0.5f - Border, Empty);
+            Quad(centre, -inner, Mathf.Lerp(-inner, inner, Mathf.Clamp(fraction, 0.06f, 1f)), Height * 0.5f - Border, color);
+            for (int i = 1; i <= notches; i++)
+            {
+                float x = Mathf.Lerp(-inner, inner, (float)i / (notches + 1));
+                Quad(centre, x - NotchWidth * 0.5f, x + NotchWidth * 0.5f, Height * 0.5f - Border, Notch);
+            }
             _count++;
         }
 
@@ -64,13 +75,13 @@ namespace MiniKingdom.Game
             _mesh.SetVertices(_vertices);
             _mesh.SetColors(_colors);
             // 삼각형은 처음 만든 것을 앞에서부터 쓰는 만큼만 그린다.
-            _mesh.SetSubMesh(0, new SubMeshDescriptor(0, _count * QuadsPerBar * 6), MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
+            _mesh.SetSubMesh(0, new SubMeshDescriptor(0, _quads * 6), MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
             _mesh.bounds = Everywhere;
         }
 
-        void Quad(Vector3 centre, float left, float right, float halfHeight, Color32 color, int layer)
+        void Quad(Vector3 centre, float left, float right, float halfHeight, Color32 color)
         {
-            int v = (_count * QuadsPerBar + layer) * 4;
+            int v = _quads++ * 4;
             Vector3 up = _up * (halfHeight * _scale), along = _right * _scale;
             _vertices[v] = centre + along * left - up;
             _vertices[v + 1] = centre + along * left + up;
@@ -83,8 +94,8 @@ namespace MiniKingdom.Game
         {
             _mesh = new Mesh { name = "Health Bars", hideFlags = HideFlags.DontSave };
             _mesh.MarkDynamic();
-            var triangles = new ushort[Capacity * QuadsPerBar * 6];
-            for (int q = 0; q < Capacity * QuadsPerBar; q++)
+            var triangles = new ushort[MaxQuads * 6];
+            for (int q = 0; q < MaxQuads; q++)
             {
                 int t = q * 6, v = q * 4;
                 triangles[t] = (ushort)v;

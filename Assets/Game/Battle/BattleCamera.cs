@@ -38,6 +38,9 @@ namespace MiniKingdom.Game
         /// <summary>흔들림이 없을 때의 위치.</summary>
         public Vector3 RestPosition => _restPosition;
 
+        /// <summary>지금 맞추고 있는 점. 지도를 바꾸면 BoardSet이 그 판의 점으로 바꾼다.</summary>
+        public IReadOnlyList<Vector3> FramePoints => _framePoints;
+
         Camera Cam
         {
             get
@@ -47,6 +50,7 @@ namespace MiniKingdom.Game
             }
         }
 
+        /// <summary>항상 보여야 하는 점을 바꾸고 바로 다시 맞춘다. 흔들리던 중이면 새 자리를 기준으로 계속 흔들린다.</summary>
         public void SetFrame(Vector3[] points)
         {
             _framePoints = points;

@@ -7,6 +7,7 @@ using MiniKingdom.Game;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.Rendering.Universal;
 using Object = UnityEngine.Object;
 
@@ -25,7 +26,7 @@ namespace MiniKingdom.EditorTools
         [MenuItem("MiniKingdom/Capture Scene")]
         public static void Scene()
         {
-            EditorSceneManager.OpenScene(MeadowSceneBuilder.ScenePath);
+            EditorSceneManager.OpenScene(SceneBuilder.ScenePath);
             foreach (Vector2Int size in Sizes) Save($"meadow_{size.x}x{size.y}", size);
             Debug.Log("[MK] Capture.Scene 완료");
         }
@@ -55,11 +56,11 @@ namespace MiniKingdom.EditorTools
         // 앞 웨이브는 목숨을 넉넉히 주고 빠르게 넘긴 뒤, 마지막 웨이브를 seconds초까지 진행한다.
         static void Play(string name, float seconds, float toughness, (TowerKind kind, Vec2 at, Tier tier)[] towers, Vector2Int[] sizes)
         {
-            EditorSceneManager.OpenScene(MeadowSceneBuilder.ScenePath);
+            EditorSceneManager.OpenScene(SceneBuilder.ScenePath);
             var runner = Object.FindAnyObjectByType<BattleRunner>();
             var views = Object.FindAnyObjectByType<BattleViews>();
             views.Connect();
-            BattleConfig slice = MeadowVillage.CreateSlice();
+            BattleConfig slice = MeadowVillage.CreateBattle();
             var enemies = slice.Enemies.ToDictionary(e => e.Key,
                 e => new EnemyDef(e.Key, e.Value.Hp * toughness, e.Value.Speed, e.Value.Reward, e.Value.LeakDamage));
             runner.Begin(new BattleConfig(slice.Map, slice.Waves, enemies, 9999, 999));
@@ -105,33 +106,41 @@ namespace MiniKingdom.EditorTools
 
         // ---- 모아 보기 ----
 
-        /// <summary>타워 12개를 나란히 세운 그림과, 두 적을 가까이에서 본 그림을 저장한다.</summary>
+        /// <summary>타워를 종류마다 한 줄로 나란히 세운 그림과, 적을 가까이에서 본 그림을 저장한다. 한 장에 v0.1의 두 종류, 새 종류를 나눠 담는다.</summary>
         [MenuItem("MiniKingdom/Capture Towers")]
         public static void Towers()
         {
-            OpenStudio(out Transform stage);
-            TowerView[] towers = PrefabBuilder.Towers();
-            for (int i = 0; i < towers.Length; i++)
+            // 장면을 열면 앞서 읽은 프리팹 참조가 풀리므로 장면마다 다시 읽는다.
+            foreach ((string name, int first, int rows) in new[] { ("towers", 0, 2), ("towers_new", 2, 3) })
             {
-                GameObject tower = Stand(stage, towers[i].gameObject, new Vector3((i % 6 - 2.5f) * 1.9f, 0f, i < 6 ? 1.6f : -1.6f), 0f);
-                foreach (Transform part in tower.transform)
-                    if (part.name != "Body") part.localRotation = Quaternion.Euler(0f, 150f, 0f);
+                OpenStudio(out Transform stage);
+                TowerView[] towers = PrefabBuilder.Towers();
+                for (int row = 0; row < rows; row++)
+                for (int i = 0; i < 6; i++)
+                {
+                    GameObject tower = Stand(stage, towers[(first + row) * 6 + i].gameObject, new Vector3((i - 2.5f) * 1.9f, 0f, ((rows - 1) * 0.5f - row) * 3.2f / (rows == 2 ? 1f : 1.45f)), 0f);
+                    foreach (Transform part in tower.transform)
+                        if (part.name != "Body") part.localRotation = Quaternion.Euler(0f, 150f, 0f);
+                }
+                SaveStudio(name, new Vector3(0f, 0.6f, 0f), rows == 2 ? 12.6f : 15f, new Vector2Int(1920, 1080));
             }
-            SaveStudio("towers", new Vector3(0f, 0.6f, 0f), 12.6f, new Vector2Int(1920, 1080));
 
-            OpenStudio(out stage);
-            EnemyView[] enemies = PrefabBuilder.Enemies();
             float[] turns = { 180f, 130f, 90f, 0f };
-            for (int kind = 0; kind < enemies.Length; kind++)
-            for (int i = 0; i < turns.Length; i++)
+            foreach ((string name, int first, int rows) in new[] { ("enemies", 0, 2), ("enemies_new", 2, 3) })
             {
-                GameObject enemy = Stand(stage, enemies[kind].gameObject, new Vector3((i - 2.75f) * 0.95f, 0f, kind == 0 ? 0.65f : -0.65f), turns[i]);
-                Pose(enemy, "Move", 0.2f + i * 0.23f);
+                OpenStudio(out Transform stage);
+                EnemyView[] enemies = PrefabBuilder.Enemies();
+                for (int row = 0; row < rows; row++)
+                {
+                    EnemyView kind = enemies[first + row];
+                    float z = ((rows - 1) * 0.5f - row) * (rows == 2 ? 1.3f : 1.6f), gap = kind.Height / 0.8f;
+                    for (int i = 0; i < turns.Length; i++)
+                        Pose(Stand(stage, kind.gameObject, new Vector3((i - 2.75f) * 0.95f * Mathf.Max(1f, gap * 0.8f), 0f, z), turns[i]), "Move", 0.2f + i * 0.23f);
+                    for (int i = 0; i < 2; i++)
+                        Pose(Stand(stage, kind.gameObject, new Vector3((1.75f + i * 1.15f) * Mathf.Max(1f, gap * 0.8f), 0f, z), 120f), "Death", i == 0 ? 0.25f : 0.8f);
+                }
+                SaveStudio(name, new Vector3(0.1f, 0.3f, 0f), rows == 2 ? 6.8f : 9.5f, new Vector2Int(1920, 1080));
             }
-            for (int kind = 0; kind < enemies.Length; kind++)
-            for (int i = 0; i < 2; i++)
-                Pose(Stand(stage, enemies[kind].gameObject, new Vector3(1.75f + i * 1.15f, 0f, kind == 0 ? 0.65f : -0.65f), 120f), "Death", i == 0 ? 0.25f : 0.8f);
-            SaveStudio("enemies", new Vector3(0.1f, 0.3f, 0f), 6.8f, new Vector2Int(1920, 1080));
             Debug.Log("[MK] Capture.Towers 완료");
         }
 
@@ -155,7 +164,7 @@ namespace MiniKingdom.EditorTools
         // 게임과 같은 빛과 카메라 각도에서 지도만 치우고 풀밭 한 장을 깐다.
         static void OpenStudio(out Transform stage)
         {
-            var scene = EditorSceneManager.OpenScene(MeadowSceneBuilder.ScenePath);
+            var scene = EditorSceneManager.OpenScene(SceneBuilder.ScenePath);
             foreach (GameObject root in scene.GetRootGameObjects())
                 if (root.GetComponentInChildren<Renderer>(true) != null) root.SetActive(false);
             stage = new GameObject("Studio").transform;
@@ -217,6 +226,16 @@ namespace MiniKingdom.EditorTools
                     ui.Menu.Open(ui.Runner.Battle.Towers[1]);
                     ui.Save("hud_branch_corner_" + at);
                 }
+                // 금광이 다 선 뒤 카드를 누른 모습. 궁수 값만 남겨 잠긴 카드와 금화가 모자란 카드를 나란히 본다.
+                int gold = TowerCatalog.MaxMines * TowerCatalog.Cost(TowerKind.Mine, Tier.Base) + TowerCatalog.Cost(TowerKind.Archer, Tier.Base);
+                using (var ui = new HudStage(size, gold))
+                {
+                    ui.Build(TowerKind.Mine, new Vec2(-3.4f, 1.7f), Tier.Base);
+                    ui.Build(TowerKind.Mine, new Vec2(-1.2f, 1.7f), Tier.Base);
+                    ui.Build(TowerKind.Mine, new Vec2(0.9f, 1.7f), Tier.Base);
+                    ui.TapCard(TowerKind.Mine);
+                    ui.Save("hud_mine_limit_" + at);
+                }
                 if (size != Sizes[0]) continue;
                 using (var ui = new HudStage(size, gold: 2000))
                 {
@@ -244,7 +263,7 @@ namespace MiniKingdom.EditorTools
 
             public HudStage(Vector2Int size, int gold = 0)
             {
-                EditorSceneManager.OpenScene(MeadowSceneBuilder.ScenePath);
+                EditorSceneManager.OpenScene(SceneBuilder.ScenePath);
                 _size = size;
                 Runner = Object.FindAnyObjectByType<BattleRunner>();
                 _views = Object.FindAnyObjectByType<BattleViews>();
@@ -257,7 +276,7 @@ namespace MiniKingdom.EditorTools
                 _fx.Connect();
                 if (gold > 0)
                 {
-                    BattleConfig slice = MeadowVillage.CreateSlice();
+                    BattleConfig slice = MeadowVillage.CreateBattle();
                     Runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, gold, slice.StartLives));
                 }
                 int layer = _hud.gameObject.layer;
@@ -293,6 +312,12 @@ namespace MiniKingdom.EditorTools
                 Core.Battle battle = Runner.Battle;
                 if (!battle.TryPlace(kind, at, out Tower tower)) throw new InvalidOperationException($"[MK] {at.X}, {at.Y}에 놓을 수 없다: {battle.CheckPlacement(at)}, 금화 {battle.Gold}");
                 foreach (Tier step in StepsTo(tier)) battle.TryUpgrade(tower.Id, tower.Tier, step);
+            }
+
+            public void TapCard(TowerKind kind)
+            {
+                foreach (TowerCard card in Object.FindObjectsByType<TowerCard>())
+                    if (card.Kind == kind) card.OnPointerClick(new PointerEventData(Object.FindAnyObjectByType<EventSystem>()));
             }
 
             /// <summary>미리보기가 이 자리에 오도록 손가락을 둔다.</summary>
@@ -333,7 +358,7 @@ namespace MiniKingdom.EditorTools
             /// <summary>금화를 넉넉히 주고 이 타워들만으로 끝까지 싸운 뒤 결과 화면을 띄운다.</summary>
             public void Finish((TowerKind kind, Vec2 at, Tier tier)[] towers)
             {
-                BattleConfig slice = MeadowVillage.CreateSlice();
+                BattleConfig slice = MeadowVillage.CreateBattle();
                 Runner.Begin(new BattleConfig(slice.Map, slice.Waves, slice.Enemies, 5000, slice.StartLives));
                 foreach (var plan in towers) Build(plan.kind, plan.at, plan.tier);
                 while (!Runner.Finished)
@@ -389,6 +414,7 @@ namespace MiniKingdom.EditorTools
         public static void Final()
         {
             GameSettings.UseKeys("capture.");
+            SaveSlot.UseKeys("capture.");
             try
             {
                 foreach (Vector2Int size in new[] { Sizes[0], Sizes[1], new Vector2Int(2176, 1812), new Vector2Int(1600, 1200) }) Final(size);
@@ -396,6 +422,7 @@ namespace MiniKingdom.EditorTools
             finally
             {
                 GameSettings.UseKeys(GameSettings.DefaultKeys);
+                SaveSlot.UseKeys(SaveSlot.DefaultKeys);
             }
             Debug.Log("[MK] Capture.Final 완료");
         }
@@ -407,6 +434,15 @@ namespace MiniKingdom.EditorTools
             {
                 ui.Flow.Sync(true);
                 ui.Save("final_start" + at);
+                var title = Object.FindAnyObjectByType<StartPanel>();
+                title.ShowContinue(true); // 저장이 있을 때의 시작 화면
+                ui.Save("final_continue" + at);
+                title.ShowContinue(false);
+                ui.Flow.OpenMaps();
+                ui.Flow.Sync(true);
+                ui.Save("final_maps" + at);
+                ui.Flow.Back();
+                ui.Flow.Sync(true);
                 ui.Flow.StartBattle();
                 ui.Flow.Sync(true);
                 ui.Build(TowerKind.Archer, new Vec2(-0.5f, 1.6f), Tier.BranchA);
@@ -426,7 +462,28 @@ namespace MiniKingdom.EditorTools
                 ui.Finish(new[] { (TowerKind.Archer, new Vec2(-0.5f, 1.6f), Tier.FinalA), (TowerKind.Catapult, new Vec2(-2.0f, -1.0f), Tier.FinalB), (TowerKind.Catapult, new Vec2(2.2f, -1.0f), Tier.BranchA) });
                 ui.Save("final_result" + at);
             }
+            // 강과 다리: 타워 다섯 종류가 다 서 있고 적이 다리를 건너는 중
+            using (var ui = new HudStage(size))
+            {
+                ui.Flow.StartBattle(RiverBridge.Id);
+                BattleConfig river = RiverBridge.CreateBattle();
+                ui.Runner.Begin(new BattleConfig(river.Map, river.Waves, river.Enemies, 3000, river.StartLives));
+                ui.Flow.Sync(true);
+                ui.Save("final_river_start" + at);
+                foreach (var plan in RiverTowers()) ui.Build(plan.kind, plan.at, plan.tier);
+                ui.Runner.Battle.StartNextWave();
+                ui.Run(9f);
+                ui.Save("final_river" + at);
+            }
         }
+
+        // 강 지도의 빈 자리에 놓는다. 자리가 바뀌면 Build가 어디서 막혔는지 알려 준다.
+        static (TowerKind kind, Vec2 at, Tier tier)[] RiverTowers() => new[]
+        {
+            (TowerKind.Archer, new Vec2(-1.3f, -1.0f), Tier.BranchA), (TowerKind.Catapult, new Vec2(5.6f, 3.3f), Tier.Base),
+            (TowerKind.Magic, new Vec2(-7.0f, 2.25f), Tier.Base), (TowerKind.Frost, new Vec2(-3.9f, -0.5f), Tier.Base),
+            (TowerKind.Mine, new Vec2(4.3f, -2.9f), Tier.Base),
+        };
 
         // ---- 효과 ----
 
@@ -435,6 +492,7 @@ namespace MiniKingdom.EditorTools
         public static void Fx()
         {
             GameSettings.UseKeys("capture.");
+            SaveSlot.UseKeys("capture.");
             try
             {
                 foreach (Vector2Int size in new[] { Sizes[0], Sizes[2] }) Fx(size);
@@ -442,6 +500,7 @@ namespace MiniKingdom.EditorTools
             finally
             {
                 GameSettings.UseKeys(GameSettings.DefaultKeys);
+                SaveSlot.UseKeys(SaveSlot.DefaultKeys);
             }
             Debug.Log("[MK] Capture.Fx 완료");
         }
@@ -517,6 +576,148 @@ namespace MiniKingdom.EditorTools
             }
         }
 
+        // ---- 새 타워와 적 ----
+
+        /// <summary>
+        /// tower_*.png. 번개와 튀는 줄, 약하고 센 광선, 서리 파동과 얼린 적, 금광의 금화와 현상금, 되살아나는 연기, 왕의 소환,
+        /// 마법 탑, 서리 탑, 금광의 업그레이드 메뉴.
+        /// </summary>
+        [MenuItem("MiniKingdom/Capture New Towers")]
+        public static void NewTowers()
+        {
+            GameSettings.UseKeys("capture.");
+            SaveSlot.UseKeys("capture.");
+            try
+            {
+                NewTowers(Sizes[0]);
+            }
+            finally
+            {
+                GameSettings.UseKeys(GameSettings.DefaultKeys);
+                SaveSlot.UseKeys(SaveSlot.DefaultKeys);
+            }
+            Debug.Log("[MK] Capture.NewTowers 완료");
+        }
+
+        // 이 적들만 나오는 두 웨이브. hp와 speed는 적 체력과 빠르기의 배율이다.
+        static void Waves(HudStage ui, float hp, params (EnemyKind kind, int count, float interval)[] groups) => Waves(ui, hp, 1f, groups);
+
+        static void Waves(HudStage ui, float hp, float speed, params (EnemyKind kind, int count, float interval)[] groups)
+        {
+            var defs = EnemyCatalog.All.ToDictionary(p => p.Key, p =>
+            {
+                EnemyDef d = p.Value;
+                return new EnemyDef(d.Kind, d.Hp * hp, d.Speed * speed, d.Reward, d.LeakDamage, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
+            });
+            var wave = new WaveDef(groups.Select(g => new SpawnGroup(g.kind, g.count, g.interval, 0f)).ToArray());
+            ui.Runner.Begin(new BattleConfig(MeadowVillage.Map, new[] { wave, wave }, defs, 9000, 999));
+        }
+
+        static void NewTowers(Vector2Int size)
+        {
+            string at = $"_{size.x}x{size.y}";
+            using (var ui = new HudStage(size))
+            {
+                Waves(ui, 6f, (EnemyKind.Minion, 14, 0.35f));
+                ui.Build(TowerKind.Magic, new Vec2(-1.2f, 1.7f), Tier.FinalA);
+                ui.Runner.Battle.StartNextWave();
+                int magic = ui.Runner.Battle.Towers[0].Id;
+                ui.Run(6f);
+                ui.RunUntil(e => e.Type == BattleEventType.TowerFired && e.Id == magic);
+                ui.Run(0.12f);
+                ui.Save("tower_bolt" + at);
+                ui.RunUntil(e => e.Type == BattleEventType.ChainJumped);
+                ui.Run(0.04f);
+                ui.Save("tower_chain" + at);
+            }
+            using (var ui = new HudStage(size))
+            {
+                // 적이 사거리 가운데쯤에 올 때 탑을 세우고, 아주 느리게 걷게 해 센 광선도 같은 거리에서 찍는다.
+                var spot = new Vec2(0.9f, 1.7f);
+                float reach = TowerCatalog.Stats(TowerKind.Magic, Tier.FinalB).Range * 0.6f;
+                Waves(ui, 400f, 0.12f, (EnemyKind.Shield, 1, 1f));
+                ui.Runner.Battle.StartNextWave();
+                for (int i = 0; i < 60 * 400; i++)
+                {
+                    IReadOnlyList<Enemy> enemies = ui.Runner.Battle.Enemies;
+                    if (enemies.Count > 0 && Vec2.Distance(spot, MeadowVillage.Map.Path.PointAt(enemies[0].Distance)) <= reach) break;
+                    ui.Runner.Step(BattleClock.Step); // 화면은 찍을 때만 맞춘다
+                }
+                ui.Build(TowerKind.Magic, spot, Tier.FinalB);
+                Tower beam = ui.Runner.Battle.Towers[0];
+                ui.RunUntil(e => e.Type == BattleEventType.BeamTick);
+                ui.Run(0.8f); // 세우는 효과와 웨이브 팻말이 지나가도록. 배율은 아직 낮다
+                Debug.Log($"[MK] 약한 광선 배율 {beam.BeamPower:0.00}/{beam.Stats.BeamMax}");
+                ui.Save("tower_beam_low" + at);
+                for (int i = 0; i < 60 * 30 && beam.BeamPower < beam.Stats.BeamMax * 0.98f; i++) ui.Run(BattleClock.Step);
+                ui.Save("tower_beam_high" + at);
+            }
+            using (var ui = new HudStage(size))
+            {
+                Waves(ui, 30f, (EnemyKind.Minion, 16, 0.3f), (EnemyKind.Rogue, 6, 0.6f));
+                ui.Build(TowerKind.Frost, new Vec2(2.2f, -1.0f), Tier.FinalA);
+                ui.Build(TowerKind.Frost, new Vec2(-2.0f, -1.0f), Tier.FinalB);
+                ui.Runner.Battle.StartNextWave();
+                ui.Run(5f);
+                ui.RunUntil(e => e.Type == BattleEventType.FrostPulse);
+                ui.Run(0.15f);
+                ui.Save("tower_frost_pulse" + at);
+                ui.RunUntil(e => e.Type == BattleEventType.Frozen);
+                ui.Run(0.2f);
+                ui.Save("tower_frozen" + at);
+            }
+            using (var ui = new HudStage(size))
+            {
+                Waves(ui, 1f, (EnemyKind.Minion, 10, 0.5f));
+                ui.Build(TowerKind.Mine, new Vec2(-3.4f, 1.7f), Tier.FinalB);
+                ui.Build(TowerKind.Archer, new Vec2(-1.2f, 1.7f), Tier.FinalA);
+                ui.Runner.Battle.StartNextWave();
+                ui.RunUntil(e => e.Type == BattleEventType.BountyPaid);
+                ui.Run(0.15f);
+                ui.Save("tower_bounty" + at);
+                ui.RunUntil(e => e.Type == BattleEventType.MinePaid);
+                ui.Run(0.15f);
+                ui.Save("tower_mine_coins" + at);
+            }
+            using (var ui = new HudStage(size))
+            {
+                Waves(ui, 1f, (EnemyKind.Mage, 2, 1.5f), (EnemyKind.Minion, 12, 0.4f));
+                ui.Build(TowerKind.Archer, new Vec2(-0.5f, 1.6f), Tier.Reinforced);
+                ui.Runner.Battle.StartNextWave();
+                ui.RunUntil(e => e.Type == BattleEventType.EnemyRevived);
+                ui.Run(0.08f);
+                ui.Save("tower_revive1" + at);
+                ui.Run(0.3f);
+                ui.Save("tower_revive2" + at);
+            }
+            using (var ui = new HudStage(size))
+            {
+                Waves(ui, 0.15f, (EnemyKind.King, 1, 1f));
+                ui.Build(TowerKind.Archer, new Vec2(-0.5f, 1.6f), Tier.FinalA);
+                ui.Runner.Battle.StartNextWave();
+                ui.Run(2.5f);
+                ui.Save("tower_king" + at);
+                ui.RunUntil(e => e.Type == BattleEventType.KingSummoned);
+                ui.Run(0.1f);
+                ui.Save("tower_king_summon1" + at);
+                ui.Run(0.5f);
+                ui.Save("tower_king_summon2" + at);
+            }
+            using (var ui = new HudStage(size, gold: 9000))
+            {
+                ui.Build(TowerKind.Magic, new Vec2(-0.5f, 1.6f), Tier.Reinforced);
+                ui.Build(TowerKind.Frost, new Vec2(2.2f, -1.0f), Tier.BranchA);
+                ui.Build(TowerKind.Mine, new Vec2(-3.4f, 1.7f), Tier.BranchB);
+                ui.Build(TowerKind.Mine, new Vec2(-5.6f, 0.2f), Tier.Base);
+                string[] names = { "magic", "frost", "mine_bounty", "mine" };
+                for (int i = 0; i < names.Length; i++)
+                {
+                    ui.Menu.Open(ui.Runner.Battle.Towers[i]);
+                    ui.Save($"tower_menu_{names[i]}{at}");
+                }
+            }
+        }
+
         // ---- 부하 시험 ----
 
         /// <summary>stress_*.png. 부하 시험의 전투와 마지막 표. 표의 숫자는 모양을 보려고 지어낸 것이다.</summary>
@@ -524,6 +725,7 @@ namespace MiniKingdom.EditorTools
         public static void Stress()
         {
             GameSettings.UseKeys("capture.");
+            SaveSlot.UseKeys("capture.");
             try
             {
                 foreach (Vector2Int size in new[] { Sizes[0], Sizes[1], new Vector2Int(1920, 1200), new Vector2Int(2176, 1812) })
@@ -563,6 +765,7 @@ namespace MiniKingdom.EditorTools
             finally
             {
                 GameSettings.UseKeys(GameSettings.DefaultKeys);
+                SaveSlot.UseKeys(SaveSlot.DefaultKeys);
             }
             Debug.Log("[MK] Capture.Stress 완료");
         }
@@ -574,6 +777,7 @@ namespace MiniKingdom.EditorTools
         public static void Screens()
         {
             GameSettings.UseKeys("capture."); // 저장된 설정과 상관없이 늘 같은 그림
+            SaveSlot.UseKeys("capture.");
             try
             {
                 foreach (Vector2Int size in Sizes) Screens(size);
@@ -581,6 +785,7 @@ namespace MiniKingdom.EditorTools
             finally
             {
                 GameSettings.UseKeys(GameSettings.DefaultKeys);
+                SaveSlot.UseKeys(SaveSlot.DefaultKeys);
             }
             Debug.Log("[MK] Capture.Screens 완료");
         }
@@ -591,6 +796,7 @@ namespace MiniKingdom.EditorTools
         {
             int level = QualitySettings.GetQualityLevel();
             GameSettings.UseKeys("capture.low.");
+            SaveSlot.UseKeys("capture.low.");
             try
             {
                 GameSettings.HighQuality = false;
@@ -608,6 +814,7 @@ namespace MiniKingdom.EditorTools
             {
                 GameSettings.DeleteAll();
                 GameSettings.UseKeys(GameSettings.DefaultKeys);
+                SaveSlot.UseKeys(SaveSlot.DefaultKeys);
                 QualitySettings.SetQualityLevel(level, true);
             }
             Debug.Log("[MK] Capture.LowQuality 완료");
@@ -654,7 +861,7 @@ namespace MiniKingdom.EditorTools
 
         // ---- 카드에 쓰는 타워 그림 ----
 
-        /// <summary>타워 12개를 배경 없이 찍어 UI 그림으로 저장한다. UiBuilder.Build보다 먼저 한 번 실행한다.</summary>
+        /// <summary>타워 30개를 배경 없이 찍어 UI 그림으로 저장한다. UiBuilder.Build보다 먼저 한 번 실행한다.</summary>
         [MenuItem("MiniKingdom/Capture Portraits")]
         public static void Portraits()
         {
@@ -718,7 +925,7 @@ namespace MiniKingdom.EditorTools
             Object.DestroyImmediate(castle.gameObject);
 
             // 장면에 있는 동굴 문을 그대로 쓰고 앞에 적을 세운다.
-            GameObject entrance = stage.gameObject.scene.GetRootGameObjects().Single(root => root.name == "Entrance");
+            GameObject entrance = stage.gameObject.scene.GetRootGameObjects().Single(root => root.name == "Board " + MeadowVillage.Id).transform.Find("Entrance").gameObject;
             Transform gate = Group(stage, "Gate");
             GameObject copy = Object.Instantiate(entrance, gate);
             copy.SetActive(true);
@@ -731,6 +938,28 @@ namespace MiniKingdom.EditorTools
 
             AssetDatabase.Refresh();
             Debug.Log("[MK] Capture.Illustrations 완료");
+        }
+
+        /// <summary>
+        /// 지도 고르기 카드의 그림. 장면을 새로 굽고(UI 없이) 판마다 전투 카메라로 찍는다. UiBuilder.Build보다 먼저 한 번 실행한다.
+        /// </summary>
+        [MenuItem("MiniKingdom/Capture Map Pictures")]
+        public static void MapPictures()
+        {
+            SceneBuilder.Build();
+            var boards = Object.FindAnyObjectByType<BoardSet>();
+            Directory.CreateDirectory(UiArt.PortraitDir);
+            var size = new Vector2Int(976, 752); // 카드 그림 칸 488×376의 두 배
+            foreach (MapInfo map in MapCatalog.All)
+            {
+                boards.Show(map.Id);
+                Camera.main.GetComponent<BattleCamera>().Fit((float)size.x / size.y);
+                Render("map_" + map.Id, size);
+                File.Copy($"{ShotDir}/map_{map.Id}.png", $"{UiArt.PortraitDir}/Map_{map.Id}.png", true);
+            }
+            boards.Show(MapCatalog.All[0].Id);
+            AssetDatabase.Refresh();
+            Debug.Log("[MK] Capture.MapPictures 완료");
         }
 
         /// <summary>앱 아이콘: 잔디 타일 위에 선 파란 성</summary>

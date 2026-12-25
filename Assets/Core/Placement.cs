@@ -2,9 +2,9 @@ using System.Collections.Generic;
 
 namespace MiniKingdom.Core
 {
-    public enum PlacementResult { Ok, OutOfBounds, OnPath, Blocked, OverlapsTower }
+    public enum PlacementResult { Ok, OutOfBounds, OnPath, Blocked, OverlapsTower, MineLimit, InWater }
 
-    /// <summary>타워 배치 규칙. 검사 순서는 enum 순서와 같다. 딱 맞닿는 것은 허용한다.</summary>
+    /// <summary>타워 배치 규칙. 검사 순서는 enum 순서와 같고, 나중에 더한 InWater만 OnPath와 Blocked 사이에서 본다. 딱 맞닿는 것은 허용한다.</summary>
     public static class Placement
     {
         const float Epsilon = 1e-4f;
@@ -17,6 +17,9 @@ namespace MiniKingdom.Core
 
             if (map.Path.DistanceTo(pos) < map.PathHalfWidth + radius - Epsilon)
                 return PlacementResult.OnPath;
+
+            foreach (var w in map.Water)
+                if (Overlaps(pos, radius, w)) return PlacementResult.InWater;
 
             if (map.Obstacles != null)
             {

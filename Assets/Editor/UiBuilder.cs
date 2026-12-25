@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace MiniKingdom.EditorTools
 {
-    /// <summary>초원 마을 장면에 HUD, 타워 카드, 타워 메뉴, 배치 미리보기를 붙인다. 있으면 지우고 다시 만든다.</summary>
+    /// <summary>전투 장면에 HUD, 타워 카드, 타워 메뉴, 배치 미리보기를 붙인다. 있으면 지우고 다시 만든다.</summary>
     public static partial class UiBuilder
     {
         public const string RootName = "UI";
@@ -39,7 +39,7 @@ namespace MiniKingdom.EditorTools
         public static void Build()
         {
             var scene = EditorSceneManager.GetActiveScene();
-            if (scene.path != MeadowSceneBuilder.ScenePath) scene = EditorSceneManager.OpenScene(MeadowSceneBuilder.ScenePath);
+            if (scene.path != SceneBuilder.ScenePath) scene = EditorSceneManager.OpenScene(SceneBuilder.ScenePath);
             foreach (GameObject root in scene.GetRootGameObjects())
                 if (root.name == RootName || root.name == PlacementName || root.name == EventsName) Object.DestroyImmediate(root);
 
@@ -52,7 +52,7 @@ namespace MiniKingdom.EditorTools
             BuildWorld(out PlacementController placement, out GameObject[] ghosts, out RangeRing placementRing, out RangeRing menuRing);
             BuildCanvas(placement, ghosts, placementRing, menuRing);
 
-            EditorSceneManager.SaveScene(scene, MeadowSceneBuilder.ScenePath);
+            EditorSceneManager.SaveScene(scene, SceneBuilder.ScenePath);
             AssetDatabase.SaveAssets();
             Debug.Log("[MK] UiBuilder.Build 완료");
         }
@@ -66,7 +66,7 @@ namespace MiniKingdom.EditorTools
             ArtImport.Transparent(ArtImport.EnsureMaterial("RangeRing", "Universal Render Pipeline/Particles/Unlit"), 2600);
             placementRing = Ring(root.transform, "Placement Range");
             menuRing = Ring(root.transform, "Selected Range");
-            ghosts = new[] { Ghost(root.transform, "Archer_Base"), Ghost(root.transform, "Catapult_Base") };
+            ghosts = TowerCatalog.Kinds.Select(kind => Ghost(root.transform, $"{kind}_Base")).ToArray(); // TowerKind 순서
         }
 
         static RangeRing Ring(Transform parent, string name)
@@ -151,15 +151,25 @@ namespace MiniKingdom.EditorTools
             Image speedIcon = Picture(speed.transform, "Icon", UiArt.SpeedOne(), Centre, new Vector2(0f, 20f), 52f);
             TMP_Text speedText = Label(speed.transform, "Text", "", 32f, Cream, TextAlignmentOptions.Center, Centre, new Vector2(0f, -24f), new Vector2(100f, 40f), middle: true);
 
-            // 가운데 아래: 타워 카드. 이 위로는 길이 지나가 지을 자리가 없으므로, 카드로 되돌려 취소해도 잃는 자리가 없다.
-            RectTransform tray = Wood(safe, "Card Tray", Bottom, new Vector2(0f, 12f), new Vector2(560f, 182f), 28, 91, 12);
-            Card(tray, TowerKind.Archer, 20f, runner, placement, hud);
-            Card(tray, TowerKind.Catapult, 286f, runner, placement, hud);
+            // 아래: 타워 카드 5장을 한 줄로. 카드 판 위로는 길이 지나가 지을 자리가 없으므로, 카드로 되돌려 취소해도 잃는 자리가 없다.
+            // 판은 금화 쪽(왼쪽 아래 손가락 자리)과 다음 웨이브 버튼 사이에 들어가도록 조금 왼쪽에 둔다.
+            RectTransform tray = Wood(safe, "Card Tray", Bottom, new Vector2(CardTrayX, 10f), new Vector2(CardPitch * 5f + 20f, 138f), 26, 69, 12);
+            for (int i = 0; i < TowerCatalog.Kinds.Count; i++)
+                Card(tray, TowerCatalog.Kinds[i], 14f + i * CardPitch, runner, placement, hud);
 
-            RectTransform hint = Paper(safe, "Drag Hint", Bottom, new Vector2(-462f, 44f), new Vector2(332f, 116f));
+            // 끌어 놓는 법 쪽지는 카드 바로 위에 떠 있다가 첫 타워를 지으면 사라진다.
+            RectTransform hint = Paper(safe, "Drag Hint", Bottom, new Vector2(CardTrayX, 162f), new Vector2(332f, 116f));
             Picture(hint, "Icon", UiArt.DragUp(), new Vector2(0f, .5f), new Vector2(48f, 0f), 62f);
             Label(hint, "Top", Strings.DragHintTop, 34f, PaperInk, TextAlignmentOptions.Left, Centre, new Vector2(42f, 22f), new Vector2(236f, 44f), outlined: false, middle: true);
             Label(hint, "Bottom", Strings.DragHintBottom, 34f, PaperInk, TextAlignmentOptions.Left, Centre, new Vector2(42f, -22f), new Vector2(236f, 44f), outlined: false, middle: true);
+
+            // 금광이 다 섰다는 쪽지는 끌기 안내가 뜨는 자리에 잠깐 뜬다.
+            RectTransform limit = Paper(safe, "Limit Note", Bottom, new Vector2(CardTrayX, 162f), new Vector2(430f, 78f));
+            Picture(limit, "Cross", UiArt.Cross(), new Vector2(0f, .5f), new Vector2(44f, 0f), 52f);
+            TMP_Text limitText = Label(limit, "Text", Strings.Problem(PlacementResult.MineLimit), 36f, PaperInk, TextAlignmentOptions.Left, new Vector2(0f, .5f), new Vector2(82f, 0f), new Vector2(332f, 60f), outlined: false);
+            limit.sizeDelta = new Vector2(112f + limitText.preferredWidth, limit.sizeDelta.y); // 배치 쪽지와 같은 여백
+            foreach (Graphic graphic in limit.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
+            limit.gameObject.SetActive(false);
 
             // 오른쪽 아래: 시작과 다음 웨이브
             UiButton next = Button(safe, "Next Wave", BottomRight, new Vector2(-28f, 22f), new Vector2(340f, 150f), null, Vector4.zero);
@@ -193,20 +203,25 @@ namespace MiniKingdom.EditorTools
                 ("_speed", speed), ("_speedText", speedText), ("_speedIcon", speedIcon), ("_speedOne", UiArt.SpeedOne()), ("_speedTwo", UiArt.SpeedTwo()),
                 ("_pause", pause),
                 ("_next", next), ("_startFace", startFace.gameObject), ("_countdownFace", countdownFace.gameObject), ("_startPulse", startFace), ("_glow", glow),
-                ("_seconds", seconds), ("_bonus", bonus), ("_hint", hint.gameObject));
+                ("_seconds", seconds), ("_bonus", bonus), ("_hint", hint.gameObject), ("_limitNote", limit));
             foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = UiLayer;
             hud.Refresh(0f);
         }
 
+        const float CardTrayX = -88f, CardPitch = 144f;
+
+        // 그림과 값만 있는 작은 카드. 누르는 영역은 위아래로 넓혀 48dp(144)를 채우고, 옆 카드와는 겹치지 않는다.
         static void Card(RectTransform tray, TowerKind kind, float x, BattleRunner runner, PlacementController placement, Hud hud)
         {
-            UiButton button = Button(tray, kind + " Card", Vector2.zero, new Vector2(x, 18f), new Vector2(254f, 146f), null, Vector4.zero);
+            var size = new Vector2(CardPitch - 8f, 118f);
+            UiButton button = Button(tray, kind + " Card", Vector2.zero, new Vector2(x, 10f), size, null, new Vector4(4f, 20f, 4f, 6f));
             PaperSkin(button.transform);
-            Picture(button.transform, "Picture", Portrait(kind, Tier.Base), new Vector2(0f, .5f), new Vector2(66f, 10f), 152f);
-            Label(button.transform, "Name", Strings.TowerName(kind, Tier.Base), 40f, PaperInk, TextAlignmentOptions.Center, Centre, new Vector2(62f, 30f), new Vector2(124f, 52f), outlined: false, middle: true);
-            Picture(button.transform, "Coin", _coin, Centre, new Vector2(24f, -28f), 46f);
-            TMP_Text price = Label(button.transform, "Price", Strings.Number(TowerCatalog.Cost(kind, Tier.Base)), 42f, new Color(1f, .87f, .42f), TextAlignmentOptions.Left, Centre, new Vector2(88f, -28f), new Vector2(74f, 52f), middle: true);
-            PrefabBuilder.Assign(button.gameObject.AddComponent<TowerCard>(), ("_kind", kind), ("_runner", runner), ("_placement", placement), ("_hud", hud), ("_button", button), ("_price", price));
+            Picture(button.transform, "Picture", Portrait(kind, Tier.Base), Centre, new Vector2(0f, 16f), 100f);
+            Picture(button.transform, "Coin", _coin, Centre, new Vector2(-26f, -36f), 36f);
+            TMP_Text price = Label(button.transform, "Price", Strings.Number(TowerCatalog.Cost(kind, Tier.Base)), 36f, new Color(1f, .87f, .42f), TextAlignmentOptions.Left, Centre, new Vector2(22f, -36f), new Vector2(64f, 44f), middle: true);
+            Image badge = Picture(button.transform, "Lock", UiArt.Lock(), new Vector2(1f, 1f), new Vector2(-26f, -26f), 52f);
+            badge.gameObject.SetActive(false);
+            PrefabBuilder.Assign(button.gameObject.AddComponent<TowerCard>(), ("_kind", kind), ("_runner", runner), ("_placement", placement), ("_hud", hud), ("_button", button), ("_price", price), ("_lock", badge));
         }
 
         // ---- 타워 메뉴 ----
@@ -242,7 +257,7 @@ namespace MiniKingdom.EditorTools
                 ("_root", (RectTransform)root.transform), ("_safeArea", safe), ("_panel", panel), ("_title", title), ("_pips", pips),
                 ("_single", single), ("_branchA", branchA), ("_branchB", branchB), ("_priority", priority), ("_priorityText", priorityText),
                 ("_priorityIcon", priorityIcon), ("_priorityIcons", icons), ("_sell", sell), ("_refund", refund),
-                ("_portraits", new[] { TowerKind.Archer, TowerKind.Catapult }.SelectMany(k => Enum.GetValues(typeof(Tier)).Cast<Tier>().Select(t => Portrait(k, t))).ToArray()));
+                ("_portraits", TowerCatalog.Kinds.SelectMany(k => Enum.GetValues(typeof(Tier)).Cast<Tier>().Select(t => Portrait(k, t))).ToArray()));
             panel.gameObject.SetActive(false);
         }
 
@@ -284,7 +299,9 @@ namespace MiniKingdom.EditorTools
 
             UpgradeOption option = button.gameObject.AddComponent<UpgradeOption>();
             PrefabBuilder.Assign(option, ("_button", button), ("_picture", picture), ("_name", title), ("_line", line), ("_priceTag", tag.gameObject), ("_price", price),
-                ("_maxBadge", badge.gameObject), ("_stats", stats.gameObject), ("_damageNow", damage.now), ("_damageNext", damage.next), ("_rangeNow", range.now), ("_rangeNext", range.next),
+                ("_maxBadge", badge.gameObject), ("_stats", stats.gameObject),
+                ("_damageRow", damage.row.gameObject), ("_damageLabel", damage.label), ("_damageNow", damage.now), ("_damageNext", damage.next),
+                ("_rangeRow", range.row.gameObject), ("_rangeLabel", range.label), ("_rangeNow", range.now), ("_rangeNext", range.next),
                 ("_extra", extra.row.gameObject), ("_extraLabel", extra.label), ("_extraNow", extra.now), ("_extraNext", extra.next), ("_lines", new[] { title.rectTransform, line.rectTransform, damage.row, range.row }));
             return option;
         }
@@ -292,11 +309,24 @@ namespace MiniKingdom.EditorTools
         static (RectTransform row, TMP_Text label, TMP_Text now, TMP_Text next) StatRow(RectTransform parent, string name, string label, float y)
         {
             RectTransform row = Area(parent, name, TopLeft, TopLeft, new Vector2(0f, y), new Vector2(336f, 42f));
-            TMP_Text text = Label(row, "Label", label, 32f, PaperInkSoft, TextAlignmentOptions.Left, TopLeft, Vector2.zero, new Vector2(110f, 42f), outlined: false);
+            TMP_Text text = Label(row, "Label", label, 32f, PaperInkSoft, TextAlignmentOptions.Left, TopLeft, Vector2.zero, new Vector2(112f, 42f), outlined: false);
+            // "웨이브 금화"처럼 긴 이름은 글자를 줄여 한 줄에 넣는다.
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 20f;
+            text.fontSizeMax = 32f;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
             TMP_Text now = Label(row, "Now", "", 36f, PaperInk, TextAlignmentOptions.Right, TopLeft, new Vector2(112f, 0f), new Vector2(72f, 42f), outlined: false);
             Image arrow = Picture(row, "Arrow", UiArt.ImportSprite(KenneyRpg + "arrowBrown_right.png", Vector4.zero, false), TopLeft, new Vector2(212f, -21f), 28f);
             arrow.preserveAspect = true;
             TMP_Text next = Label(row, "Next", "", 36f, new Color(.18f, .45f, .05f), TextAlignmentOptions.Left, TopLeft, new Vector2(240f, 0f), new Vector2(90f, 42f), outlined: false);
+            // "0.8초"처럼 단위가 붙은 값도 칸 안에 넣는다.
+            foreach (TMP_Text value in new[] { now, next })
+            {
+                value.enableAutoSizing = true;
+                value.fontSizeMin = 24f;
+                value.fontSizeMax = 36f;
+                value.textWrappingMode = TextWrappingModes.NoWrap;
+            }
             return (row, text, now, next);
         }
 

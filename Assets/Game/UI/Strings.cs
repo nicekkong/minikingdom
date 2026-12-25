@@ -7,10 +7,14 @@ namespace MiniKingdom.Game
     {
         /// <summary>게임 이름(가제). 시작 화면의 제목은 UiBuilder.Build가 이 글로 만든다.</summary>
         public const string Title = "미니어처 왕국";
-        public const string MapName = "초원 마을";
         /// <summary>시작 화면 오른쪽 아래의 만든 사람 표시.</summary>
         public const string Byline = "by nicekkong@gmail.com";
+        /// <summary>시작 화면 제목 아래 리본의 한마디.</summary>
+        public const string Tagline = "왕국을 지켜라";
         public const string Start = "시작";
+        public const string Continue = "이어 하기";
+        public const string ChooseMap = "지도 고르기";
+        public const string Back = "돌아가기";
         public const string StartWave = "웨이브 시작";
 
         public const string Paused = "일시정지";
@@ -34,13 +38,21 @@ namespace MiniKingdom.Game
         public const string Quit = "끝내기";
 
         public const string Won = "승리!";
-        public const string WonLine = "초원 마을을 지켜 냈어요";
         public const string WonPerfectly = "한 마리도 놓치지 않았어요!";
         public const string Lost = "성이 무너졌어요";
         public const string WaveReached = "도달한 웨이브";
         public const string WavesHeld = "막아 낸 웨이브";
         public const string Kills = "쓰러뜨린 적";
         public const string LivesLeft = "남은 목숨";
+
+        /// <summary>이긴 지도의 이름을 넣은 한마디. 이름 끝 글자에 받침이 있으면 '을', 없으면 '를'을 붙인다.</summary>
+        public static string WonLine(string mapId)
+        {
+            string name = MapName(mapId);
+            char last = name[name.Length - 1];
+            bool batchim = last >= '가' && last <= '힣' && (last - '가') % 28 != 0;
+            return name + (batchim ? "을" : "를") + " 지켜 냈어요";
+        }
 
         /// <summary>waves: 이기려면 더 막아야 했던 웨이브 수(진 웨이브 포함).</summary>
         public static string LostLine(int waves) => waves <= 1 ? "마지막 웨이브였어요. 한 번만 더!" : $"웨이브 {waves}개만 더 막으면 이겨요!";
@@ -60,6 +72,12 @@ namespace MiniKingdom.Game
         public const string Range = "사거리";
         public const string Arrows = "화살 수";
         public const string Burn = "불 피해";
+        public const string Chain = "튀는 수";
+        public const string Slow = "감속";
+        public const string Freeze = "얼림";
+        public const string Vulnerable = "추가 피해";
+        public const string Income = "웨이브 금화";
+        public const string Bounty = "현상금";
         public const string ReleaseToCancel = "놓으면 취소돼요";
 
         public const string LastWave = "마지막 웨이브!";
@@ -72,10 +90,16 @@ namespace MiniKingdom.Game
         public static string Speed(int speed) => $"{speed}배";
         public static string Number(int value) => value.ToString();
         public static string Stat(float value) => value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+        /// <summary>0~1의 비율을 "35%"처럼.</summary>
+        public static string Ratio(float value) => $"{Percent(value)}%";
+        public static string SecondsStat(float value) => $"{Stat(value)}초";
 
         // Tier enum 순서: Base, Reinforced, BranchA, BranchB, FinalA, FinalB
         static readonly string[] ArcherNames = { "궁수", "강화 궁수", "속사 궁수", "저격 궁수", "폭풍 궁수", "매의 눈" };
         static readonly string[] CatapultNames = { "투석기", "강화 투석기", "거석 투석기", "화염 투석기", "거인 투석기", "용불 투석기" };
+        static readonly string[] MagicNames = { "마법 탑", "강화 마법 탑", "연쇄 번개", "파멸 광선", "천둥 폭풍", "별빛 파멸" };
+        static readonly string[] FrostNames = { "서리 탑", "강화 서리 탑", "빙결 탑", "한파 탑", "만년설 탑", "혹한 탑" };
+        static readonly string[] MineNames = { "금광", "강화 금광", "깊은 갱도", "현상금 금광", "황금 광맥", "현상금 길드" };
 
         static readonly string[] ArcherLines =
         {
@@ -88,9 +112,37 @@ namespace MiniKingdom.Game
             "떨어진 곳에 불이 남는다", "넓게 치고 오래 멈춘다", "더 뜨겁게 오래 태운다",
         };
 
-        public static string TowerName(TowerKind kind, Tier tier) => (kind == TowerKind.Archer ? ArcherNames : CatapultNames)[(int)tier];
+        static readonly string[] MagicLines =
+        {
+            "방패를 꿰뚫는 번개", "더 세게, 더 멀리 쏜다", "번개가 적에게 튄다",
+            "오래 쏠수록 강해진다", "번개가 더 멀리 튄다", "무엇이든 녹이는 광선",
+        };
+        static readonly string[] FrostLines =
+        {
+            "주위의 적을 늦춘다", "더 넓게, 더 느리게", "가끔 꽁꽁 얼린다",
+            "느린 적이 더 아프다", "더 자주, 오래 얼린다", "느린 적이 훨씬 아프다",
+        };
+        static readonly string[] MineLines =
+        {
+            "웨이브마다 금화를 캔다", "금화를 더 캔다", "금화를 훨씬 많이 캔다",
+            "근처 적이 금화를 더 준다", "금화가 쏟아진다", "현상금이 두 배가 된다",
+        };
 
-        public static string TowerLine(TowerKind kind, Tier tier) => (kind == TowerKind.Archer ? ArcherLines : CatapultLines)[(int)tier];
+        public static string TowerName(TowerKind kind, Tier tier) => Pick(kind, ArcherNames, CatapultNames, MagicNames, FrostNames, MineNames)[(int)tier];
+
+        public static string TowerLine(TowerKind kind, Tier tier) => Pick(kind, ArcherLines, CatapultLines, MagicLines, FrostLines, MineLines)[(int)tier];
+
+        static string[] Pick(TowerKind kind, string[] archer, string[] catapult, string[] magic, string[] frost, string[] mine)
+        {
+            switch (kind)
+            {
+                case TowerKind.Archer: return archer;
+                case TowerKind.Catapult: return catapult;
+                case TowerKind.Magic: return magic;
+                case TowerKind.Frost: return frost;
+                default: return mine;
+            }
+        }
 
         public static string PriorityName(TargetPriority priority)
         {
@@ -102,6 +154,28 @@ namespace MiniKingdom.Game
             }
         }
 
+        /// <summary>지도 id에 맞는 화면 이름. 모르는 id는 그대로 돌려준다.</summary>
+        public static string MapName(string id)
+        {
+            switch (id)
+            {
+                case MeadowVillage.Id: return "초원 마을";
+                case RiverBridge.Id: return "강과 다리";
+                default: return id;
+            }
+        }
+
+        /// <summary>지도 고르기 카드의 한 줄 설명.</summary>
+        public static string MapLine(string id)
+        {
+            switch (id)
+            {
+                case MeadowVillage.Id: return "굽이진 길을 따라 성을 지켜요";
+                case RiverBridge.Id: return "다리 두 곳을 건너는 적을 막아요";
+                default: return "";
+            }
+        }
+
         public static string Problem(PlacementResult result)
         {
             switch (result)
@@ -109,6 +183,8 @@ namespace MiniKingdom.Game
                 case PlacementResult.OutOfBounds: return "판을 벗어났어요";
                 case PlacementResult.OnPath: return "길 위예요";
                 case PlacementResult.Blocked: return "자리가 막혔어요";
+                case PlacementResult.InWater: return "물 위예요";
+                case PlacementResult.MineLimit: return "금광은 3개까지예요";
                 default: return "타워와 겹쳐요";
             }
         }

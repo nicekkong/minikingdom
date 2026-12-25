@@ -23,7 +23,7 @@ namespace MiniKingdom.EditorTools
         [MenuItem("MiniKingdom/Build Everything")]
         public static void BuildAll()
         {
-            MeadowSceneBuilder.Build();
+            SceneBuilder.Build();
             UiBuilder.Build();
             Build();
             Debug.Log("[MK] FxBuilder.BuildAll 완료");
@@ -36,7 +36,7 @@ namespace MiniKingdom.EditorTools
             BuildRewardPopup();
 
             var scene = EditorSceneManager.GetActiveScene();
-            if (scene.path != MeadowSceneBuilder.ScenePath) scene = EditorSceneManager.OpenScene(MeadowSceneBuilder.ScenePath);
+            if (scene.path != SceneBuilder.ScenePath) scene = EditorSceneManager.OpenScene(SceneBuilder.ScenePath);
             foreach (GameObject old in scene.GetRootGameObjects())
                 if (old.name == RootName) Object.DestroyImmediate(old);
 
@@ -51,9 +51,10 @@ namespace MiniKingdom.EditorTools
                 ("_camera", Camera.main.GetComponent<BattleCamera>()), ("_sound", sound), ("_rewards", rewards),
                 ("_sign", Object.FindAnyObjectByType<WaveSign>(FindObjectsInactive.Include)), ("_flash", Object.FindAnyObjectByType<LeakFlash>(FindObjectsInactive.Include)),
                 ("_dust", Dust(root.transform)), ("_rings", Rings(root.transform)), ("_debris", Pieces(root.transform, "Debris", 2.2f, 120)),
-                ("_shards", Pieces(root.transform, "Shards", 0.9f, 90)), ("_sparks", Sparks(root.transform)));
+                ("_shards", Pieces(root.transform, "Shards", 0.9f, 140)), ("_sparks", Sparks(root.transform)),
+                ("_zaps", SceneBuilder.Glow(root.transform, "Zaps")));
 
-            EditorSceneManager.SaveScene(scene, MeadowSceneBuilder.ScenePath);
+            EditorSceneManager.SaveScene(scene, SceneBuilder.ScenePath);
             AssetDatabase.SaveAssets();
             Debug.Log("[MK] FxBuilder.Build 완료");
         }
@@ -91,7 +92,8 @@ namespace MiniKingdom.EditorTools
                 : AudioFiles(SfxDir).Where(p => Path.GetFileName(p).StartsWith(sfx + "_", StringComparison.Ordinal)).Select(Clip).ToArray(),
             Volume = Volume(sfx),
             // 자주 나는 소리만 조금씩 다르게 낸다.
-            PitchSpread = sfx == Sfx.ArrowFire || sfx == Sfx.ArrowHit ? 0.08f : sfx == Sfx.CatapultFire || sfx == Sfx.FireBurn ? 0.05f : 0f,
+            PitchSpread = sfx == Sfx.ArrowFire || sfx == Sfx.ArrowHit ? 0.08f
+                : sfx == Sfx.CatapultFire || sfx == Sfx.FireBurn || sfx == Sfx.MagicFire || sfx == Sfx.MagicHit ? 0.05f : 0f,
         };
 
         // 파일은 낼 수 있는 만큼 크게 만들어 두었다. tools/audio/bake.py가 적어 준 크기에서 아래 목표(dB)까지 낮춘 배율이다.
@@ -114,6 +116,16 @@ namespace MiniKingdom.EditorTools
                 case Sfx.WaveStart: return 0.58f;    // -18
                 case Sfx.Leak: return 0.92f;         // -16
                 case Sfx.Win: return 0.80f;
+                case Sfx.MagicFire: return 0.16f;    // -31
+                case Sfx.MagicHit: return 0.15f;     // -30
+                case Sfx.ChainZap: return 0.26f;     // -30
+                case Sfx.BeamLoop: return 0.24f;     // -32, 이어지는 소리라 작게
+                case Sfx.FrostPulse: return 0.20f;   // -28
+                case Sfx.Freeze: return 0.41f;       // -27
+                case Sfx.MineCoins: return 0.66f;    // -23, 판매와 같은 금화 소리
+                case Sfx.Revive: return 0.33f;       // -25
+                case Sfx.KingRoar: return 0.92f;     // -18, 웨이브 시작만큼 크게
+                case Sfx.KingSummon: return 0.39f;   // -18
                 default: return 1f;                  // Lose: 낮은 음이라 작게 들린다
             }
         }
@@ -245,7 +257,7 @@ namespace MiniKingdom.EditorTools
 
         static ParticleSystem Sparks(Transform root)
         {
-            ParticleSystem system = System(root, "Sparks", "FxSpark", 160, 0.3f, out _);
+            ParticleSystem system = System(root, "Sparks", "FxSpark", 220, 0.3f, out _);
             Size(system, new Keyframe(0f, 1f), new Keyframe(1f, .15f));
             Fade(system, new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, .5f), new GradientAlphaKey(0f, 1f));
             return system;

@@ -32,7 +32,7 @@ namespace MiniKingdom.Game
             bool won = battle.State == BattleState.Won;
             foreach (GameObject part in _wonOnly) part.SetActive(won);
             foreach (GameObject part in _lostOnly) part.SetActive(!won);
-            if (won) _line.text = battle.Lives == _runner.StartLives ? Strings.WonPerfectly : Strings.WonLine;
+            if (won) _line.text = battle.Lives == _runner.StartLives ? Strings.WonPerfectly : Strings.WonLine(_runner.Map.Id);
             else _line.text = Strings.LostLine(_runner.WaveCount - battle.WavesStarted + 1);
             _waveLabel.text = won ? Strings.WavesHeld : Strings.WaveReached;
             _wave.text = Strings.Of(battle.WavesStarted, _runner.WaveCount);

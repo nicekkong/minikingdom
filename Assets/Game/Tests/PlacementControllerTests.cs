@@ -34,7 +34,7 @@ namespace MiniKingdom.Game.Tests
         void AssertNothingBuilt()
         {
             Assert.That(_placement.Active, Is.False);
-            Assert.That(_runner.Battle.Gold, Is.EqualTo(250));
+            Assert.That(_runner.Battle.Gold, Is.EqualTo(MeadowVillage.CreateBattle().StartGold));
             Assert.That(_runner.Battle.Towers.Count, Is.Zero);
         }
 
@@ -44,7 +44,7 @@ namespace MiniKingdom.Game.Tests
             Drag(Open);
             Assert.That(_placement.Valid, Is.True);
             Assert.That(_placement.End(false, true), Is.True);
-            Assert.That(_runner.Battle.Gold, Is.EqualTo(150));
+            Assert.That(_runner.Battle.Gold, Is.EqualTo(MeadowVillage.CreateBattle().StartGold - TowerCatalog.Cost(TowerKind.Archer, Tier.Base)));
             Assert.That(_runner.Battle.Towers.Count, Is.EqualTo(1));
             Assert.That(Vec2.Distance(_runner.Battle.Towers[0].Position, Open), Is.Zero);
             Assert.That(_placement.Active, Is.False);

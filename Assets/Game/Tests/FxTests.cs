@@ -20,6 +20,7 @@ namespace MiniKingdom.Game.Tests
         WaveSign _sign;
         LeakFlash _flash;
         readonly List<int> _buzzes = new List<int>();
+        readonly HashSet<Sfx> _heard = new HashSet<Sfx>();
 
         [SetUp]
         public void SetUp()
@@ -27,6 +28,7 @@ namespace MiniKingdom.Game.Tests
             GameSettings.UseKeys("test.fx.");
             GameSettings.DeleteAll();
             _buzzes.Clear();
+            _heard.Clear();
             Haptics.Motor = (milliseconds, _) => _buzzes.Add(milliseconds);
             EditorSceneManager.OpenScene("Assets/Scenes/Meadow.unity");
             _runner = Object.FindAnyObjectByType<BattleRunner>();
@@ -62,10 +64,13 @@ namespace MiniKingdom.Game.Tests
         void Frame()
         {
             _runner.Step(BattleClock.Step);
+            foreach (Sfx sfx in AllSfx) if (_sound.Playing(sfx) > 0) _heard.Add(sfx);
             _views.Refresh(BattleClock.Step);
             _fx.Refresh(BattleClock.Step);
             _sound.Step(BattleClock.Step);
         }
+
+        static readonly Sfx[] AllSfx = (Sfx[])System.Enum.GetValues(typeof(Sfx));
 
         void Frames(float seconds)
         {
@@ -386,8 +391,12 @@ namespace MiniKingdom.Game.Tests
                 foreach (Tier tier in new[] { Tier.Reinforced, Tier.BranchB, Tier.FinalB }) _runner.Battle.TryUpgrade(tower.Id, tower.Tier, tier);
             }
             _runner.Battle.TryPlace(TowerKind.Archer, NearRoad, out _);
+            Build(TowerKind.Magic, Free(new Vec2(2.6f, 1.7f)), Tier.BranchA);
+            Build(TowerKind.Magic, Free(new Vec2(-2.2f, 1.1f)), Tier.BranchB);
+            Build(TowerKind.Frost, Free(new Vec2(4.0f, 1.7f)), Tier.BranchA);
+            Build(TowerKind.Mine, Free(new Vec2(-4.4f, 2.3f)), Tier.BranchB);
             _runner.Battle.StartNextWave();
-            RunUntil(() => _views.FireCount > 0 && _rewards.Count > 0 && _fx.ParticleCount > 0);
+            RunUntil(() => _views.FireCount > 0 && _rewards.Count > 0 && _fx.ParticleCount > 0 && _views.BeamCount > 0);
             Frames(0.1f);
         }
 
@@ -479,6 +488,199 @@ namespace MiniKingdom.Game.Tests
             Assert.That(UnityEditor.PlayerSettings.Android.forceInternetPermission, Is.False);
         }
 
+        // ---- 새 타워와 적 ----
+
+        // 놓을 수 있는 가장 가까운 자리
+        Vec2 Free(Vec2 near)
+        {
+            for (float r = 0f; r < 2f; r += 0.1f)
+            for (int i = 0; i < 24; i++)
+            {
+                var at = new Vec2(near.X + r * Mathf.Cos(i * Mathf.PI / 12f), near.Y + r * Mathf.Sin(i * Mathf.PI / 12f));
+                if (_runner.Battle.CheckPlacement(at) == PlacementResult.Ok) return at;
+            }
+            throw new System.InvalidOperationException($"{near.X}, {near.Y} 근처에 자리가 없다");
+        }
+
+        Tower Build(TowerKind kind, Vec2 at, Tier tier)
+        {
+            Assert.That(_runner.Battle.TryPlace(kind, at, out Tower tower), Is.True, $"{kind} {at.X}, {at.Y}");
+            foreach (Tier step in new[] { Tier.Reinforced, tier == Tier.FinalA || tier == Tier.BranchA ? Tier.BranchA : Tier.BranchB, tier })
+                if (tower.Tier != tier) _runner.Battle.TryUpgrade(tower.Id, tower.Tier, step);
+            return tower;
+        }
+
+        void BeginKinds(float hp, int reward, params (EnemyKind kind, int count, float interval)[] groups)
+        {
+            var defs = new Dictionary<EnemyKind, EnemyDef>();
+            // 마법사와 왕이 부르는 병사의 정의도 있어야 한다.
+            foreach (EnemyKind kind in groups.Select(g => g.kind).Append(EnemyKind.Minion))
+            {
+                EnemyDef d = EnemyCatalog.All[kind];
+                defs[kind] = new EnemyDef(kind, kind == EnemyKind.Minion ? hp : d.Hp * 100f, d.Speed, reward, d.LeakDamage, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
+            }
+            var wave = new WaveDef(groups.Select(g => new SpawnGroup(g.kind, g.count, g.interval, 0f)).ToArray());
+            _runner.Begin(new BattleConfig(MeadowVillage.Map, new[] { wave, wave }, defs, 50000, 999));
+        }
+
+        // 되살아나거나 불려 나온 적은 금화를 주지 않으므로 "+0"을 띄우지 않는다.
+        [Test]
+        public void Death_without_reward_shows_no_number()
+        {
+            Begin(1, hp: 1f, reward: 0);
+            _runner.Battle.StartNextWave();
+            Frames(1f);
+            _runner.Battle.Damage(_runner.Battle.Enemies[0], 5f);
+            Frame();
+            Assert.That(_rewards.Count, Is.Zero);
+            Assert.That(_sound.Playing(Sfx.EnemyDie), Is.EqualTo(1), "쓰러지는 소리는 난다");
+        }
+
+        [Test]
+        public void Bolts_and_chains_have_their_own_light_and_sound()
+        {
+            Begin(8, interval: 0.15f, hp: 1e6f);
+            Build(TowerKind.Magic, NearRoad, Tier.BranchA);
+            _runner.Battle.StartNextWave();
+            int jumps = 0, mostZaps = 0;
+            _runner.OnBattleEvent += e => { if (e.Type == BattleEventType.ChainJumped) jumps++; };
+            for (int i = 0; i < 8 * 60; i++)
+            {
+                Frame();
+                mostZaps = Mathf.Max(mostZaps, _fx.ZapCount);
+            }
+            Assert.That(jumps, Is.GreaterThan(3));
+            Assert.That(mostZaps, Is.InRange(1, FxDirector.MaxZaps));
+            Assert.That(_heard, Is.SupersetOf(new[] { Sfx.MagicFire, Sfx.MagicHit, Sfx.ChainZap }));
+            Assert.That(_heard, Has.No.Member(Sfx.ArrowFire).And.No.Member(Sfx.ArrowHit));
+            Frames(1f);
+            _runner.Restart();
+            Frame();
+            Assert.That(_fx.ZapCount, Is.Zero);
+        }
+
+        // 파동의 고리는 사거리만큼 퍼진다. 얼리면 얼음 소리가 난다.
+        [Test]
+        public void Frost_pulse_ring_spreads_to_the_range()
+        {
+            Begin(3, hp: 1e6f);
+            Tower frost = Build(TowerKind.Frost, NearRoad, Tier.BranchA);
+            _runner.Battle.StartNextWave();
+            var rings = _fx.transform.Find("Rings").GetComponent<ParticleSystem>();
+            var particles = new ParticleSystem.Particle[64];
+            float widest = 0f;
+            _runner.OnBattleEvent += e =>
+            {
+                if (e.Type != BattleEventType.FrostPulse) return;
+                int n = rings.GetParticles(particles);
+                for (int i = 0; i < n; i++) widest = Mathf.Max(widest, particles[i].startSize);
+            };
+            RunUntil(() => _heard.Contains(Sfx.Freeze));
+            Frames(1.1f);
+            Assert.That(widest * FxDirector.RingReach * 0.5f, Is.EqualTo(frost.Stats.Range).Within(0.05f));
+            Assert.That(_heard, Does.Contain(Sfx.FrostPulse));
+        }
+
+        [Test]
+        public void Mine_pays_with_coins_and_a_number()
+        {
+            Begin(1, hp: 1f);
+            Tower mine = Build(TowerKind.Mine, Free(new Vec2(-4.4f, 2.3f)), Tier.BranchA);
+            _runner.Battle.StartNextWave();
+            Frames(1f);
+            _runner.Battle.Damage(_runner.Battle.Enemies[0], 5f);
+            Frames(1f);
+            Assert.That(_rewards.Count, Is.Zero);
+            bool paid = false;
+            _runner.OnBattleEvent += e => paid |= e.Type == BattleEventType.MinePaid;
+            RunUntil(() => paid);
+            Assert.That(_rewards.Total, Is.EqualTo(mine.Stats.Income));
+            Assert.That(_sound.Playing(Sfx.MineCoins), Is.EqualTo(1));
+            Assert.That(_fx.ParticleCount, Is.GreaterThan(5));
+        }
+
+        // 현상금은 쓰러진 자리의 숫자에 더해진다.
+        [Test]
+        public void Bounty_joins_the_number_of_the_death()
+        {
+            Begin(2, interval: 5f, hp: 1f, reward: 4); // 하나뿐이면 쓰러뜨릴 때 웨이브가 끝나 금광도 금화를 낸다
+            Tower mine = Build(TowerKind.Mine, Free(new Vec2(-3f, 2.4f)), Tier.BranchB);
+            _runner.Battle.StartNextWave();
+            RunUntil(() => _runner.Battle.Enemies.Count > 0 && Vec2.Distance(mine.Position, MeadowVillage.Map.Path.PointAt(_runner.Battle.Enemies[0].Distance)) < 2f);
+            _runner.Battle.Damage(_runner.Battle.Enemies[0], 5f);
+            Frame();
+            Assert.That((_rewards.Count, _rewards.Total), Is.EqualTo((1, 4 + mine.Stats.Bounty)));
+        }
+
+        [Test]
+        public void King_roars_when_he_comes_and_when_he_summons()
+        {
+            BeginKinds(1e6f, 4, (EnemyKind.King, 1, 1f));
+            _runner.Battle.StartNextWave();
+            Frames(0.5f);
+            Assert.That(_heard, Does.Contain(Sfx.KingRoar));
+            Assert.That(_heard, Has.No.Member(Sfx.KingSummon));
+            Enemy king = _runner.Battle.Enemies[0];
+            _runner.Battle.Damage(king, king.Def.Hp * 0.3f, DamageType.Magic);
+            Frames(0.2f);
+            Assert.That(_heard, Does.Contain(Sfx.KingSummon));
+            Assert.That(_fx.ParticleCount, Is.GreaterThan(10));
+        }
+
+        // 마법사가 되살린 병사는 연기 속에서 일어나고, 다시 쓰러져도 금화 숫자가 뜨지 않는다.
+        [Test]
+        public void Revived_minion_rises_in_smoke_and_pays_nothing()
+        {
+            BeginKinds(1f, 3, (EnemyKind.Minion, 1, 1f), (EnemyKind.Mage, 1, 1f));
+            int risen = -1;
+            _runner.OnBattleEvent += e => { if (e.Type == BattleEventType.EnemyRevived) risen = e.Id; };
+            _runner.Battle.StartNextWave();
+            // 마법사는 ReviveEvery마다 자기 가까이의 시체를 되살린다. 첫 번째 때 마법사가 있을 자리에서 쓰러뜨린다.
+            EnemyDef mage = EnemyCatalog.All[EnemyKind.Mage];
+            Enemy minion = null;
+            RunUntil(() => (minion = _runner.Battle.Enemies.FirstOrDefault(e => e.Def.Kind == EnemyKind.Minion)) != null && minion.Distance >= mage.Speed * mage.ReviveEvery);
+            _runner.Battle.Damage(minion, 5f);
+            RunUntil(() => risen >= 0);
+            _rewards.Clear();
+            Assert.That(_heard, Does.Contain(Sfx.Revive));
+            Assert.That(_fx.ParticleCount, Is.GreaterThan(5));
+            Frame();
+            _runner.Battle.Damage(_runner.Battle.Enemies.First(e => e.Id == risen), 5f);
+            Frame();
+            Assert.That(_rewards.Count, Is.Zero);
+        }
+
+        // 광선 소리는 광선마다 하나씩 이어지고, 멈추면 함께 멈추며, 대상이 없거나 전투가 끝나면 그친다.
+        [Test]
+        public void Beam_loop_follows_each_beam()
+        {
+            Begin(6, interval: 0.1f, hp: 1e6f);
+            Tower[] beams = { Build(TowerKind.Magic, NearRoad, Tier.BranchB), Build(TowerKind.Magic, Free(new Vec2(-1f, 2.3f)), Tier.BranchB) };
+            _runner.Battle.StartNextWave();
+            RunUntil(() => beams.All(t => t.BeamTargetId.HasValue));
+            Frames(0.2f);
+            Assert.That(_sound.BeamLoops, Is.EqualTo(2));
+            Assert.That(_sound.Playing(Sfx.BeamLoop), Is.Zero, "효과음 자리를 쓰지 않는다");
+            _runner.Paused = true;
+            Frames(1f);
+            Assert.That(_sound.BeamLoops, Is.EqualTo(2));
+            Assert.That(_sound.BeamLoopsHeld, Is.True);
+            _runner.Paused = false;
+            Frame();
+            Assert.That(_sound.BeamLoopsHeld, Is.False);
+            foreach (Enemy enemy in _runner.Battle.Enemies.ToArray()) _runner.Battle.Damage(enemy, 1e9f);
+            Frames(0.3f);
+            Assert.That(_sound.BeamLoops, Is.Zero, "대상이 없으면 그친다");
+
+            Begin(6, interval: 0.1f, hp: 1e6f, lives: 1);
+            Build(TowerKind.Magic, NearRoad, Tier.BranchB);
+            _runner.Battle.StartNextWave();
+            RunUntil(() => _sound.BeamLoops == 1);
+            RunUntil(() => _runner.Finished);
+            Frames(0.3f);
+            Assert.That(_sound.BeamLoops, Is.Zero, "전투가 끝나면 그친다");
+        }
+
         // ---- 메모리 ----
 
         [Test]
@@ -489,10 +691,15 @@ namespace MiniKingdom.Game.Tests
                 _fx.Refresh(BattleClock.Step);
                 _sound.Step(BattleClock.Step);
             };
-            int inStep = 0, inRefresh = 0;
+            int inStep = 0, inRefresh = 0, numbers = 0;
+            // 금화 숫자를 띄우거나 고치는 알림: 처치, 현상금, 금광
+            _runner.OnBattleEvent += e =>
+            {
+                if ((e.Type == BattleEventType.EnemyDied && e.Amount > 0f) || e.Type == BattleEventType.BountyPaid || e.Type == BattleEventType.MinePaid) numbers++;
+            };
             void Wave()
             {
-                inStep = inRefresh = 0;
+                inStep = inRefresh = numbers = 0;
                 Busy();
                 for (int i = 0; i < 600; i++)
                 {
@@ -503,7 +710,7 @@ namespace MiniKingdom.Game.Tests
             }
             Wave();
             Wave();
-            int withFx = inStep, kills = _runner.Kills;
+            int withFx = inStep, shown = numbers;
             TestContext.WriteLine($"10초 동안 메모리 할당 횟수: 효과와 소리 {inRefresh}, 계산과 알림 {withFx}");
             Assert.That(inRefresh, Is.Zero);
 
@@ -516,8 +723,8 @@ namespace MiniKingdom.Game.Tests
                 without += BattleViewsTests.Allocations(step);
                 _views.Refresh(BattleClock.Step);
             }
-            // TextMeshPro는 편집기에서만 SetText마다 인스펙터에 보일 문자열을 만든다(처치마다 두 번). 기기에서는 없다.
-            Assert.That(withFx - without, Is.InRange(0, 2 * kills), "알림을 듣는 효과 쪽이 메모리를 잡으면 안 된다");
+            // TextMeshPro는 편집기에서만 SetText마다 인스펙터에 보일 문자열을 만든다(숫자를 고칠 때마다 두 번). 기기에서는 없다.
+            Assert.That(withFx - without, Is.InRange(0, 2 * shown), "알림을 듣는 효과 쪽이 메모리를 잡으면 안 된다");
         }
     }
 }

@@ -11,13 +11,13 @@ namespace MiniKingdom.Core.Tests
             new SpawnGroup(EnemyKind.Minion, count, interval, startDelay);
 
         public static Battle Make(WaveDef[] waves, int lives = 20, float minionHp = 30f, int startGold = StartGold,
-            float pathWidth = 1f)
+            float pathWidth = 1f, float minionArmor = 0f, float minionControlResist = 0f)
         {
             var path = new MapPath(new[] { new Vec2(0, 0), new Vec2(10, 0) });
             var map = new MapDef("test", path, pathWidth, new Vec2(-5, -5), new Vec2(15, 5), new List<Circle>());
             var enemies = new Dictionary<EnemyKind, EnemyDef>
             {
-                { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, minionHp, 1f, 6, 1) },
+                { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, minionHp, 1f, 6, 1, armor: minionArmor, controlResist: minionControlResist) },
                 { EnemyKind.Rogue, new EnemyDef(EnemyKind.Rogue, 20f, 2f, 8, 1) },
             };
             return new Battle(new BattleConfig(map, waves, enemies, startGold, lives));
@@ -39,6 +39,17 @@ namespace MiniKingdom.Core.Tests
                 b.Tick(1f / 60f);
                 if (events != null) b.DrainEvents(events);
             }
+        }
+
+        /// <summary>왼쪽 아래부터 0.1 간격으로 훑으며 놓이는 자리마다 타워를 하나씩 놓는다.</summary>
+        public static List<Circle> TowerSpots(MapDef map)
+        {
+            var towers = new List<Circle>();
+            for (float y = map.Min.Y; y <= map.Max.Y; y += 0.1f)
+                for (float x = map.Min.X; x <= map.Max.X; x += 0.1f)
+                    if (Placement.Check(map, new Vec2(x, y), TowerCatalog.Radius, towers) == PlacementResult.Ok)
+                        towers.Add(new Circle(new Vec2(x, y), TowerCatalog.Radius));
+            return towers;
         }
 
         public static int Count(List<BattleEvent> events, BattleEventType type)

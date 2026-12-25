@@ -6,7 +6,10 @@ namespace MiniKingdom.Game
 {
     public enum RingLook { Selected, Valid, Invalid }
 
-    /// <summary>바닥에 그리는 사거리 원. 지을 수 없는 자리에서는 색뿐 아니라 점선으로도 구별된다.</summary>
+    /// <summary>
+    /// 바닥에 그리는 사거리 원. 지을 수 없는 자리에서는 색뿐 아니라 점선으로도 구별된다.
+    /// 사거리가 없는 타워(현상금 갈래가 아닌 금광)는 고른 타워의 원을 그리지 않고, 놓을 때는 자리만 그린다.
+    /// </summary>
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public class RangeRing : MonoBehaviour
     {
@@ -28,6 +31,11 @@ namespace MiniKingdom.Game
 
         public void Show(Vec2 centre, TowerStats stats, RingLook look)
         {
+            if (stats.Range <= 0f && look == RingLook.Selected)
+            {
+                Hide();
+                return;
+            }
             transform.position = new Vector3(centre.X, Height, centre.Y);
             if (!gameObject.activeSelf) gameObject.SetActive(true);
             if (_mesh != null && _stats == stats && _look == look) return;
@@ -73,8 +81,11 @@ namespace MiniKingdom.Game
                     break;
             }
             bool dashed = _look == RingLook.Invalid;
-            Band(_stats.MinRange, _stats.Range, fill, false);
-            Line(_stats.Range, line, dark, dashed);
+            if (_stats.Range > 0f)
+            {
+                Band(_stats.MinRange, _stats.Range, fill, false);
+                Line(_stats.Range, line, dark, dashed);
+            }
             if (_stats.MinRange > 0f) Line(_stats.MinRange, line, dark, true);
             if (_look != RingLook.Selected) Band(0f, TowerCatalog.Radius, new Color(line.r, line.g, line.b, .55f), false);
 

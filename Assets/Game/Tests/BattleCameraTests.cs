@@ -1,3 +1,4 @@
+using System.Linq;
 using MiniKingdom.Game;
 using NUnit.Framework;
 using UnityEngine;
@@ -71,9 +72,33 @@ namespace MiniKingdom.Game.Tests
             Assert.That(_go.transform.position.Equals(rest), Is.True);
         }
 
+        // 지도를 바꾸면 그 판의 틀로 바로 다시 맞춘다. 흔들리던 중이어도 새 자리로 돌아간다.
+        [Test]
+        public void Changing_the_frame_refits_at_once()
+        {
+            _cam.aspect = 16f / 9f;
+            _battleCamera.Fit(16f / 9f);
+            Vector3 wide = _battleCamera.RestPosition;
+            Vector3[] small = Points.Select(p => p * 0.5f).ToArray();
+            _battleCamera.Shake(0.25f, 0.3f);
+            _battleCamera.Step(0.1f);
+            _battleCamera.SetFrame(small);
+            Assert.That(_battleCamera.FramePoints, Is.EqualTo(small));
+            Assert.That(Vector3.Distance(_battleCamera.RestPosition, wide), Is.GreaterThan(1f), "작은 틀이면 더 가까이 간다");
+            _battleCamera.Step(1f);
+            Assert.That(_go.transform.position.Equals(_battleCamera.RestPosition), Is.True);
+            foreach (Vector3 point in small)
+            {
+                Vector3 v = _cam.WorldToViewportPoint(point);
+                Assert.That(v.x, Is.InRange(0.0199f, 0.9801f));
+                Assert.That(v.y, Is.InRange(0.1799f, 0.8801f));
+            }
+        }
+
         [TestCase(4f / 3f)]
         [TestCase(16f / 9f)]
         [TestCase(20f / 9f)]
+        [TestCase(2176f / 1812f)]
         public void Frame_points_stay_between_hud_and_cards(float aspect)
         {
             _cam.aspect = aspect;

@@ -14,7 +14,6 @@ namespace MiniKingdom.Game
         internal static readonly Vector2 Reference = new Vector2(1920f, 1080f);
         // 게임의 목표: 평균 58fps, 하위 1% 45fps
         const float WantedAverage = 58f, WantedLow = 45f;
-        const int EnoughEnemies = 75; // 이보다 줄었으면 덜 무거웠던 것이라 그 줄은 쓰지 않는다
 
         static readonly Color Cream = new Color(1f, .95f, .83f), Good = new Color(.70f, 1f, .45f), Bad = new Color(1f, .55f, .40f), Soft = new Color(.85f, .74f, .58f);
 
@@ -75,7 +74,7 @@ namespace MiniKingdom.Game
             {
                 case 1: return r.Average >= WantedAverage ? Good : Bad;
                 case 2: return r.Low >= WantedLow ? Good : Bad;
-                case 8: return r.FewestEnemies >= EnoughEnemies ? Cream : Bad;
+                case 8: return r.FewestEnemies >= StressBattle.FewestAllowed ? Cream : Bad;
                 case 9: return r.FewestTowers >= StressBattle.Towers ? Cream : Bad;
                 default: return Cream;
             }

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace MiniKingdom.Game
 {
-    /// <summary>타워 한 단계의 겉모습: 목표 쪽으로 돌기와 쏘는 동작.</summary>
+    /// <summary>타워 한 단계의 겉모습: 목표 쪽으로 돌기, 쏘는 동작, 서리 파동과 금광의 출렁임.</summary>
     public class TowerView : MonoBehaviour
     {
         const float TurnSpeed = 540f;      // 도/초
@@ -18,6 +18,7 @@ namespace MiniKingdom.Game
         const float SettleSeconds = 0.16f;
         const float FallHeight = 1.5f;
         const float PartHeight = 1.1f;
+        const float PulseSeconds = 0.3f;
 
         enum Entrance { None, Fall, Assemble }
 
@@ -41,6 +42,7 @@ namespace MiniKingdom.Game
         float _sinceShot = float.MaxValue;
         Entrance _entrance;
         float _entranceTime;
+        float _sincePulse = float.MaxValue;
 
         public TowerKind Kind => _kind;
         public Tier Tier => _tier;
@@ -64,6 +66,7 @@ namespace MiniKingdom.Game
                 for (int i = 0; i < _aimers.Length; i++) _restPositions[i] = _aimers[i].localPosition;
             }
             _sinceShot = float.MaxValue;
+            _sincePulse = float.MaxValue;
             _hasTarget = false;
             Enter(Entrance.None);
             // 쉴 때는 화면 앞쪽을 본다.
@@ -134,10 +137,18 @@ namespace MiniKingdom.Game
             _shooter = (_shooter + 1) % _aimers.Length;
         }
 
+        /// <summary>서리 파동을 내거나 금화를 낼 때 한 번 위로 출렁인다.</summary>
+        public void Pulse() => _sincePulse = 0f;
+
         public void Refresh(float deltaTime)
         {
             if (_sinceShot < 10f) _sinceShot += deltaTime;
             if (_entrance != Entrance.None) StepEntrance(deltaTime);
+            else if (_sincePulse <= PulseSeconds)
+            {
+                _sincePulse += deltaTime;
+                transform.localScale = _sincePulse < PulseSeconds ? Tween.Stretch(0.07f * Tween.Bump(_sincePulse / PulseSeconds)) : Vector3.one;
+            }
             if (_hasTarget)
             {
                 foreach (Transform aimer in _aimers)
