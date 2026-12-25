@@ -80,6 +80,10 @@ namespace MiniKingdom.Game
         public const string Bounty = "현상금";
         public const string ReleaseToCancel = "놓으면 취소돼요";
 
+        public const string GoodAgainstLabel = "좋은 상대";
+        public const string DragToPlace = "끌어서 판 위에 놓으세요";
+        public const string AttackRate = "공격 빠르기";
+
         public const string LastWave = "마지막 웨이브!";
         public const string WaveCleared = "웨이브 완료!";
 
@@ -93,6 +97,7 @@ namespace MiniKingdom.Game
         /// <summary>0~1의 비율을 "35%"처럼.</summary>
         public static string Ratio(float value) => $"{Percent(value)}%";
         public static string SecondsStat(float value) => $"{Stat(value)}초";
+        public static string PerSecond(float times) => $"1초에 {Stat(times)}번";
 
         // Tier enum 순서: Base, Reinforced, BranchA, BranchB, FinalA, FinalB
         static readonly string[] ArcherNames = { "궁수", "강화 궁수", "속사 궁수", "저격 궁수", "폭풍 궁수", "매의 눈" };
@@ -127,6 +132,22 @@ namespace MiniKingdom.Game
             "웨이브마다 금화를 캔다", "금화를 더 캔다", "금화를 훨씬 많이 캔다",
             "근처 적이 금화를 더 준다", "금화가 쏟아진다", "현상금이 두 배가 된다",
         };
+
+        // TowerKind 순서: Archer, Catapult, Magic, Frost, Mine
+        static readonly string[] Roles =
+        {
+            "적을 하나씩 빠르게 쏘아요", "돌을 던져 여럿을 한꺼번에 쳐요", "번개로 방패를 꿰뚫어요",
+            "주위의 적을 모두 느리게 해요", "공격 대신 웨이브마다 금화를 캐요",
+        };
+        static readonly string[] GoodTargets =
+        {
+            "빠른 도적", "몰려오는 병사", "방패병", "해골 왕과 빠른 적", "공격하지 않아요. 일찍 지을수록 이득",
+        };
+
+        /// <summary>카드를 눌렀을 때 말풍선에 나오는, 하는 일 한 문장.</summary>
+        public static string TowerRole(TowerKind kind) => Roles[(int)kind];
+
+        public static string GoodAgainst(TowerKind kind) => GoodTargets[(int)kind];
 
         public static string TowerName(TowerKind kind, Tier tier) => Pick(kind, ArcherNames, CatapultNames, MagicNames, FrostNames, MineNames)[(int)tier];
 
