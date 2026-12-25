@@ -378,6 +378,7 @@ namespace MiniKingdom.EditorTools
                 _fx.Refresh(0f);
                 _hud.Refresh(0.4f);
                 Menu.Refresh();
+                Object.FindAnyObjectByType<TowerInfoBubble>(FindObjectsInactive.Include).Refresh();
                 foreach (TowerCard card in Object.FindObjectsByType<TowerCard>()) card.Refresh();
                 foreach (UiScreen screen in Object.FindObjectsByType<UiScreen>()) if (screen.IsOpen) screen.Show(true, true);
                 Canvas.ForceUpdateCanvases();
@@ -409,7 +410,7 @@ namespace MiniKingdom.EditorTools
 
         // ---- 마무리 확인 ----
 
-        /// <summary>final_*.png. 폰, 펼친 접이식, 태블릿 비율에서 전투, 타워 메뉴, 결과, 시작 화면을 본다.</summary>
+        /// <summary>final_*.png. 폰, 펼친 접이식, 태블릿 비율에서 전투, 타워 메뉴, 카드 말풍선, 결과, 시작 화면을 본다.</summary>
         [MenuItem("MiniKingdom/Capture Final")]
         public static void Final()
         {
@@ -459,8 +460,24 @@ namespace MiniKingdom.EditorTools
                     ui.Save($"final_menu_{shots[i]}{at}");
                 }
                 ui.Menu.Close();
+                // 카드를 누른 말풍선. 가장 왼쪽 카드는 판이 화면 안쪽으로 밀린다.
+                foreach (TowerKind kind in new[] { TowerKind.Archer, TowerKind.Magic })
+                {
+                    ui.TapCard(kind);
+                    ui.Save($"final_bubble_{kind.ToString().ToLowerInvariant()}{at}");
+                }
+                ui.TapCard(TowerKind.Magic);
                 ui.Finish(new[] { (TowerKind.Archer, new Vec2(-0.5f, 1.6f), Tier.FinalA), (TowerKind.Catapult, new Vec2(-2.0f, -1.0f), Tier.FinalB), (TowerKind.Catapult, new Vec2(2.2f, -1.0f), Tier.BranchA) });
                 ui.Save("final_result" + at);
+            }
+            // 가장 오른쪽 금광 카드: 금광이 다 섰고 금화도 다 써서 가격이 붉다.
+            using (var ui = new HudStage(size, TowerCatalog.MaxMines * TowerCatalog.Cost(TowerKind.Mine, Tier.Base)))
+            {
+                ui.Flow.StartBattle();
+                ui.Flow.Sync(true);
+                foreach (Vec2 spot in new[] { new Vec2(-3.4f, 1.7f), new Vec2(-1.2f, 1.7f), new Vec2(0.9f, 1.7f) }) ui.Build(TowerKind.Mine, spot, Tier.Base);
+                ui.TapCard(TowerKind.Mine);
+                ui.Save("final_bubble_mine_limit" + at);
             }
             // 강과 다리: 타워 다섯 종류가 다 서 있고 적이 다리를 건너는 중
             using (var ui = new HudStage(size))
