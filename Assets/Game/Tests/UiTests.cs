@@ -870,6 +870,11 @@ namespace MiniKingdom.Game.Tests
             foreach (TowerInfo.Row row in TowerInfo.Rows(kind)) expected.AddRange(new[] { row.Label, row.Value });
             foreach (string text in expected) Assert.That(shown, Has.Member(text));
             Assert.That(shown, Has.No.Member(Strings.Problem(PlacementResult.MineLimit)), "금광이 남아 있으면 한도 줄은 없다");
+            // 금광은 공격하지 않으므로 "좋은 상대" 이름표가 없다.
+            Assert.That(bubble.transform.Find("Good Against/Label").gameObject.activeSelf, Is.EqualTo(kind != TowerKind.Mine), "좋은 상대 이름표");
+            // 능력치 줄 수를 넘는 칸은 숨긴다.
+            for (int i = 0; i < 3; i++)
+                Assert.That(bubble.transform.Find("Stats/Stat " + (i + 1)).gameObject.activeSelf, Is.EqualTo(i < TowerInfo.Rows(kind).Count), $"능력치 칸 {i + 1}");
             foreach (TMP_Text text in texts)
             {
                 text.ForceMeshUpdate(true);

@@ -15,7 +15,7 @@ namespace MiniKingdom.EditorTools
         // 카드 판과 쪽지보다 나중에 만들어 그 위에 그린다.
         static TowerInfoBubble BuildBubble(GameObject root, RectTransform safe, RectTransform tray, BattleRunner runner, PlacementController placement, TowerMenu menu)
         {
-            RectTransform panel = Wood(safe, "Tower Info", Bottom, new Vector2(CardTrayX, 188f), new Vector2(BubbleWidth, BubbleHeight), 30, 91, 41);
+            RectTransform panel = Wood(safe, "Tower Info", Bottom, new Vector2(CardTrayX, 188f), new Vector2(BubbleWidth, BubbleHeight), TowerInfoBubble.CornerRadius, 91, 41);
 
             // 뾰족한 끝은 판 뒤에서 아래로 나와 카드를 가리킨다.
             RectTransform tail = Area(panel, "Tail", Bottom, Top, new Vector2(0f, 10f), new Vector2(76f, 48f));

@@ -14,9 +14,7 @@ namespace MiniKingdom.Game
     {
         const float Margin = 14f;     // 안전 영역 가장자리와 띄우는 만큼
         const float Lift = 40f;       // 카드 판 위쪽 가장자리에서 판 아래까지
-        const float TailInset = 52f;  // 화살표가 둥근 모서리에 걸리지 않게
-
-        static readonly Color PriceColor = new Color(1f, .87f, .42f);
+        public const int CornerRadius = 30; // 판의 둥근 모서리. 장면을 만들 때와 화살표를 놓을 때 같이 쓴다.
 
         [SerializeField] BattleRunner _runner;
         [SerializeField] PlacementController _placement;
@@ -40,6 +38,7 @@ namespace MiniKingdom.Game
 
         Battle _battle; // 연 전투. 다시 시작했는지 알아보는 데만 쓴다.
         TowerKind _kind;
+        Color? _priceColor; // 장면에 구워 둔 가격 금색
 
         public bool IsOpen => gameObject.activeSelf && _battle != null;
         public TowerKind? Shown => IsOpen ? _kind : (TowerKind?)null;
@@ -55,6 +54,7 @@ namespace MiniKingdom.Game
         {
             if (_runner.Finished || _runner.Paused || _placement.Active) return;
             _menu.Close(); // 둘이 함께 떠 있지 않는다
+            _priceColor ??= _price.color; // 빨갛게 바꾸기 전에 기억한다
             _battle = _runner.Battle;
             _kind = kind;
             Fill();
@@ -80,7 +80,7 @@ namespace MiniKingdom.Game
                 Close();
                 return;
             }
-            _price.color = _runner.Battle.Gold < TowerCatalog.Cost(_kind, Tier.Base) ? Hud.DeniedColor : PriceColor;
+            _price.color = _runner.Battle.Gold < TowerCatalog.Cost(_kind, Tier.Base) ? Hud.DeniedColor : _priceColor.Value;
             bool capped = _kind == TowerKind.Mine && _runner.Battle.MinesLeft <= 0;
             if (_limitLine.activeSelf != capped) _limitLine.SetActive(capped);
             if (_dragLine.activeSelf == capped) _dragLine.SetActive(!capped);
@@ -127,7 +127,7 @@ namespace MiniKingdom.Game
             float x = Mathf.Clamp(at.x, min.x + Margin + half, max.x - Margin - half);
             // 중심점은 아래 가운데다.
             panel.position = _root.TransformPoint(new Vector3(x, trayTop + Lift, 0f));
-            float reach = half - TailInset;
+            float reach = half - (_tail.rect.width * 0.5f + CornerRadius); // 화살표가 둥근 모서리에 걸리지 않게
             _tail.anchoredPosition = new Vector2(Mathf.Clamp(at.x - x, -reach, reach), _tail.anchoredPosition.y);
         }
 
