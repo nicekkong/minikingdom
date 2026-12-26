@@ -180,17 +180,87 @@ namespace MiniKingdom.Core.Tests
         }
 
         [Test]
-        public void Stunned_taunted_enemy_does_not_hit()
+        public void Frozen_or_stunned_taunted_enemy_does_not_hit()
+        {
+            foreach (bool freeze in new[] { true, false })
+            {
+                var b = Wave(1e6f, Minions(1));
+                Hire(b, HeroKind.Knight, At5);
+                RunUntil(b, new List<BattleEvent>(), () => b.Enemies.Count == 1 && b.Enemies[0].Distance >= 3.5f);
+                Enemy e = b.Enemies[0];
+                Assert.AreEqual(HeroResult.Ok, b.TrySpecial(default));
+                if (freeze) b.Freeze(e, 5f);
+                else b.Control(e, 5f); // 얼리지 않은 기절만
+                Assert.AreEqual(freeze ? 5f : 0f, e.FrozenLeft, 1e-4f);
+                var ev = new List<BattleEvent>();
+                Run(b, Stats(HeroKind.Knight).SpecialSeconds, ev);
+                Assert.AreEqual(0, Count(ev, BattleEventType.HeroHurt), freeze ? "얼림" : "기절");
+            }
+        }
+
+        // 영웅을 5에 세우고 병사가 enemyAt에 오면 9 쪽으로 걷게 한다. 한 Tick 뒤라 걷는 중이다.
+        static Battle WalkingHero(HeroKind kind, float enemyAt, out Hero h)
         {
             var b = Wave(1e6f, Minions(1));
-            Hire(b, HeroKind.Knight, At5);
-            RunUntil(b, new List<BattleEvent>(), () => b.Enemies.Count == 1 && b.Enemies[0].Distance >= 3.5f);
+            h = Hire(b, kind, At5);
+            RunUntil(b, new List<BattleEvent>(), () => b.Enemies.Count == 1 && b.Enemies[0].Distance >= enemyAt);
+            Assert.AreEqual(HeroResult.Ok, b.TryMoveHero(new Vec2(9, 0)));
+            b.Tick(Dt);
+            Assert.AreEqual(HeroState.Walking, h.State);
+            return b;
+        }
+
+        [Test]
+        public void Walking_knight_stops_and_taunts()
+        {
+            Battle b = WalkingHero(HeroKind.Knight, 3.5f, out Hero h);
             Enemy e = b.Enemies[0];
             Assert.AreEqual(HeroResult.Ok, b.TrySpecial(default));
-            b.Freeze(e, 5f);
+            Assert.AreEqual(HeroState.Standing, h.State, "멈춰서 쓴다");
+            Assert.AreEqual(h.PathDistance, h.Destination);
+            Assert.Greater(e.TauntLeft, 0f);
+
+            float stoodAt = h.PathDistance, enemyAt = e.Distance;
             var ev = new List<BattleEvent>();
-            Run(b, Stats(HeroKind.Knight).SpecialSeconds, ev);
-            Assert.AreEqual(0, Count(ev, BattleEventType.HeroHurt));
+            Run(b, 1.5f, ev);
+            Assert.AreEqual(stoodAt, h.PathDistance, "도발 동안 기사는 그 자리에 있다");
+            Assert.AreEqual(enemyAt, e.Distance, 1e-5f);
+            Assert.Greater(ev.Count(x => x.Type == BattleEventType.HeroHurt && x.Id == e.Id), 0, "도발된 적이 기사를 친다");
+
+            Assert.AreEqual(HeroResult.Ok, b.TryMoveHero(new Vec2(9, 0)));
+            Assert.AreEqual(0f, h.TauntLeft);
+            Assert.AreEqual(0f, e.TauntLeft, "다시 걸으면 도발이 끝난다");
+            Run(b, 0.5f);
+            Assert.Greater(e.Distance, enemyAt);
+        }
+
+        [Test]
+        public void Walking_barbarian_stops_and_spins()
+        {
+            HeroStats s = Stats(HeroKind.Barbarian);
+            Battle b = WalkingHero(HeroKind.Barbarian, 4f, out Hero h);
+            Enemy e = b.Enemies[0];
+            float hp = e.Hp;
+            Assert.AreEqual(HeroResult.Ok, b.TrySpecial(default));
+            Assert.AreEqual(HeroState.Standing, h.State, "멈춰서 쓴다");
+            Assert.AreEqual(h.PathDistance, h.Destination);
+            Assert.AreEqual(s.SpecialSeconds, h.SpinLeft, 1e-6f);
+            Assert.AreEqual(s.SpecialPower * WhirlwindHit(s), hp - e.Hp, 1e-3f, "바로 한 번 친다");
+
+            float stoodAt = h.PathDistance;
+            Run(b, 1f);
+            Assert.AreEqual(stoodAt, h.PathDistance, "도는 동안 그 자리에 있다");
+        }
+
+        static float WhirlwindHit(HeroStats s) => s.SpecialSeconds / (float)System.Math.Round(s.SpecialSeconds / 0.5f);
+
+        [Test]
+        public void Walking_mage_casts_and_keeps_walking()
+        {
+            Battle b = WalkingHero(HeroKind.Mage, 2f, out Hero h);
+            Assert.AreEqual(HeroResult.Ok, b.TrySpecial(h.Position));
+            Assert.AreEqual(HeroState.Walking, h.State, "마법사는 걸으며 쓴다");
+            Assert.AreEqual(9f, h.Destination, 1e-4f);
         }
 
         [Test]

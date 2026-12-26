@@ -59,7 +59,7 @@ namespace MiniKingdom.Core
         public float HeroSpecialRange => Hero != null && Hero.Kind == HeroKind.Mage ? Hero.Stats.AttackRange : 0f;
 
         /// <summary>
-        /// 특수 공격을 쓴다. 기사와 바바리안은 target을 보지 않는다. 마법사는 target에 유성을 떨어뜨리며,
+        /// 특수 공격을 쓴다. 기사와 바바리안은 target을 보지 않고, 걷던 중이면 그 자리에 멈춰서 쓴다. 마법사는 target에 유성을 떨어뜨리며,
         /// target이 HeroSpecialRange보다 멀면 OutOfRange다. Ok가 아니면 아무것도 바뀌지 않는다(쿨타임도 쓰지 않는다).
         /// </summary>
         public HeroResult TrySpecial(Vec2 target)
@@ -72,6 +72,12 @@ namespace MiniKingdom.Core
                 return HeroResult.OutOfRange;
 
             HeroStats s = h.Stats;
+            // 걷던 기사와 바바리안은 그 자리에 멈춰서 쓴다(도발과 회오리는 선 자리가 중심이다). 마법사는 걸으며 쓴다.
+            if (h.Kind != HeroKind.Mage && h.State == HeroState.Walking)
+            {
+                h.Destination = h.PathDistance;
+                h.State = HeroState.Standing;
+            }
             h.SpecialLeft = s.SpecialCooldown;
             Vec2 center = h.Kind == HeroKind.Mage ? target : h.Position;
             Raise(BattleEventType.HeroSpecial, (int)h.Kind, center, s.SpecialRadius);
