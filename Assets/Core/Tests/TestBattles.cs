@@ -6,6 +6,8 @@ namespace MiniKingdom.Core.Tests
     public static class TestBattles
     {
         public const int StartGold = 100;
+        /// <summary>시험 적이 영웅을 치는 피해와 간격.</summary>
+        public const float HeroDamage = 5f, HeroInterval = 1f;
 
         public static SpawnGroup Minions(int count, float interval = 1f, float startDelay = 0f) =>
             new SpawnGroup(EnemyKind.Minion, count, interval, startDelay);
@@ -22,8 +24,8 @@ namespace MiniKingdom.Core.Tests
             var map = new MapDef("test", path, pathWidth, new Vec2(-5, -5), new Vec2(15, 5), new List<Circle>());
             var enemies = new Dictionary<EnemyKind, EnemyDef>
             {
-                { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, minionHp, 1f, 6, 1, armor: minionArmor, controlResist: minionControlResist) },
-                { EnemyKind.Rogue, new EnemyDef(EnemyKind.Rogue, 20f, 2f, 8, 1) },
+                { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, minionHp, 1f, 6, 1, HeroDamage, HeroInterval, armor: minionArmor, controlResist: minionControlResist) },
+                { EnemyKind.Rogue, new EnemyDef(EnemyKind.Rogue, 20f, 2f, 8, 1, HeroDamage, HeroInterval) },
             };
             return new BattleConfig(map, waves, enemies, startGold, lives);
         }

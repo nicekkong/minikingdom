@@ -60,18 +60,18 @@ namespace MiniKingdom.Core
 
         static readonly Dictionary<HeroKind, HeroStats> All = new Dictionary<HeroKind, HeroStats>
         {
-            { HeroKind.Knight, new HeroStats(cost: 200, maxHp: 420f, blockCount: 3, blockRange: 0.6f, attackRange: 0.8f,
-                damage: 9f, interval: 1.0f, damageType: DamageType.Physical, splash: 0f, walkSpeed: 2.0f,
+            { HeroKind.Knight, new HeroStats(cost: 200, maxHp: 480f, blockCount: 3, blockRange: 0.6f, attackRange: 0.8f,
+                damage: 12f, interval: 0.85f, damageType: DamageType.Physical, splash: 0f, walkSpeed: 2.0f,
                 respawnSeconds: 15f, regenPerSecond: 12f,
-                specialCooldown: 20f, specialRadius: 2.0f, specialSeconds: 3f, specialPower: 0.5f) },
+                specialCooldown: 16f, specialRadius: 2.2f, specialSeconds: 3.5f, specialPower: 0.5f) },
             { HeroKind.Barbarian, new HeroStats(cost: 250, maxHp: 300f, blockCount: 2, blockRange: 0.6f, attackRange: 0.8f,
-                damage: 14f, interval: 1.2f, damageType: DamageType.Physical, splash: 0.7f, walkSpeed: 2.2f,
+                damage: 12f, interval: 1.3f, damageType: DamageType.Physical, splash: 0.6f, walkSpeed: 2.2f,
                 respawnSeconds: 17.5f, regenPerSecond: 10f,
-                specialCooldown: 18f, specialRadius: 1.6f, specialSeconds: 3f, specialPower: 25f) },
+                specialCooldown: 18f, specialRadius: 1.6f, specialSeconds: 3f, specialPower: 20f) },
             { HeroKind.Mage, new HeroStats(cost: 250, maxHp: 160f, blockCount: 1, blockRange: 0.6f, attackRange: 3.0f,
-                damage: 12f, interval: 1.3f, damageType: DamageType.Magic, splash: 0f, walkSpeed: 1.8f,
+                damage: 18f, interval: 1.2f, damageType: DamageType.Magic, splash: 0f, walkSpeed: 1.8f,
                 respawnSeconds: 20f, regenPerSecond: 6f,
-                specialCooldown: 25f, specialRadius: 1.5f, specialSeconds: 1.5f, specialPower: 120f) },
+                specialCooldown: 20f, specialRadius: 1.6f, specialSeconds: 1.5f, specialPower: 150f) },
         };
 
         public static HeroStats Stats(HeroKind kind) => All[kind];

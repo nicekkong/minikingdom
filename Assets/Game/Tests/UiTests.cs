@@ -932,7 +932,7 @@ namespace MiniKingdom.Game.Tests
 
         // 바뀌는 능력치만 보인다. 공격하는 타워는 v0.1처럼 공격력과 사거리를 늘 보이고, 셋째 줄은 바뀔 때만 나온다.
         [TestCase(TowerKind.Magic, Tier.BranchA, Tier.FinalA, "공격력 20 34|사거리 3.5 3.8|튀는 수 3 5")]
-        [TestCase(TowerKind.Magic, Tier.BranchB, Tier.FinalB, "공격력 20 34|사거리 3.6 4")]
+        [TestCase(TowerKind.Magic, Tier.BranchB, Tier.FinalB, "공격력 20 24|사거리 3.6 4")]
         [TestCase(TowerKind.Frost, Tier.Base, Tier.Reinforced, "공격력 2 3|사거리 2.6 3|감속 35% 45%")]
         [TestCase(TowerKind.Frost, Tier.BranchA, Tier.FinalA, "공격력 3 4|사거리 3 3.3|얼림 0.8초 1.2초")]
         [TestCase(TowerKind.Frost, Tier.BranchB, Tier.FinalB, "공격력 3 4|사거리 3 3.3|추가 피해 20% 40%")]

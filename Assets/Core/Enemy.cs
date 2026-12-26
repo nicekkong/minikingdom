@@ -24,10 +24,11 @@ namespace MiniKingdom.Core
         public readonly float HeroDamage;
         public readonly float HeroInterval;
 
+        /// <summary>영웅을 치는 피해와 간격은 기본값이 없다. 모든 적이 제 값을 적어야 한다.</summary>
         public EnemyDef(EnemyKind kind, float hp, float speed, int reward, int leakDamage,
+            float heroDamage, float heroInterval,
             float armor = 0f, float controlResist = 0f,
-            float reviveEvery = 0f, float reviveRange = 0f, int reviveCount = 0, int summonCount = 0,
-            float heroDamage = 5f, float heroInterval = 1f)
+            float reviveEvery = 0f, float reviveRange = 0f, int reviveCount = 0, int summonCount = 0)
         {
             Kind = kind;
             Hp = hp;

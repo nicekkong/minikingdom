@@ -18,7 +18,7 @@ namespace MiniKingdom.Core
                 heroDamage: 6f, heroInterval: 1.2f) },
             { EnemyKind.King, new EnemyDef(EnemyKind.King, hp: 5000f, speed: 0.6f, reward: 200, leakDamage: 20,
                 armor: 0.3f, controlResist: 0.5f, summonCount: 6,
-                heroDamage: 45f, heroInterval: 1.5f) },
+                heroDamage: 120f, heroInterval: 1.5f) },
         };
     }
 }

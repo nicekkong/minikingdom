@@ -276,5 +276,59 @@ namespace MiniKingdom.Core.Tests
             MinesEarly(Meadow, 4, Mine(-7.1f, 1.5f), Mine(-6.3f, -0.3f), Mine(6.6f, -2.4f));
         public static readonly BotOrder[] RiverThreeMines =
             MinesEarly(River, 4, Mine(4.1f, -3.8f), Mine(5.4f, -3.6f), Mine(4.2f, -2.7f));
+
+        // ---- 영웅 ----
+
+        /// <summary>
+        /// 영웅 시험이 영웅을 세우는 길목. 초원은 아랫길의 왼쪽 반(가운뎃길 궁수도 닿는다),
+        /// 강은 섬을 올라가는 길(두 다리 사이)이다.
+        /// </summary>
+        public static readonly Vec2 MeadowHeroSpot = new Vec2(-1.3f, -3.5f);
+        public static readonly Vec2 RiverHeroSpot = new Vec2(0.3f, 0.6f);
+
+        /// <summary>orders의 at번째 지시 앞에 영웅 부르기를 끼운다. 업그레이드의 타워 번호는 바뀌지 않는다.</summary>
+        public static BotOrder[] WithHero(BotOrder[] orders, int at, HeroKind kind, Vec2 spot)
+        {
+            var all = new List<BotOrder>(orders);
+            all.Insert(at, BotOrder.Hire(kind, spot.X, spot.Y));
+            return all.ToArray();
+        }
+
+        /// <summary>두 타워 시험이 타워를 세우는 두 자리: 궁수 자리 0, 1번(길을 가장 많이 덮는 곳).</summary>
+        public static readonly (Vec2 First, Vec2 Second) MeadowTwoSpots = (new Vec2(-0.2f, 2.0f), new Vec2(-2.0f, -1.0f));
+        public static readonly (Vec2 First, Vec2 Second) RiverTwoSpots = (new Vec2(1.5f, 0.5f), new Vec2(-1.8f, -2.3f));
+
+        /// <summary>
+        /// 공격하는 네 타워(궁수, 투석기, 마법, 서리)와 끝 단계 A, B를 두 자리에 모두 짝지은 64가지.
+        /// 이름은 "첫 자리 타워와 끝 단계+둘째 자리 타워와 끝 단계"다(예: FrostFinalB+MagicFinalB).
+        /// </summary>
+        public static IEnumerable<(string Name, BotOrder[] Orders)> AllTwoTowers((Vec2 First, Vec2 Second) spots)
+        {
+            var kinds = new[] { TowerKind.Archer, TowerKind.Catapult, TowerKind.Magic, TowerKind.Frost };
+            var finals = new[] { FA, FB };
+            foreach (TowerKind a in kinds)
+            foreach (Tier af in finals)
+            foreach (TowerKind b in kinds)
+            foreach (Tier bf in finals)
+                yield return ($"{a}{af}+{b}{bf}", TwoTowers(a, af, spots.First, b, bf, spots.Second));
+        }
+
+        // 광선(마법 B 끝)이 초당 34일 때 영웅 없이 두 기만으로 깼던 조합(초원은 일찍 불러도 기다려도 목숨 2, 강은 일찍 불러 목숨 2).
+        // 광선을 24로 낮춘 뒤로는 64가지 모두 진다.
+        public static readonly BotOrder[] MeadowBeamAndFrost =
+            TwoTowers(TowerKind.Frost, FB, MeadowTwoSpots.First, TowerKind.Magic, FB, MeadowTwoSpots.Second);
+        public static readonly BotOrder[] RiverBeamAndFrost =
+            TwoTowers(TowerKind.Magic, FB, RiverTwoSpots.First, TowerKind.Frost, FB, RiverTwoSpots.Second);
+
+        /// <summary>타워 두 기를 세우고 둘 다 끝 단계까지 올린다. 그 뒤로는 아무것도 하지 않는다.</summary>
+        public static BotOrder[] TwoTowers(TowerKind first, Tier firstFinal, Vec2 firstSpot, TowerKind second, Tier secondFinal, Vec2 secondSpot)
+        {
+            Tier Branch(Tier final) => final == FA ? A : B;
+            return new[]
+            {
+                BotOrder.Place(first, firstSpot.X, firstSpot.Y), BotOrder.Place(second, secondSpot.X, secondSpot.Y),
+                Up(0, R), Up(1, R), Up(0, Branch(firstFinal)), Up(1, Branch(secondFinal)), Up(0, firstFinal), Up(1, secondFinal),
+            };
+        }
     }
 }

@@ -6,21 +6,24 @@ namespace MiniKingdom.Core.Tests
     /// <summary>봇이 순서대로 하려는 일 하나.</summary>
     public class BotOrder
     {
-        internal enum Action { Place, Upgrade, KeepCountdown }
+        internal enum Action { Place, Upgrade, KeepCountdown, Hire, MoveHero }
 
         internal readonly Action What;
         internal readonly TowerKind Kind;
         internal readonly Vec2 Position;
         internal readonly int TowerIndex;
         internal readonly Tier Tier;
+        internal readonly HeroKind Hero;
 
-        BotOrder(Action what, TowerKind kind = default, Vec2 position = default, int towerIndex = 0, Tier tier = default)
+        BotOrder(Action what, TowerKind kind = default, Vec2 position = default, int towerIndex = 0, Tier tier = default,
+            HeroKind hero = default)
         {
             What = what;
             Kind = kind;
             Position = position;
             TowerIndex = towerIndex;
             Tier = tier;
+            Hero = hero;
         }
 
         public static BotOrder Place(TowerKind kind, float x, float y) =>
@@ -32,6 +35,13 @@ namespace MiniKingdom.Core.Tests
 
         /// <summary>이 다음부터는 웨이브를 일찍 부르지 않고 카운트다운이 끝나기를 기다린다.</summary>
         public static BotOrder KeepCountdown() => new BotOrder(Action.KeepCountdown);
+
+        /// <summary>금화가 모이면 (x, y)의 길 위에 영웅을 부른다.</summary>
+        public static BotOrder Hire(HeroKind kind, float x, float y) =>
+            new BotOrder(Action.Hire, position: new Vec2(x, y), hero: kind);
+
+        /// <summary>영웅을 (x, y)의 길 위로 걸어가게 한다. 영웅이 쓰러져 있으면 일어날 때까지 기다린다.</summary>
+        public static BotOrder MoveHero(float x, float y) => new BotOrder(Action.MoveHero, position: new Vec2(x, y));
     }
 
     public class BattleResult
@@ -60,10 +70,14 @@ namespace MiniKingdom.Core.Tests
     /// <summary>
     /// 공개 API만으로 한 판을 끝까지 하는 봇. 금화가 모이는 대로 다음 지시를 하고, 웨이브는 곧바로 부른다.
     /// 금화가 있는데도 지시가 거절되면 테스트 오류로 알린다.
+    /// 영웅이 있으면 특수 공격은 쿨타임이 끝나는 대로 쓴다. 기사와 바바리안은 범위 안에 적이 SpecialCrowd마리 이상일 때,
+    /// 마법사는 사거리 안에서 적이 가장 많이 모인 적 위치에 쓴다.
     /// </summary>
     public static class Bot
     {
         const float MaxSeconds = 1500f;
+        /// <summary>기사와 바바리안이 특수 공격을 쓰는 범위 안 적 수.</summary>
+        public const int SpecialCrowd = 3;
 
         /// <summary>events를 주면 그 판의 알림을 모두 모은다.</summary>
         public static BattleResult Play(BattleConfig config, IReadOnlyList<BotOrder> orders, List<BattleEvent> events = null)
@@ -78,6 +92,8 @@ namespace MiniKingdom.Core.Tests
             while (battle.State != BattleState.Won && battle.State != BattleState.Lost)
             {
                 while (next < orders.Count && TryDo(battle, orders[next], next, placed, ref spent, ref callEarly)) next++;
+
+                UseSpecial(battle, config.Map.Path);
 
                 if (battle.State == BattleState.Preparing || (callEarly && battle.State == BattleState.Intermission))
                     battle.StartNextWave();
@@ -117,12 +133,62 @@ namespace MiniKingdom.Core.Tests
                         $"{index}번 지시: {target.Tier}에서 {order.Tier}로 올릴 수 없다.");
                     break;
 
+                case BotOrder.Action.Hire:
+                    cost = HeroCatalog.Cost(order.Hero);
+                    if (battle.Gold < cost) return false;
+                    HeroResult hired = battle.TryHireHero(order.Hero, order.Position);
+                    if (hired != HeroResult.Ok) Assert.Fail($"{index}번 지시: 영웅을 부를 수 없다: {hired}");
+                    break;
+
+                case BotOrder.Action.MoveHero:
+                    if (battle.Hero != null && battle.Hero.State == HeroState.Dead) return false;
+                    HeroResult moved = battle.TryMoveHero(order.Position);
+                    if (moved != HeroResult.Ok) Assert.Fail($"{index}번 지시: 영웅을 옮길 수 없다: {moved}");
+                    return true;
+
                 default:
                     callEarly = false;
                     return true;
             }
             spent += cost;
             return true;
+        }
+
+        static void UseSpecial(Battle battle, MapPath path)
+        {
+            Hero h = battle.Hero;
+            if (h == null || h.State == HeroState.Dead || h.SpecialLeft > 0f) return;
+            HeroStats s = h.Stats;
+            if (h.Kind == HeroKind.Mage)
+            {
+                // 사거리 안의 적 가운데 반경 안에 다른 적이 가장 많은 적 위치.
+                Vec2 best = default;
+                int most = 0;
+                foreach (Enemy e in battle.Enemies)
+                {
+                    if (!e.Alive) continue;
+                    Vec2 p = path.PointAt(e.Distance);
+                    if (Vec2.Distance(h.Position, p) > battle.HeroSpecialRange) continue;
+                    int near = Near(battle, path, p, s.SpecialRadius);
+                    if (near > most)
+                    {
+                        most = near;
+                        best = p;
+                    }
+                }
+                if (most > 0) Assert.AreEqual(HeroResult.Ok, battle.TrySpecial(best), "유성 낙하");
+                return;
+            }
+            if (Near(battle, path, h.Position, s.SpecialRadius) >= SpecialCrowd)
+                Assert.AreEqual(HeroResult.Ok, battle.TrySpecial(h.Position), "특수 공격");
+        }
+
+        static int Near(Battle battle, MapPath path, Vec2 center, float radius)
+        {
+            int count = 0;
+            foreach (Enemy e in battle.Enemies)
+                if (e.Alive && Vec2.Distance(center, path.PointAt(e.Distance)) <= radius) count++;
+            return count;
         }
     }
 }

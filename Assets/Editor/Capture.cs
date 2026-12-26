@@ -62,7 +62,8 @@ namespace MiniKingdom.EditorTools
             views.Connect();
             BattleConfig slice = MeadowVillage.CreateBattle();
             var enemies = slice.Enemies.ToDictionary(e => e.Key,
-                e => new EnemyDef(e.Key, e.Value.Hp * toughness, e.Value.Speed, e.Value.Reward, e.Value.LeakDamage));
+                e => new EnemyDef(e.Key, e.Value.Hp * toughness, e.Value.Speed, e.Value.Reward, e.Value.LeakDamage,
+                    e.Value.HeroDamage, e.Value.HeroInterval));
             runner.Begin(new BattleConfig(slice.Map, slice.Waves, enemies, 9999, 999));
             Core.Battle battle = runner.Battle;
             foreach (var plan in towers)
@@ -624,7 +625,7 @@ namespace MiniKingdom.EditorTools
             var defs = EnemyCatalog.All.ToDictionary(p => p.Key, p =>
             {
                 EnemyDef d = p.Value;
-                return new EnemyDef(d.Kind, d.Hp * hp, d.Speed * speed, d.Reward, d.LeakDamage, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
+                return new EnemyDef(d.Kind, d.Hp * hp, d.Speed * speed, d.Reward, d.LeakDamage, d.HeroDamage, d.HeroInterval, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
             });
             var wave = new WaveDef(groups.Select(g => new SpawnGroup(g.kind, g.count, g.interval, 0f)).ToArray());
             ui.Runner.Begin(new BattleConfig(MeadowVillage.Map, new[] { wave, wave }, defs, 9000, 999));

@@ -56,7 +56,7 @@ namespace MiniKingdom.Game.Tests
 
         void Begin(int minions, float interval = 0.2f, float hp = 1000f, int reward = 4, int lives = 20)
         {
-            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, hp, 1.1f, reward, 1) } };
+            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, hp, 1.1f, reward, 1, heroDamage: 5f, heroInterval: 1f) } };
             var waves = new[] { new WaveDef(new SpawnGroup(EnemyKind.Minion, minions, interval, 0f)), new WaveDef(new SpawnGroup(EnemyKind.Minion, 1, 1f, 0f)) };
             _runner.Begin(new BattleConfig(MeadowVillage.Map, waves, defs, 5000, lives));
         }
@@ -517,7 +517,7 @@ namespace MiniKingdom.Game.Tests
             foreach (EnemyKind kind in groups.Select(g => g.kind).Append(EnemyKind.Minion))
             {
                 EnemyDef d = EnemyCatalog.All[kind];
-                defs[kind] = new EnemyDef(kind, kind == EnemyKind.Minion ? hp : d.Hp * 100f, d.Speed, reward, d.LeakDamage, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
+                defs[kind] = new EnemyDef(kind, kind == EnemyKind.Minion ? hp : d.Hp * 100f, d.Speed, reward, d.LeakDamage, d.HeroDamage, d.HeroInterval, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
             }
             var wave = new WaveDef(groups.Select(g => new SpawnGroup(g.kind, g.count, g.interval, 0f)).ToArray());
             _runner.Begin(new BattleConfig(MeadowVillage.Map, new[] { wave, wave }, defs, 50000, 999));

@@ -128,7 +128,7 @@ namespace MiniKingdom.Core
             new TowerStats(range: 3.5f, damage: 20f, interval: 1.0f, chain: 3, chainRange: 1.6f, chainFalloff: 0.8f),
             new TowerStats(range: 3.6f, damage: 20f, interval: 0f, beamRamp: 0.5f, beamMax: 3f),
             new TowerStats(range: 3.8f, damage: 34f, interval: 0.9f, chain: 5, chainRange: 1.8f, chainFalloff: 0.85f),
-            new TowerStats(range: 4.0f, damage: 34f, interval: 0f, beamRamp: 0.6f, beamMax: 4f),
+            new TowerStats(range: 4.0f, damage: 24f, interval: 0f, beamRamp: 0.6f, beamMax: 4f), // 서리 B와 둘만으로 깨지 않게 34에서 낮췄다
         };
 
         static readonly TowerStats[] Frost =
