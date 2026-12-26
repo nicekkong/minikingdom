@@ -7,7 +7,8 @@ using MiniKingdom.Core;
 namespace MiniKingdom.Game
 {
     /// <summary>
-    /// 강과 다리에서 20웨이브(해골 왕)만큼의 적과 타워 25개가 끝없이 싸우는 전투. 규칙은 게임과 같고, 빠진 적만 바로 채운다.
+    /// 강과 다리에서 20웨이브(해골 왕)만큼의 적과 타워 25개, 영웅 하나가 끝없이 싸우는 전투. 규칙은 게임과 같고, 빠진 적만 바로 채운다.
+    /// 영웅은 쿨타임이 찰 때마다 특수 공격을 쓴다. 쓰러지면 그 효과를 잴 수 없으므로 적은 영웅에게 피해를 주지 못한다.
     /// </summary>
     public class StressBattle
     {
@@ -16,6 +17,9 @@ namespace MiniKingdom.Game
         public const int FewestAllowed = 85;
         const float SpawnGap = 0.06f;      // 같은 종류가 한꺼번에 겹쳐 나오지 않게 하는 틈(초)
         const float RunUpSeconds = 60f;
+        // 유성의 파편, 기절 별, 번개 줄이 겹치니 그릴 것이 가장 많을 듯한 마법사를 길 가운데에 세운다(세 영웅을 재어 비교하지는 않았다).
+        const HeroKind StressHero = HeroKind.Mage;
+        const float HeroAlongPath = 0.5f;
 
         // 게임의 웨이브와 속도를 바꿔도 부하를 견줄 수 있게 정해 둔다. 처음 값은 강과 다리 20웨이브다.
         // 체력 배율은 적이 길을 거의 다 걷고 쓰러지게 하는 값이다. 갑옷, 저항, 되살리기, 부르기는 게임 그대로다.
@@ -70,10 +74,10 @@ namespace MiniKingdom.Game
             var tough = Crowd.ToDictionary(c => c.kind, c =>
             {
                 EnemyDef e = river.Enemies[c.kind];
-                return new EnemyDef(c.kind, e.Hp * c.toughness, c.speed, e.Reward, e.LeakDamage, e.Armor, e.ControlResist,
+                return new EnemyDef(c.kind, e.Hp * c.toughness, c.speed, e.Reward, e.LeakDamage, 0f, e.HeroInterval, e.Armor, e.ControlResist,
                     e.ReviveEvery, e.ReviveRange, e.ReviveCount, e.SummonCount);
             });
-            int gold = Plans.Sum(p => Path(p.tier).Sum(t => TowerCatalog.Cost(p.kind, t)));
+            int gold = Plans.Sum(p => Path(p.tier).Sum(t => TowerCatalog.Cost(p.kind, t))) + HeroCatalog.Cost(StressHero);
             Config = new BattleConfig(river.Map, new[] { new WaveDef(_groups) }, tough, gold, 9999);
         }
 
@@ -87,7 +91,7 @@ namespace MiniKingdom.Game
             if (last == Tier.FinalA || last == Tier.FinalB) yield return last;
         }
 
-        /// <summary>타워를 세우고, 길이 적으로 찰 때까지 화면 없이 미리 진행한다.</summary>
+        /// <summary>타워와 영웅을 세우고, 길이 적으로 찰 때까지 화면 없이 미리 진행한다.</summary>
         public void Prepare(Battle battle)
         {
             for (int i = 0; i < Plans.Length; i++)
@@ -97,6 +101,9 @@ namespace MiniKingdom.Game
                     throw new InvalidOperationException($"[MK] 부하 시험의 {i}번째 타워를 ({Spots[i].X}, {Spots[i].Y})에 세울 수 없다.");
                 foreach (Tier step in Path(tier).Skip(1)) battle.TryUpgrade(tower.Id, tower.Tier, step);
             }
+            MapPath path = Config.Map.Path;
+            HeroResult hired = battle.TryHireHero(StressHero, path.PointAt(path.Length * HeroAlongPath));
+            if (hired != HeroResult.Ok) throw new InvalidOperationException($"[MK] 부하 시험의 영웅을 부를 수 없다: {hired}");
             battle.StartNextWave();
             for (float t = 0f; t < RunUpSeconds; t += BattleClock.Step)
             {
@@ -106,7 +113,7 @@ namespace MiniKingdom.Game
             battle.DrainEvents(new List<BattleEvent>()); // 미리 진행한 동안의 알림은 화면에 보내지 않는다
         }
 
-        /// <summary>빠진 적을 채운다. 전투가 나아가기 바로 전에, 전투가 받을 것과 같은 시간과 배속으로 부른다.</summary>
+        /// <summary>빠진 적을 채우고 특수 공격을 쓴다. 전투가 나아가기 바로 전에, 전투가 받을 것과 같은 시간과 배속으로 부른다.</summary>
         public void Feed(Battle battle, float deltaTime, int speed)
         {
             int steps = _clock.Advance(deltaTime, speed);
@@ -122,6 +129,30 @@ namespace MiniKingdom.Game
                 _wait[g] = SpawnGap;
                 _groups[g] = new SpawnGroup(_groups[g].Kind, _groups[g].Count + 1, 0f, _waveTime); // 지금 길 입구에 나온다
             }
+            if (steps > 0) UseSpecial(battle);
+        }
+
+        // 쿨타임이 찼으면 사거리 안에서 적이 가장 몰린 곳에 유성을 떨어뜨린다.
+        void UseSpecial(Battle battle)
+        {
+            Hero hero = battle.Hero;
+            if (hero == null || hero.SpecialLeft > 0f) return;
+            MapPath path = Config.Map.Path;
+            float radius = hero.Stats.SpecialRadius;
+            Vec2 densest = default;
+            int most = 0;
+            for (int i = 0; i < battle.Enemies.Count; i++)
+            {
+                Vec2 at = path.PointAt(battle.Enemies[i].Distance);
+                if (Vec2.Distance(hero.Position, at) > battle.HeroSpecialRange) continue;
+                int near = 0;
+                for (int j = 0; j < battle.Enemies.Count; j++)
+                    if (Vec2.Distance(at, path.PointAt(battle.Enemies[j].Distance)) <= radius) near++;
+                if (near <= most) continue;
+                most = near;
+                densest = at;
+            }
+            if (most > 0) battle.TrySpecial(densest);
         }
     }
 }

@@ -88,7 +88,7 @@ namespace MiniKingdom.Game.PlayTests
             var defs = groups.ToDictionary(g => g.Item1, g =>
             {
                 EnemyDef d = EnemyCatalog.All[g.Item1];
-                return new EnemyDef(g.Item1, g.Item1 == EnemyKind.King ? 900f : d.Hp, d.Speed * 1.5f, d.Reward, 0, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
+                return new EnemyDef(g.Item1, g.Item1 == EnemyKind.King ? 900f : d.Hp, d.Speed * 1.5f, d.Reward, 0, d.HeroDamage, d.HeroInterval, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
             });
             var wave = new WaveDef(groups.Select(g => new SpawnGroup(g.Item1, g.Item2, 0.25f, 0f)).ToArray());
             _runner.Begin(new BattleConfig(slice.Map, new[] { wave, wave }, defs, 50000, 999));

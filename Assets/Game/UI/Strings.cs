@@ -175,6 +175,24 @@ namespace MiniKingdom.Game
             }
         }
 
+        // ---- 영웅 ----
+
+        public const string Hero = "영웅";
+        public const string HeroCardsTitle = "영웅 부르기";
+        public const string HeroOnlyOne = "한 판에 한 명만 부를 수 있어요";
+        public const string TapPathToHire = "길을 눌러 세워요";
+        public const string TapToAimMeteor = "떨어질 곳을 눌러요";
+        public const string TapPathToMove = "길을 눌러 옮겨요";
+
+        // HeroKind 순서: Knight, Barbarian, Mage
+        static readonly string[] HeroNames = { "방패 기사", "바바리안", "숲의 마법사" };
+        static readonly string[] HeroLines = { "적을 셋까지 막고 버텨요", "도끼로 여럿을 함께 쳐요", "멀리서 쏘고 유성을 불러요" };
+
+        public static string HeroName(HeroKind kind) => HeroNames[(int)kind];
+
+        /// <summary>영웅 카드의 한 줄 설명.</summary>
+        public static string HeroLine(HeroKind kind) => HeroLines[(int)kind];
+
         /// <summary>지도 id에 맞는 화면 이름. 모르는 id는 그대로 돌려준다.</summary>
         public static string MapName(string id)
         {

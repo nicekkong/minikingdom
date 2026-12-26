@@ -19,8 +19,8 @@ namespace MiniKingdom.EditorTools
         const int ArcherTriangles = 1500;
 
         // Medieval 색표에서 쓰는 칸(UV)
-        static readonly Vector2 StoneLight = new Vector2(.3125f, .42f);
-        static readonly Vector2 StoneDark = new Vector2(.3125f, .33f);
+        internal static readonly Vector2 StoneLight = new Vector2(.3125f, .42f);
+        internal static readonly Vector2 StoneDark = new Vector2(.3125f, .33f);
         static readonly Vector2 Wood = new Vector2(.6875f, .90f);
         static readonly Vector2 Gold = new Vector2(.4375f, .735f);
         static readonly Vector2 GoldDark = new Vector2(.4375f, .62f);

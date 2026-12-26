@@ -6,21 +6,28 @@ namespace MiniKingdom.Core.Tests
     public static class TestBattles
     {
         public const int StartGold = 100;
+        /// <summary>시험 적이 영웅을 치는 피해와 간격.</summary>
+        public const float HeroDamage = 5f, HeroInterval = 1f;
 
         public static SpawnGroup Minions(int count, float interval = 1f, float startDelay = 0f) =>
             new SpawnGroup(EnemyKind.Minion, count, interval, startDelay);
 
         public static Battle Make(WaveDef[] waves, int lives = 20, float minionHp = 30f, int startGold = StartGold,
+            float pathWidth = 1f, float minionArmor = 0f, float minionControlResist = 0f) =>
+            new Battle(Config(waves, lives, minionHp, startGold, pathWidth, minionArmor, minionControlResist));
+
+        /// <summary>Make와 같은 판의 설정. 지도 Id는 "test"다(저장을 이어 할 때 쓴다).</summary>
+        public static BattleConfig Config(WaveDef[] waves, int lives = 20, float minionHp = 30f, int startGold = StartGold,
             float pathWidth = 1f, float minionArmor = 0f, float minionControlResist = 0f)
         {
             var path = new MapPath(new[] { new Vec2(0, 0), new Vec2(10, 0) });
             var map = new MapDef("test", path, pathWidth, new Vec2(-5, -5), new Vec2(15, 5), new List<Circle>());
             var enemies = new Dictionary<EnemyKind, EnemyDef>
             {
-                { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, minionHp, 1f, 6, 1, armor: minionArmor, controlResist: minionControlResist) },
-                { EnemyKind.Rogue, new EnemyDef(EnemyKind.Rogue, 20f, 2f, 8, 1) },
+                { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, minionHp, 1f, 6, 1, HeroDamage, HeroInterval, armor: minionArmor, controlResist: minionControlResist) },
+                { EnemyKind.Rogue, new EnemyDef(EnemyKind.Rogue, 20f, 2f, 8, 1, HeroDamage, HeroInterval) },
             };
-            return new Battle(new BattleConfig(map, waves, enemies, startGold, lives));
+            return new BattleConfig(map, waves, enemies, startGold, lives);
         }
 
         public static Battle Make(int waveCount = 2, int minionsPerWave = 1, int lives = 20)

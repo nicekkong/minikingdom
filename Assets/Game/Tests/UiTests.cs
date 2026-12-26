@@ -148,8 +148,8 @@ namespace MiniKingdom.Game.Tests
             Resize(aspect, Notch(aspect));
             Rect safe = InCanvas(Object.FindAnyObjectByType<SafeArea>());
             UiButton[] buttons = _root.GetComponentsInChildren<UiButton>(true);
-            // HUD 8(카드 5장), 타워 메뉴 5, 시작 3(이어 하기 포함), 지도 고르기 3, 일시정지 4, 설정 3, 확인 2, 결과 2
-            Assert.That(buttons.Length, Is.EqualTo(30));
+            // HUD 8(카드 5장), 영웅 5(버튼, 특수 공격, 영웅 카드 3장), 타워 메뉴 5, 시작 3(이어 하기 포함), 지도 고르기 3, 일시정지 4, 설정 3, 확인 2, 결과 2
+            Assert.That(buttons.Length, Is.EqualTo(35));
             foreach (UiButton button in buttons)
             {
                 Rect touch = OnScreenTouch(button, safe);
@@ -168,7 +168,7 @@ namespace MiniKingdom.Game.Tests
             Resize(aspect, Notch(aspect));
             Rect safe = InCanvas(Object.FindAnyObjectByType<SafeArea>());
             string[] maps = MapIds.Select(id => "Map " + id).ToArray();
-            foreach (string name in new[] { "Title Sign", "Pause Panel", "Settings Panel", "Confirm Panel", "Result Panel", "Play", "Continue", "Title Settings", "Byline", "Close Settings", "Maps Header", "Maps Back", "Tower Info" }.Concat(maps))
+            foreach (string name in new[] { "Title Sign", "Pause Panel", "Settings Panel", "Confirm Panel", "Result Panel", "Play", "Continue", "Title Settings", "Byline", "Close Settings", "Maps Header", "Maps Back", "Tower Info", "Hero Button", "Hero Special", "Hero Cards", "Hero Note" }.Concat(maps))
             {
                 Rect rect = InCanvas(Find<RectTransform>(name));
                 Assert.That(rect.xMin >= safe.xMin && rect.xMax <= safe.xMax && rect.yMin >= safe.yMin && rect.yMax <= safe.yMax, Is.True, $"{name} {rect} / {safe}");
@@ -194,7 +194,8 @@ namespace MiniKingdom.Game.Tests
         {
             Resize(aspect, Notch(aspect));
             Rect safe = InCanvas(Object.FindAnyObjectByType<SafeArea>());
-            string[] names = { "Purse", "Wave Sign", "Speed", "Pause", "Card Tray", "Next Wave", "Drag Hint" };
+            // 영웅 버튼 줄(버튼, 특수 공격, 안내 쪽지)은 왼쪽 아래에서 카드 판과 끌기 안내에 닿지 않는다.
+            string[] names = { "Purse", "Wave Sign", "Speed", "Pause", "Card Tray", "Next Wave", "Drag Hint", "Hero Button", "Hero Special", "Hero Note" };
             Rect[] plates = names.Select(n => InCanvas(Find<RectTransform>(n))).ToArray();
             for (int i = 0; i < plates.Length; i++)
             {
@@ -231,6 +232,13 @@ namespace MiniKingdom.Game.Tests
                     Assert.That(width > 0.01f && height > 0.01f, Is.False, $"{buttons[i].name}, {buttons[j].name}");
                 }
             }
+            // 영웅 버튼, 특수 공격, 영웅 카드도 HUD의 다른 버튼과 겹치지 않는다(위에서 함께 쟀다). 카드 판은 영웅 버튼을 가리지 않아 다시 눌러 닫을 수 있다.
+            UiButton[] hud = _root.Find("Safe Area").GetComponentsInChildren<UiButton>(true);
+            foreach (string name in new[] { "Hero Button", "Hero Special" }.Concat(HeroCatalog.Kinds.Select(k => k + " Hero")))
+                Assert.That(hud.Select(b => b.name), Has.Member(name));
+            Rect heroButton = TouchArea(InCanvas(Find<UiButton>("Hero Button")), Find<UiButton>("Hero Button").targetGraphic.raycastPadding);
+            Assert.That(InCanvas(Find<RectTransform>("Hero Cards")).Overlaps(heroButton), Is.False, "영웅 카드가 영웅 버튼을 가린다");
+
             // 카드 말풍선은 누를 곳이 아니다. 떠 있어도 아래 카드와 판이 그대로 눌린다.
             Transform bubble = Find<RectTransform>("Tower Info");
             Assert.That(bubble.GetComponentsInChildren<UiButton>(true), Is.Empty);
@@ -425,7 +433,37 @@ namespace MiniKingdom.Game.Tests
             Assert.That(Object.FindObjectsByType<Canvas>().Length, Is.EqualTo(1));
             Assert.That(Object.FindObjectsByType<EventSystem>().Length, Is.EqualTo(1));
             Assert.That(Object.FindObjectsByType<PlacementController>(FindObjectsInactive.Include).Length, Is.EqualTo(1));
-            Assert.That(Object.FindObjectsByType<RangeRing>(FindObjectsInactive.Include).Length, Is.EqualTo(2));
+            // 놓을 때, 고른 타워, 고른 영웅과 유성 조준
+            Assert.That(Object.FindObjectsByType<RangeRing>(FindObjectsInactive.Include).Length, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void Hero_cards_show_name_price_and_line([ValueSource(nameof(HeroKinds))] HeroKind kind)
+        {
+            Transform card = Find<RectTransform>(kind + " Hero");
+            TMP_Text[] texts = card.GetComponentsInChildren<TMP_Text>(true);
+            string[] shown = texts.Select(t => t.text).ToArray();
+            Assert.That(shown, Has.Member(Strings.HeroName(kind)));
+            Assert.That(shown, Has.Member(Strings.Number(HeroCatalog.Cost(kind))));
+            Assert.That(shown, Has.Member(Strings.HeroLine(kind)));
+            Assert.That(card.Find("Picture").GetComponent<Image>().sprite.name, Is.EqualTo("Hero_" + kind), "온몸 그림");
+            foreach (TMP_Text text in texts)
+            {
+                text.ForceMeshUpdate(true);
+                Assert.That(text.textBounds.size.x, Is.LessThanOrEqualTo(text.rectTransform.rect.width + 0.5f), text.text);
+                Assert.That(text.textBounds.size.y, Is.LessThanOrEqualTo(text.rectTransform.rect.height + 0.5f), text.text);
+                Assert.That(text.fontSize, Is.GreaterThanOrEqualTo(24f), text.text + ": 폰에서 읽을 수 있는 크기");
+            }
+        }
+
+        static IEnumerable<HeroKind> HeroKinds => HeroCatalog.Kinds;
+
+        // 판 위의 영웅 쪽지(묘비 위 남은 초)와 안내 쪽지는 누를 곳이 아니다.
+        [Test]
+        public void Hero_tags_do_not_catch_taps()
+        {
+            foreach (string name in new[] { "Hero Grave Tag", "Hero Note" })
+                Assert.That(Find<RectTransform>(name).GetComponentsInChildren<Graphic>(true).Where(g => g.raycastTarget).Select(g => g.name), Is.Empty, name);
         }
 
         // ---- 자리 ----
@@ -457,7 +495,7 @@ namespace MiniKingdom.Game.Tests
         {
             Use(map);
             Resize(aspect);
-            Rect[] plates = new[] { "Purse", "Wave Sign", "Speed", "Pause", "Card Tray", "Next Wave" }.Select(n => InCanvas(Find<RectTransform>(n))).ToArray();
+            Rect[] plates = new[] { "Purse", "Wave Sign", "Speed", "Pause", "Card Tray", "Next Wave", "Hero Button", "Hero Special" }.Select(n => InCanvas(Find<RectTransform>(n))).ToArray();
             void AssertVisible(Vector3 point, string what)
             {
                 Vector3 view = _camera.WorldToViewportPoint(point);
@@ -932,7 +970,7 @@ namespace MiniKingdom.Game.Tests
 
         // 바뀌는 능력치만 보인다. 공격하는 타워는 v0.1처럼 공격력과 사거리를 늘 보이고, 셋째 줄은 바뀔 때만 나온다.
         [TestCase(TowerKind.Magic, Tier.BranchA, Tier.FinalA, "공격력 20 34|사거리 3.5 3.8|튀는 수 3 5")]
-        [TestCase(TowerKind.Magic, Tier.BranchB, Tier.FinalB, "공격력 20 34|사거리 3.6 4")]
+        [TestCase(TowerKind.Magic, Tier.BranchB, Tier.FinalB, "공격력 20 24|사거리 3.6 4")]
         [TestCase(TowerKind.Frost, Tier.Base, Tier.Reinforced, "공격력 2 3|사거리 2.6 3|감속 35% 45%")]
         [TestCase(TowerKind.Frost, Tier.BranchA, Tier.FinalA, "공격력 3 4|사거리 3 3.3|얼림 0.8초 1.2초")]
         [TestCase(TowerKind.Frost, Tier.BranchB, Tier.FinalB, "공격력 3 4|사거리 3 3.3|추가 피해 20% 40%")]

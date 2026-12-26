@@ -8,6 +8,7 @@ namespace MiniKingdom.Game
     public class BattleViews : MonoBehaviour
     {
         const float BarGap = 0.16f; // 머리 위 체력 막대까지의 틈
+        const float MageHatGap = 0.34f; // 마법사 모자 끝까지
         /// <summary>왕의 막대에 긋는 눈금 수. 병사를 부르는 체력 자리마다 하나.</summary>
         public const int KingNotches = MiniKingdom.Core.Battle.SummonThresholds;
         const int MaxBeams = 32;
@@ -39,12 +40,15 @@ namespace MiniKingdom.Game
         [SerializeField] Transform _towerParent;
         [SerializeField] Transform _projectileParent;
         [SerializeField] Transform _fxParent;
+        [SerializeField] Transform _heroParent;
         [Header("프리팹")]
         [SerializeField] EnemyView[] _enemyPrefabs = new EnemyView[0];
         [SerializeField] TowerView[] _towerPrefabs = new TowerView[0];
         [SerializeField] ProjectileView[] _projectilePrefabs = new ProjectileView[0];
         [SerializeField] FireView _firePrefab;
         [SerializeField] BoneBurst _burstPrefab;
+        [Tooltip("HeroKind 순서")]
+        [SerializeField] HeroView[] _heroPrefabs = new HeroView[0];
 
         readonly Dictionary<EnemyKind, ViewPool<EnemyView>> _enemyPools = new Dictionary<EnemyKind, ViewPool<EnemyView>>();
         readonly Dictionary<AttackStyle, ViewPool<ProjectileView>> _projectilePools = new Dictionary<AttackStyle, ViewPool<ProjectileView>>();
@@ -62,6 +66,8 @@ namespace MiniKingdom.Game
         ViewSet<int, TowerView> _towers;
         ViewSet<int, ProjectileView> _projectiles;
         ViewSet<FirePatch, FireView> _fires;
+        HeroView[] _heroes; // 종류마다 하나. 한 판에 하나만 보인다
+        HeroView _hero;
         Battle _battle;
         bool _connected;
 
@@ -85,6 +91,19 @@ namespace MiniKingdom.Game
             width = 0f;
             return false;
         }
+
+        /// <summary>지금 길 위에 보이는 영웅. 부르기 전이면 null. 누른 곳이 영웅인지는 <see cref="HeroView.HitTest"/>로 본다.</summary>
+        public HeroView Hero
+        {
+            get
+            {
+                Connect();
+                return _hero;
+            }
+        }
+
+        /// <summary>그 영웅의 주색. 아직 보이지 않는 영웅도 알 수 있다.</summary>
+        public Color HeroColor(HeroKind kind) => _heroPrefabs[(int)kind].MainColor;
 
         public bool TryGetEnemy(int id, out EnemyView view)
         {
@@ -121,6 +140,7 @@ namespace MiniKingdom.Game
             foreach ((AttackStyle style, int count) in ProjectilePrewarm) _projectilePools[style].Prewarm(count);
             _firePool.Prewarm(FirePrewarm);
             _burstPool.Prewarm(BurstPrewarm);
+            for (int i = 0; i < _heroes.Length; i++) HeroOf((HeroKind)i);
         }
 
         void LateUpdate() => Refresh(Time.deltaTime);
@@ -142,7 +162,10 @@ namespace MiniKingdom.Game
             float timeScale = _runner.TimeScale;
             float elapsed = deltaTime * timeScale;
 
+            _bars.Begin(_camera.transform);
             RefreshEnemies(timeScale, elapsed);
+            RefreshHero(timeScale, elapsed);
+            _bars.End();
             RefreshTowers(elapsed);
             if (_runner.Finished) WindDown(elapsed);
             else
@@ -193,6 +216,25 @@ namespace MiniKingdom.Game
                 case BattleEventType.MinePaid:
                     if (_towers.TryGet(e.Id, out TowerView pulsing)) pulsing.Pulse();
                     break;
+                case BattleEventType.HeroHired:
+                    ShowHero().Arrive();
+                    break;
+                case BattleEventType.HeroAttacked:
+                    ShowHero()?.Attack(_enemies.TryGet(e.Id, out EnemyView struck) ? struck.transform.position : Ground(e.Position));
+                    break;
+                case BattleEventType.HeroHurt:
+                    ShowHero()?.Hurt();
+                    if (_enemies.TryGet(e.Id, out EnemyView striker)) striker.Swing();
+                    break;
+                case BattleEventType.HeroSpecial:
+                    ShowHero()?.Special(Ground(e.Position));
+                    break;
+                case BattleEventType.HeroDied:
+                    ShowHero()?.Fall();
+                    break;
+                case BattleEventType.HeroRevived:
+                    ShowHero()?.Revive();
+                    break;
             }
         }
 
@@ -210,6 +252,7 @@ namespace MiniKingdom.Game
             _bursts.Clear();
             _beamCount = 0;
             if (_beams != null) _beams.Clear();
+            HideHero();
         }
 
         // ---- 상태 맞추기 ----
@@ -220,7 +263,6 @@ namespace MiniKingdom.Game
             IReadOnlyList<Enemy> enemies = _battle.Enemies;
             bool finished = _runner.Finished;
             _enemies.BeginRound();
-            _bars.Begin(_camera.transform);
             for (int i = 0; i < enemies.Count; i++)
             {
                 Enemy enemy = enemies[i];
@@ -241,9 +283,59 @@ namespace MiniKingdom.Game
                 if (enemy.Hp < enemy.Def.Hp || king)
                     _bars.Add(view.transform.position + Vector3.up * (view.Height + BarGap), enemy.Hp / enemy.Def.Hp, view.BarScale, king ? KingNotches : 0);
             }
-            _bars.End();
             _enemies.EndRound();
         }
+
+        // 전투의 영웅에 맞는 모습을 보인다. 부르기 전이면 null.
+        HeroView ShowHero()
+        {
+            Hero hero = _battle.Hero;
+            if (hero == null)
+            {
+                HideHero();
+                return null;
+            }
+            HeroView view = HeroOf(hero.Kind);
+            if (_hero == view) return view;
+            HideHero();
+            _hero = view;
+            view.gameObject.SetActive(true);
+            view.Show(hero, _runner.Map.Path);
+            return view;
+        }
+
+        void HideHero()
+        {
+            if (_hero == null) return;
+            _hero.gameObject.SetActive(false);
+            _hero = null;
+        }
+
+        HeroView HeroOf(HeroKind kind)
+        {
+            int i = (int)kind;
+            if (_heroes[i] != null) return _heroes[i];
+            HeroView view = Instantiate(_heroPrefabs[i], _heroParent);
+            view.gameObject.SetActive(false);
+            return _heroes[i] = view;
+        }
+
+        void RefreshHero(float timeScale, float elapsed)
+        {
+            HeroView view = ShowHero();
+            if (view == null) return;
+            Hero hero = _battle.Hero;
+            if (_runner.Finished) view.Stand(timeScale, elapsed);
+            else view.Follow(hero, timeScale, elapsed);
+            // 영웅의 막대는 늘 보인다. 쓰러져 있는 동안에는 묘비만 남는다.
+            if (hero.State != HeroState.Dead)
+                _bars.AddHero(view.transform.position + Vector3.up * (view.Height + BarGap + HatGap(hero.Kind)), hero.Hp / hero.MaxHp);
+        }
+
+        // 마법사의 큰 모자는 키(Height)보다 높이 솟아 있어 막대가 모자를 가리지 않게 더 띄운다.
+        static float HatGap(HeroKind kind) => kind == HeroKind.Mage ? MageHatGap : 0f;
+
+        static Vector3 Ground(Vec2 p) => new Vector3(p.X, 0f, p.Y);
 
         void RefreshTowers(float elapsed)
         {
@@ -398,6 +490,7 @@ namespace MiniKingdom.Game
             foreach (ProjectileView prefab in _projectilePrefabs) _projectilePools.Add(prefab.Style, PoolOf(prefab, _projectileParent));
             foreach (TowerView prefab in _towerPrefabs) _towerPools.Add((prefab.Kind, prefab.Tier), PoolOf(prefab, _towerParent));
             _firePool = PoolOf(_firePrefab, _fxParent);
+            _heroes = new HeroView[_heroPrefabs.Length];
             _burstPool = new ViewPool<BoneBurst>(() =>
             {
                 BoneBurst burst = Instantiate(_burstPrefab, _fxParent);

@@ -11,6 +11,8 @@ namespace MiniKingdom.Game.Tests
     public class BattleViewsTests
     {
         static readonly Vec2 NearRoad = new Vec2(-3f, 2.4f);
+        // 시험용 병사가 막혔을 때 영웅을 치는 힘과 간격. 영웅이 쉽게 쓰러지지 않는 약한 값이다.
+        const float MinionHeroDamage = 5f, MinionHeroInterval = 1f;
 
         BattleRunner _runner;
         BattleViews _views;
@@ -29,7 +31,7 @@ namespace MiniKingdom.Game.Tests
 
         void Begin(int minions, float interval, float hp = 1000f, int gold = 5000, int lives = 20)
         {
-            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, hp, 1.1f, 4, 1) } };
+            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, hp, 1.1f, 4, 1, heroDamage: MinionHeroDamage, heroInterval: MinionHeroInterval) } };
             var waves = new[] { new WaveDef(new SpawnGroup(EnemyKind.Minion, minions, interval, 0f)), new WaveDef(new SpawnGroup(EnemyKind.Minion, 1, 1f, 0f)) };
             _runner.Begin(new BattleConfig(MeadowVillage.Map, waves, defs, gold, lives));
         }
@@ -106,6 +108,28 @@ namespace MiniKingdom.Game.Tests
             Assert.That(EnemyView.CollapseSeconds + BoneBurst.Seconds, Is.LessThan(1.2f));
             Frames(BoneBurst.Seconds + 0.05f);
             Assert.That(_views.FinishingCount + _views.BurstCount, Is.Zero);
+        }
+
+        // 영웅에게 막힌 적은 걷기 대신 공격 동작을 한다. 영웅이 떠나면 다시 걷는다.
+        [Test]
+        public void Blocked_enemy_plays_attack()
+        {
+            Begin(minions: 1, interval: 1f);
+            MapPath path = MeadowVillage.Map.Path;
+            Assert.That(_runner.Battle.TryHireHero(HeroKind.Knight, path.PointAt(6f)), Is.EqualTo(HeroResult.Ok));
+            _runner.Battle.StartNextWave();
+            RunUntil(() => _runner.Battle.Enemies.Count == 1 && _runner.Battle.Enemies[0].Blocked);
+            Frame();
+            Assert.That(_views.TryGetEnemy(_runner.Battle.Enemies[0].Id, out EnemyView enemy), Is.True);
+            Assert.That(enemy.Fighting, Is.True, "막히면 싸운다");
+            var animator = enemy.GetComponentInChildren<Animator>();
+            animator.Update(0f); // 편집 모드에서는 Animator가 스스로 움직이지 않는다
+            Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName("Attack") || animator.GetNextAnimatorStateInfo(0).IsName("Attack"), Is.True, "공격 동작");
+
+            Assert.That(_runner.Battle.TryMoveHero(path.PointAt(14f)), Is.EqualTo(HeroResult.Ok));
+            Frame();
+            Assert.That(enemy.Fighting, Is.False, "영웅이 떠나면 다시 걷는다");
+            Assert.That(_views.Hero.Pose, Is.EqualTo(HeroPose.Walk));
         }
 
         [Test]
@@ -246,7 +270,7 @@ namespace MiniKingdom.Game.Tests
         // 두 번째 웨이브 없이 끝나는 전투로 바꾼다.
         void SkipSecondWave()
         {
-            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, 1e6f, 1.1f, 4, 1) } };
+            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, 1e6f, 1.1f, 4, 1, heroDamage: MinionHeroDamage, heroInterval: MinionHeroInterval) } };
             _runner.Begin(new BattleConfig(MeadowVillage.Map, new[] { new WaveDef(new SpawnGroup(EnemyKind.Minion, 1, 1f, 0f)) }, defs, 5000, 20));
         }
 
@@ -406,7 +430,7 @@ namespace MiniKingdom.Game.Tests
             foreach (EnemyKind kind in groups.Select(g => g.kind).Append(EnemyKind.Minion))
             {
                 EnemyDef d = EnemyCatalog.All[kind];
-                defs[kind] = new EnemyDef(kind, hp, d.Speed, d.Reward, d.LeakDamage, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
+                defs[kind] = new EnemyDef(kind, hp, d.Speed, d.Reward, d.LeakDamage, d.HeroDamage, d.HeroInterval, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
             }
             var wave = new WaveDef(groups.Select(g => new SpawnGroup(g.kind, g.count, 0.4f, 0f)).ToArray());
             _runner.Begin(new BattleConfig(MeadowVillage.Map, new[] { wave, wave }, defs, 50000, 999));

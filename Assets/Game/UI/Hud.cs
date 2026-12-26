@@ -20,6 +20,7 @@ namespace MiniKingdom.Game
         [SerializeField] BattleRunner _runner;
         [SerializeField] PlacementController _placement;
         [SerializeField] TowerInfoBubble _bubble;
+        [SerializeField] HeroController _heroes;
         [SerializeField] TMP_Text _lives;
         [SerializeField] TMP_Text _gold;
         [SerializeField] RectTransform _goldGroup;
@@ -84,6 +85,9 @@ namespace MiniKingdom.Game
             Denied?.Invoke();
         }
 
+        /// <summary>누른 일을 해 줄 수 없다고 거절 소리만 낸다. 영웅을 길이 아닌 곳에 세우거나 유성을 원 밖에 떨어뜨리려 할 때.</summary>
+        public void Deny() => Denied?.Invoke();
+
         /// <summary>카드나 버튼이 누른 일을 해 줄 수 없었다.</summary>
         public event Action Denied;
 
@@ -147,11 +151,11 @@ namespace MiniKingdom.Game
             _glow.color = glow;
         }
 
-        // 첫 타워를 세우기 전에만 보인다. 카드 말풍선이 떠 있으면 같은 안내가 말풍선에 있으므로 숨긴다.
+        // 첫 타워를 세우기 전에만 보인다. 카드 말풍선이 떠 있으면 같은 안내가 말풍선에 있으므로 숨긴다. 영웅 카드가 떠 있으면 그 뒤에 가리므로 숨긴다.
         void RefreshHint(Battle battle)
         {
             bool firstTime = battle.State == BattleState.Preparing && battle.Towers.Count == 0;
-            SetActive(_hint, firstTime && !_placement.Active && !_limitNote.gameObject.activeSelf && !_bubble.IsOpen);
+            SetActive(_hint, firstTime && !_placement.Active && !_limitNote.gameObject.activeSelf && !_bubble.IsOpen && !_heroes.CardsOpen);
         }
 
         // 금광을 팔거나 새 판이 되어 자리가 나면 남은 시간과 상관없이 지운다.

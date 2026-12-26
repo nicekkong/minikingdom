@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 
 namespace MiniKingdom.Core.Tests
@@ -136,6 +137,158 @@ namespace MiniKingdom.Core.Tests
         {
             Assert.IsFalse(BattleSave.TryRead(text, out BattleSave save), text);
             Assert.That(save, Is.Null);
+        }
+
+        // ---- 영웅 ----
+
+        static WaveDef[] TwoWaves => new[] { new WaveDef(TestBattles.Minions(1)), new WaveDef(TestBattles.Minions(1)) };
+
+        static Battle ResumeTest(BattleSave save, float minionHp) =>
+            Battle.Resume(TestBattles.Config(TwoWaves, 20, minionHp, 1000), Reread(save));
+
+        static void AssertSameHero(Hero was, Hero now)
+        {
+            Assert.That(now, Is.Not.Null);
+            Assert.That(now.Kind, Is.EqualTo(was.Kind));
+            Assert.That(now.State, Is.EqualTo(was.State));
+            Assert.That(now.Hp, Is.EqualTo(was.Hp));
+            Assert.That(now.PathDistance, Is.EqualTo(was.PathDistance));
+            Assert.That(now.Destination, Is.EqualTo(was.Destination));
+            Assert.That(now.Position.X, Is.EqualTo(was.Position.X));
+            Assert.That(now.Position.Y, Is.EqualTo(was.Position.Y));
+            Assert.That(now.RespawnLeft, Is.EqualTo(was.RespawnLeft));
+            Assert.That(now.SpecialLeft, Is.EqualTo(was.SpecialLeft));
+            Assert.That(now.Blocking.Count, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Save_round_trips_walking_and_dead_hero()
+        {
+            // 걷는 중: 바바리안이 첫 웨이브를 막고, 회오리를 쓴 뒤 걸어가는 동안 저장한다.
+            Battle walking = TestBattles.Make(TwoWaves, 20, 5f, 1000);
+            Assert.That(walking.TryHireHero(HeroKind.Barbarian, new Vec2(5, 0)), Is.EqualTo(HeroResult.Ok));
+            walking.StartNextWave();
+            RunToIntermission(walking, 1);
+            Assert.That(walking.TrySpecial(default), Is.EqualTo(HeroResult.Ok));
+            Assert.That(walking.TryMoveHero(new Vec2(1, 0)), Is.EqualTo(HeroResult.Ok));
+            TestBattles.Run(walking, 0.5f);
+            walking.Hero.Hp = 123.456f;
+            Assert.That(walking.Hero.State, Is.EqualTo(HeroState.Walking));
+            Assert.That(walking.Hero.SpecialLeft, Is.GreaterThan(0f));
+
+            BattleSave save = walking.Snapshot("test");
+            Assert.That(save.Write(), Does.Contain("\nhero 1 "));
+            Battle resumed = ResumeTest(save, 5f);
+            Assert.That(resumed, Is.Not.Null);
+            Assert.That(resumed.HeroHired, Is.True);
+            AssertSameHero(walking.Hero, resumed.Hero);
+
+            // 쓰러진 중: 마법사가 튼튼한 병사에게 쓰러지고, 병사가 빠져나가 웨이브가 끝난 뒤 저장한다.
+            Battle dead = TestBattles.Make(TwoWaves, 20, 1000f, 1000);
+            Assert.That(dead.TryHireHero(HeroKind.Mage, new Vec2(5, 0)), Is.EqualTo(HeroResult.Ok));
+            dead.StartNextWave();
+            RunToIntermission(dead, 1);
+            Assert.That(dead.Hero.State, Is.EqualTo(HeroState.Dead));
+            Assert.That(dead.Hero.RespawnLeft, Is.GreaterThan(0f));
+
+            Battle back = ResumeTest(dead.Snapshot("test"), 1000f);
+            Assert.That(back, Is.Not.Null);
+            AssertSameHero(dead.Hero, back.Hero);
+
+            // 이어 한 영웅도 같은 때에 같은 자리에서 일어난다.
+            float respawn = dead.Hero.RespawnLeft;
+            TestBattles.Run(dead, respawn + 0.1f);
+            TestBattles.Run(back, respawn + 0.1f);
+            Assert.That(back.Hero.State, Is.EqualTo(HeroState.Standing));
+            AssertSameHero(dead.Hero, back.Hero);
+        }
+
+        [Test]
+        public void Save_without_hero_line_still_reads()
+        {
+            const string old = "mk-save 1\nmap test\nwave 1\ngold 300\nlives 20\nkills 3\ntowers 0\nend\n";
+            Assert.IsTrue(BattleSave.TryRead(old, out BattleSave save));
+            Assert.That(save.Hero, Is.Null);
+            Assert.That(save.Write(), Is.EqualTo(old), "영웅이 없으면 줄을 쓰지 않는다");
+
+            Battle resumed = Battle.Resume(TestBattles.Config(TwoWaves, 20, 30f, 1000), save);
+            Assert.That(resumed, Is.Not.Null);
+            Assert.That(resumed.HeroHired, Is.False);
+            Assert.That(resumed.Hero, Is.Null);
+            Assert.That(resumed.TryHireHero(HeroKind.Knight, new Vec2(5, 0)), Is.EqualTo(HeroResult.Ok), "아직 부를 수 있다");
+        }
+
+        [Test]
+        public void Hired_hero_cannot_be_hired_again_after_resume()
+        {
+            Battle battle = TestBattles.Make(TwoWaves, 20, 5f, 1000);
+            Assert.That(battle.TryHireHero(HeroKind.Knight, new Vec2(5, 0)), Is.EqualTo(HeroResult.Ok));
+            battle.StartNextWave();
+            RunToIntermission(battle, 1);
+
+            Battle resumed = ResumeTest(battle.Snapshot("test"), 5f);
+            Assert.That(resumed.HeroHired, Is.True);
+            int gold = resumed.Gold;
+            Assert.That(resumed.TryHireHero(HeroKind.Mage, new Vec2(3, 0)), Is.EqualTo(HeroResult.AlreadyHired));
+            Assert.That(resumed.Gold, Is.EqualTo(gold));
+            Assert.That(resumed.Hero.Kind, Is.EqualTo(HeroKind.Knight));
+        }
+
+        [Test]
+        public void Bad_hero_line_is_refused()
+        {
+            Battle battle = TestBattles.Make(TwoWaves, 20, 5f, 1000);
+            Assert.That(battle.TryHireHero(HeroKind.Knight, new Vec2(5, 0)), Is.EqualTo(HeroResult.Ok));
+            battle.StartNextWave();
+            RunToIntermission(battle, 1);
+            BattleSave good = battle.Snapshot("test");
+            string text = good.Write();
+            Refused(text.Replace("\nhero 0 ", "\nhero 9 "));
+            Refused(text.Replace("\nhero 0 ", "\nhero 0 NaN "));
+            Refused(text.Replace("\nhero 0 ", "\nhero "));
+            Refused(text.Replace("\nend", "\n" + text.Split('\n').First(l => l.StartsWith("hero ")) + "\nend"));
+
+            void Refuse(System.Action<SavedHero> spoil, string why)
+            {
+                BattleSave save = Reread(good);
+                spoil(save.Hero);
+                Assert.That(Battle.Resume(TestBattles.Config(TwoWaves, 20, 5f, 1000), save), Is.Null, why);
+            }
+            Assert.That(ResumeTest(good, 5f), Is.Not.Null);
+            Refuse(h => h.PathDistance = 50f, "길 밖");
+            Refuse(h => h.Destination = -1f, "목적지가 길 밖");
+            Refuse(h => h.Hp = 0f, "체력 없이 살아 있다");
+            Refuse(h => h.RespawnLeft = 5f, "체력이 있는데 쓰러져 있다");
+            Refuse(h => { h.Hp = 0f; h.RespawnLeft = 5f; h.Destination = h.PathDistance + 1f; }, "쓰러진 채로 걷는다");
+            Refuse(h => h.SpecialLeft = -1f, "쿨타임이 음수");
+            Refuse(h => { h.Hp = 0f; h.RespawnLeft = -1f; }, "부활 시간이 음수");
+        }
+
+        // 영웅 값을 줄인 뒤의 예전 저장처럼 최댓값을 넘는 체력, 쿨타임, 부활 시간은 버리지 않고 최댓값으로 자른다.
+        [Test]
+        public void Hero_values_over_the_limit_are_clamped()
+        {
+            Battle battle = TestBattles.Make(TwoWaves, 20, 5f, 1000);
+            Assert.That(battle.TryHireHero(HeroKind.Knight, new Vec2(5, 0)), Is.EqualTo(HeroResult.Ok));
+            battle.StartNextWave();
+            RunToIntermission(battle, 1);
+            BattleSave good = battle.Snapshot("test");
+            HeroStats s = HeroCatalog.Stats(HeroKind.Knight);
+
+            BattleSave living = Reread(good);
+            living.Hero.Hp = 1e6f;
+            living.Hero.SpecialLeft = 1e3f;
+            Hero hero = Battle.Resume(TestBattles.Config(TwoWaves, 20, 5f, 1000), living).Hero;
+            Assert.That(hero.Hp, Is.EqualTo(s.MaxHp));
+            Assert.That(hero.SpecialLeft, Is.EqualTo(s.SpecialCooldown));
+
+            BattleSave dead = Reread(good);
+            dead.Hero.Hp = 0f;
+            dead.Hero.Destination = dead.Hero.PathDistance;
+            dead.Hero.RespawnLeft = 1e3f;
+            Hero fallen = Battle.Resume(TestBattles.Config(TwoWaves, 20, 5f, 1000), dead).Hero;
+            Assert.That(fallen.State, Is.EqualTo(HeroState.Dead));
+            Assert.That(fallen.RespawnLeft, Is.EqualTo(s.RespawnSeconds));
         }
 
         [Test]

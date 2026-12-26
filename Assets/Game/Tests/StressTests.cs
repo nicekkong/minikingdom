@@ -122,6 +122,51 @@ namespace MiniKingdom.Game.Tests
             Assert.That(battle.State, Is.EqualTo(BattleState.Fighting));
         }
 
+        // 부하 시험의 모든 재는 구간에 영웅의 특수 공격이 들어가야 한다.
+        [Test]
+        public void Stress_battle_uses_hero_specials()
+        {
+            var stress = new StressBattle();
+            var battle = new Battle(stress.Config);
+            stress.Prepare(battle);
+            Assert.That(battle.Hero, Is.Not.Null, "부하 판에 영웅이 있다");
+
+            float cooldown = battle.Hero.Stats.SpecialCooldown;
+            const int seconds = 180;
+            int casts = 0, impacts = 0, fewestCaught = int.MaxValue;
+            float since = 0f, longest = 0f;
+            var events = new List<BattleEvent>();
+            for (int i = 0; i < seconds * 60; i++)
+            {
+                stress.Feed(battle, BattleClock.Step, 1);
+                battle.Tick(BattleClock.Step);
+                since += BattleClock.Step;
+                events.Clear();
+                battle.DrainEvents(events);
+                foreach (BattleEvent e in events)
+                {
+                    if (e.Type == BattleEventType.HeroSpecial)
+                    {
+                        casts++;
+                        longest = Mathf.Max(longest, since);
+                        since = 0f;
+                    }
+                    else if (e.Type == BattleEventType.MeteorImpact)
+                    {
+                        impacts++;
+                        fewestCaught = Mathf.Min(fewestCaught, battle.Enemies.Count(x => x.Alive && Vec2.Distance(e.Position, stress.Config.Map.Path.PointAt(x.Distance)) <= e.Amount));
+                    }
+                }
+                Assert.That(battle.Hero.State, Is.Not.EqualTo(HeroState.Dead), "영웅이 쓰러지면 특수 공격이 끊긴다");
+            }
+            longest = Mathf.Max(longest, since);
+            TestContext.WriteLine($"{seconds}초: 특수 공격 {casts}번, 낙하 {impacts}번, 가장 긴 간격 {longest:0.00}초, 낙하에 든 적 최소 {fewestCaught}");
+            Assert.That(longest, Is.LessThanOrEqualTo(cooldown + 0.1f), "쿨타임마다 터진다");
+            Assert.That(casts, Is.GreaterThanOrEqualTo((int)(seconds / cooldown) - 1));
+            Assert.That(impacts, Is.GreaterThanOrEqualTo(casts - 1));
+            Assert.That(fewestCaught, Is.GreaterThanOrEqualTo(5), "붐비는 곳에 떨어진다");
+        }
+
         [Test]
         public void Android_player_settings_fit_the_release()
         {

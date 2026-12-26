@@ -20,8 +20,13 @@ namespace MiniKingdom.Core
         public readonly int ReviveCount;
         /// <summary>체력이 75, 50, 25%로 떨어질 때마다 부르는 병사 수.</summary>
         public readonly int SummonCount;
+        /// <summary>막혀 있을 때 HeroInterval초마다 영웅에게 주는 피해.</summary>
+        public readonly float HeroDamage;
+        public readonly float HeroInterval;
 
+        /// <summary>영웅을 치는 피해와 간격은 기본값이 없다. 모든 적이 제 값을 적어야 한다.</summary>
         public EnemyDef(EnemyKind kind, float hp, float speed, int reward, int leakDamage,
+            float heroDamage, float heroInterval,
             float armor = 0f, float controlResist = 0f,
             float reviveEvery = 0f, float reviveRange = 0f, int reviveCount = 0, int summonCount = 0)
         {
@@ -36,6 +41,8 @@ namespace MiniKingdom.Core
             ReviveRange = reviveRange;
             ReviveCount = reviveCount;
             SummonCount = summonCount;
+            HeroDamage = heroDamage;
+            HeroInterval = heroInterval;
         }
     }
 
@@ -58,6 +65,10 @@ namespace MiniKingdom.Core
         public bool Alive { get; internal set; }
         /// <summary>마법사가 되살린 적. 다시 되살아나지 않는다.</summary>
         public bool Revived { get; internal set; }
+        /// <summary>영웅에게 막혀 멈춰 있다.</summary>
+        public bool Blocked { get; internal set; }
+        /// <summary>기사의 도발로 멈춰서 기사를 공격하는 남은 시간.</summary>
+        public float TauntLeft { get; internal set; }
 
         internal float ReviveClock;    // 마지막 되살리기 뒤 살아 있은 시간
         internal int SummonsDone;      // 넘은 체력 문턱 수
@@ -66,6 +77,7 @@ namespace MiniKingdom.Core
         internal float VulnerableLeft; // 한파 감속이 남은 시간(다른 감속은 늘리지 않는다)
         internal float BurnAccum; // 아직 EnemyHit로 알리지 않은 불 피해
         internal float BurnClock; // 마지막 알림 뒤 불에 탄 시간
+        internal float HeroCooldown; // 막힌 뒤 다음에 영웅을 칠 때까지 남은 시간
 
         internal Enemy(int id, EnemyDef def)
         {

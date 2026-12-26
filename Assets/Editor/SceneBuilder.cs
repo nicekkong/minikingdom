@@ -156,7 +156,7 @@ namespace MiniKingdom.EditorTools
         static BattleRunner BuildBattle()
         {
             Transform Parent(string name) => new GameObject(name).transform;
-            Transform enemies = Parent("Enemies"), towers = Parent("Towers"), projectiles = Parent("Projectiles"), fx = Parent("Fx");
+            Transform enemies = Parent("Enemies"), towers = Parent("Towers"), projectiles = Parent("Projectiles"), fx = Parent("Fx"), heroes = Parent("Heroes");
 
             var bars = new GameObject("Health Bars", typeof(MeshFilter), typeof(MeshRenderer), typeof(HealthBars));
             bars.transform.SetParent(fx, false);
@@ -169,10 +169,11 @@ namespace MiniKingdom.EditorTools
             var battle = new GameObject("Battle", typeof(BattleRunner), typeof(BattleViews));
             PrefabBuilder.Assign(battle.GetComponent<BattleViews>(),
                 ("_runner", battle.GetComponent<BattleRunner>()), ("_camera", Camera.main), ("_bars", bars.GetComponent<HealthBars>()), ("_beams", beams),
-                ("_enemyParent", enemies), ("_towerParent", towers), ("_projectileParent", projectiles), ("_fxParent", fx),
+                ("_enemyParent", enemies), ("_towerParent", towers), ("_projectileParent", projectiles), ("_fxParent", fx), ("_heroParent", heroes),
                 ("_enemyPrefabs", PrefabBuilder.Enemies()), ("_towerPrefabs", PrefabBuilder.Towers()),
                 ("_projectilePrefabs", PrefabBuilder.Projectiles()),
-                ("_firePrefab", PrefabBuilder.Load<FireView>("FirePatch")), ("_burstPrefab", PrefabBuilder.Load<BoneBurst>("BoneBurst")));
+                ("_firePrefab", PrefabBuilder.Load<FireView>("FirePatch")), ("_burstPrefab", PrefabBuilder.Load<BoneBurst>("BoneBurst")),
+                ("_heroPrefabs", HeroPrefabs.Heroes()));
             return battle.GetComponent<BattleRunner>();
         }
 

@@ -902,6 +902,7 @@ MonoBehaviour:
   _height: 1.428
   _barScale: 2.2
   _deathClipSeconds: 2
+  _attackSeconds: 1.0666667
 --- !u!1 &6360028782922014622
 GameObject:
   m_ObjectHideFlags: 0

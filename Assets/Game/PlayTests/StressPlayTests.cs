@@ -53,16 +53,19 @@ namespace MiniKingdom.Game.PlayTests
             var stress = new GameObject("Stress").AddComponent<StressMode>();
             stress.WarmUpSeconds = 0.5f;
             stress.MeasureSeconds = 1f;
-            bool sawShadowless = false;
+            bool sawShadowless = false, sawHero = false;
+            var views = Object.FindAnyObjectByType<BattleViews>();
             var progress = new[] { new HashSet<string>(), new HashSet<string>(), new HashSet<string>() };
             while (!stress.Done)
             {
                 if (stress.Measuring) progress[stress.Results.Count].Add(stress.GetComponentInChildren<TMP_Text>().text);
+                if (stress.Measuring && views.Hero != null && views.Hero.gameObject.activeInHierarchy && views.Hero.BodyShown) sawHero = true;
                 if (stress.Results.Count == 2 && Object.FindObjectsByType<EnemyView>().All(e => e.GetComponentInChildren<SkinnedMeshRenderer>().shadowCastingMode == ShadowCastingMode.Off)) sawShadowless = true;
                 yield return null;
             }
             Assert.That(stress.Results.Select(r => r.LogName), Is.EqualTo(new[] { "high", "low", "high_no_enemy_shadows" }));
             Assert.That(sawShadowless, Is.True);
+            Assert.That(sawHero, Is.True, "재는 동안 영웅이 보인다");
             Assert.That(progress.Select(p => p.Count), Is.EqualTo(new[] { 1, 1, 1 }), "재는 동안 글이 바뀌지 않는다");
             foreach (StressMode.Result r in stress.Results)
             {

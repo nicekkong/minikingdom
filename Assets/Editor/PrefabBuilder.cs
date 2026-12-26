@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 
 namespace MiniKingdom.EditorTools
 {
-    /// <summary>적, 투사체, 효과 프리팹을 KayKit 모델로 만든다. 타워는 <see cref="TowerPrefabs"/>가 맡는다.</summary>
+    /// <summary>적, 투사체, 효과 프리팹을 KayKit 모델로 만든다. 타워는 <see cref="TowerPrefabs"/>, 영웅은 <see cref="HeroPrefabs"/>가 맡는다.</summary>
     public static class PrefabBuilder
     {
         public const string Dir = "Assets/Prefabs";
@@ -45,16 +45,16 @@ namespace MiniKingdom.EditorTools
             ArtImport.Run();
             _models = null;
             // 걷기 동작은 모두 초당 0.35 이하로 느려서 병사의 속도(1.1)에 맞추면 발이 서너 배로 빨리 구른다. 무거운 달리기가 자연스럽다.
-            BuildEnemy(EnemyKind.Minion, "Skeleton_Minion", "Running_B", 0.78f, 2.17f, model => Hold(model, "Skeleton_Blade", "handslot.r", 0.85f));
-            BuildEnemy(EnemyKind.Rogue, "Skeleton_Rogue", "Running_A", 0.72f, 2.31f, model =>
+            BuildEnemy(EnemyKind.Minion, "Skeleton_Minion", "Running_B", "1H_Melee_Attack_Chop", 0.78f, 2.17f, model => Hold(model, "Skeleton_Blade", "handslot.r", 0.85f));
+            BuildEnemy(EnemyKind.Rogue, "Skeleton_Rogue", "Running_A", "Dualwield_Melee_Attack_Chop", 0.72f, 2.31f, model =>
             {
                 Hold(model, "Skeleton_Blade", "handslot.r", 0.62f);
                 Hold(model, "Skeleton_Blade", "handslot.l", 0.62f);
             });
-            BuildEnemy(EnemyKind.Shield, "Skeleton_Warrior", "Running_B", WarriorHeight, WarriorModelHeight, model => Hold(model, "Skeleton_Shield_Large_A", "handslot.l", 1f));
-            BuildEnemy(EnemyKind.Mage, "Skeleton_Mage", "Running_B", 0.80f, 2.30f, model => Hold(model, "Skeleton_Staff", "handslot.r", 1f));
+            BuildEnemy(EnemyKind.Shield, "Skeleton_Warrior", "Running_B", "1H_Melee_Attack_Chop", WarriorHeight, WarriorModelHeight, model => Hold(model, "Skeleton_Shield_Large_A", "handslot.l", 1f));
+            BuildEnemy(EnemyKind.Mage, "Skeleton_Mage", "Running_B", "Spellcast_Shoot", 0.80f, 2.30f, model => Hold(model, "Skeleton_Staff", "handslot.r", 1f));
             // 왕은 느려서 걷기 동작이 1배속 가까이에 맞는다. 투구 대신 금관을 쓴다.
-            BuildEnemy(EnemyKind.King, "Skeleton_Warrior", "Walking_B", WarriorHeight * KingSize, WarriorModelHeight, model =>
+            BuildEnemy(EnemyKind.King, "Skeleton_Warrior", "Walking_B", "1H_Melee_Attack_Chop", WarriorHeight * KingSize, WarriorModelHeight, model =>
             {
                 Object.DestroyImmediate(model.GetComponentsInChildren<Renderer>().First(part => part.name == "Skeleton_Warrior_Helmet").gameObject);
                 Hold(model, "Skeleton_Axe", "handslot.r", 1f);
@@ -67,6 +67,7 @@ namespace MiniKingdom.EditorTools
             BuildFirePatch();
             BuildBoneBurst();
             TowerPrefabs.Build();
+            HeroPrefabs.Build();
             AssetDatabase.SaveAssets();
             Debug.Log("[MK] PrefabBuilder.Build 완료");
         }
@@ -87,10 +88,12 @@ namespace MiniKingdom.EditorTools
 
         // ---- 적 ----
 
-        static void BuildEnemy(EnemyKind kind, string modelName, string moveClip, float height, float modelHeight, Action<GameObject> equip, float barScale = 1f)
+        // attackClip은 영웅에게 막히거나 도발당해 영웅을 칠 때의 동작이다.
+        static void BuildEnemy(EnemyKind kind, string modelName, string moveClip, string attackClip, float height, float modelHeight, Action<GameObject> equip, float barScale = 1f)
         {
             string modelPath = ModelPath(modelName);
             AnimationClip move = Clip(modelPath, moveClip), idle = Clip(modelPath, "Idle_Combat"), death = Clip(modelPath, "Death_C_Skeletons");
+            AnimationClip attack = Clip(modelPath, attackClip);
             float scale = height / modelHeight;
 
             GameObject model = Spawn(modelName, null);
@@ -118,7 +121,7 @@ namespace MiniKingdom.EditorTools
             skin.localBounds = new Bounds(new Vector3(0f, 0.5f, 0f), Vector3.one * 3.2f); // 쓰러질 때까지 벗어나지 않는 크기
 
             var animator = model.GetComponent<Animator>();
-            animator.runtimeAnimatorController = Controller(kind, move, idle, death);
+            animator.runtimeAnimatorController = Controller(kind, move, idle, death, attack);
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
 
@@ -130,7 +133,8 @@ namespace MiniKingdom.EditorTools
             Assign(root.AddComponent<EnemyView>(), ("_kind", kind), ("_model", model.transform), ("_animator", animator), ("_renderer", skin),
                 ("_material", skin.sharedMaterial), ("_flashMaterial", ArtImport.LoadMaterial("EnemyFlash")), ("_arcaneFlashMaterial", ArtImport.LoadMaterial("EnemyFlashArcane")),
                 ("_chillMaterial", ArtImport.LoadMaterial("EnemyChill")), ("_ice", ice),
-                ("_strideSpeed", stride), ("_height", height), ("_barScale", barScale), ("_deathClipSeconds", death.length));
+                ("_strideSpeed", stride), ("_height", height), ("_barScale", barScale), ("_deathClipSeconds", death.length),
+                ("_attackSeconds", attack.length));
             SavePrefab(root);
             Debug.Log($"[MK] Enemy_{kind}: 꼭짓점 {mesh.vertexCount}, 삼각형 {mesh.triangles.Length / 3}, 뼈 {bones.Length}, 1배속 걸음 {stride:0.00}/초");
         }
@@ -154,7 +158,7 @@ namespace MiniKingdom.EditorTools
         }
 
         /// <summary>발이 땅에 닿아 있는 동안 뒤로 밀리는 속도. 걷기 속도를 여기에 맞추면 발이 미끄러지지 않는다.</summary>
-        static float MeasureStride(GameObject model, AnimationClip clip)
+        internal static float MeasureStride(GameObject model, AnimationClip clip)
         {
             Transform[] toes = model.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("toes.")).ToArray();
             const int samples = 60;
@@ -224,7 +228,7 @@ namespace MiniKingdom.EditorTools
         }
 
         // 피부가 쓰는 뼈와 그 윗뼈만 남긴다. 조종용 뼈까지 움직이지 않게 해 계산을 줄인다.
-        static void KeepOnly(Transform model, Transform[] bones)
+        internal static void KeepOnly(Transform model, Transform[] bones)
         {
             var keep = new HashSet<Transform>();
             foreach (Transform bone in bones)
@@ -233,7 +237,7 @@ namespace MiniKingdom.EditorTools
                 if (t != null && !keep.Contains(t)) Object.DestroyImmediate(t.gameObject);
         }
 
-        static RuntimeAnimatorController Controller(EnemyKind kind, AnimationClip move, AnimationClip idle, AnimationClip death)
+        static RuntimeAnimatorController Controller(EnemyKind kind, AnimationClip move, AnimationClip idle, AnimationClip death, AnimationClip attack)
         {
             Directory.CreateDirectory(Dir);
             string path = $"{Dir}/Enemy_{kind}.controller";
@@ -250,11 +254,12 @@ namespace MiniKingdom.EditorTools
             machine.defaultState = State("Move", move);
             State("Idle", idle);
             State("Death", death);
+            State("Attack", attack);
             EditorUtility.SetDirty(controller);
             return controller;
         }
 
-        static AnimationClip Clip(string modelPath, string name) =>
+        internal static AnimationClip Clip(string modelPath, string name) =>
             AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<AnimationClip>().First(c => c.name == name);
 
         // ---- 투사체 ----
@@ -377,7 +382,7 @@ namespace MiniKingdom.EditorTools
 
         static Dictionary<string, string> _models;
 
-        static string ModelPath(string name)
+        internal static string ModelPath(string name)
         {
             if (_models == null) _models = ArtImport.ModelPaths(ArtImport.KayKitDir).ToDictionary(Path.GetFileNameWithoutExtension, p => p);
             return _models[name];
@@ -442,6 +447,7 @@ namespace MiniKingdom.EditorTools
                 else if (value is Object reference) property.objectReferenceValue = reference;
                 else if (value is bool flag) property.boolValue = flag;
                 else if (value is float number) property.floatValue = number;
+                else if (value is Color color) property.colorValue = color;
                 else if (value is Enum choice) property.enumValueIndex = Convert.ToInt32(choice);
                 else throw new ArgumentException($"[MK] {field}: 다룰 수 없는 값이다.");
             }
