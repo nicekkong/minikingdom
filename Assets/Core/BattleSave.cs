@@ -15,6 +15,20 @@ namespace MiniKingdom.Core
         public int Invested;
     }
 
+    /// <summary>저장에 적는 영웅. 부르지 않았으면 저장에 없다(BattleSave.Hero가 null).</summary>
+    public class SavedHero
+    {
+        public HeroKind Kind;
+        public float PathDistance;
+        public float Destination;
+        public float Hp;
+        /// <summary>0보다 크면 쓰러져 있다.</summary>
+        public float RespawnLeft;
+        public float SpecialLeft;
+        /// <summary>이번 판에 영웅을 불렀는지. 저장에 줄이 있으면 늘 참이다.</summary>
+        public bool Hired = true;
+    }
+
     /// <summary>
     /// 웨이브 사이의 전투를 글로 적은 것. 첫 줄은 형식의 판, 마지막 줄은 end라서 잘린 글을 알아본다.
     /// 읽을 때는 글의 모양만 본다. 지금 규칙으로 이어 할 수 있는지는 Battle.Resume이 정한다.
@@ -31,12 +45,15 @@ namespace MiniKingdom.Core
         public int Lives;
         public int Kills;
         public List<SavedTower> Towers = new List<SavedTower>();
+        /// <summary>부른 영웅. 부르지 않았으면 null이고 줄을 쓰지 않는다(그래서 영웅 전의 저장도 그대로 읽힌다).</summary>
+        public SavedHero Hero;
 
         public string Write()
         {
             var text = new StringBuilder();
             void Line(string line) => text.Append(line).Append('\n');
             string Number(int value) => value.ToString(Invariant);
+            string Real(float value) => value.ToString("G9", Invariant);
 
             Line(Header);
             Line("map " + MapId);
@@ -49,6 +66,10 @@ namespace MiniKingdom.Core
             foreach (SavedTower t in Towers)
                 Line(string.Join(" ", "tower", Number((int)t.Kind), Number((int)t.Tier),
                     t.X.ToString("G9", Invariant), t.Y.ToString("G9", Invariant), Number((int)t.Priority), Number(t.Invested)));
+            // hero 종류 진행거리 목적지 체력 남은부활 남은쿨타임
+            if (Hero != null && Hero.Hired)
+                Line(string.Join(" ", "hero", Number((int)Hero.Kind), Real(Hero.PathDistance), Real(Hero.Destination),
+                    Real(Hero.Hp), Real(Hero.RespawnLeft), Real(Hero.SpecialLeft)));
             Line(Footer);
             return text.ToString();
         }
@@ -87,7 +108,13 @@ namespace MiniKingdom.Core
                 read.Towers.Add(tower);
             }
 
-            if (Line() != Footer) return false;
+            string last = Line();
+            if (last != null && last.StartsWith("hero ", StringComparison.Ordinal))
+            {
+                if (!TryReadHero(last.Substring("hero ".Length), out read.Hero)) return false;
+                last = Line();
+            }
+            if (last != Footer) return false;
             while (next < lines.Length)
                 if (Line().Length > 0) return false;
 
@@ -105,6 +132,22 @@ namespace MiniKingdom.Core
                 !TryEnum(parts[4], out TargetPriority priority) || !TryCount(parts[5], out int invested))
                 return false;
             tower = new SavedTower { Kind = kind, Tier = tier, X = x, Y = y, Priority = priority, Invested = invested };
+            return true;
+        }
+
+        static bool TryReadHero(string written, out SavedHero hero)
+        {
+            hero = null;
+            string[] parts = written.Split(' ');
+            if (parts.Length != 6) return false;
+            if (!TryEnum(parts[0], out HeroKind kind) || !TryFinite(parts[1], out float distance) ||
+                !TryFinite(parts[2], out float destination) || !TryFinite(parts[3], out float hp) ||
+                !TryFinite(parts[4], out float respawn) || !TryFinite(parts[5], out float special))
+                return false;
+            hero = new SavedHero
+            {
+                Kind = kind, PathDistance = distance, Destination = destination, Hp = hp, RespawnLeft = respawn, SpecialLeft = special,
+            };
             return true;
         }
 

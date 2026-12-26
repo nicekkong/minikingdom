@@ -99,7 +99,7 @@ namespace MiniKingdom.Core
             e.VulnerableLeft = Math.Max(e.VulnerableLeft, s.SlowTime);
         }
 
-        void Freeze(Enemy e, float seconds)
+        internal void Freeze(Enemy e, float seconds)
         {
             float time = Control(e, seconds);
             if (time <= 0f) return;

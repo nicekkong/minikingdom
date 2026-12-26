@@ -30,12 +30,17 @@ namespace MiniKingdom.Core
         public float RespawnLeft { get; internal set; }
         /// <summary>특수 공격을 다시 쓸 수 있을 때까지 남은 시간.</summary>
         public float SpecialLeft { get; internal set; }
+        /// <summary>기사의 도발이 남은 시간. 그동안 받는 피해가 SpecialPower 배로 준다.</summary>
+        public float TauntLeft { get; internal set; }
+        /// <summary>바바리안의 회오리 도끼가 남은 시간.</summary>
+        public float SpinLeft { get; internal set; }
         /// <summary>막고 있는 적 Id. 막은 차례대로다.</summary>
         public IReadOnlyList<int> Blocking => _blocking;
 
         internal List<int> BlockingList => _blocking;
         internal float AttackCooldown; // 다음 통상 공격까지 남은 시간
         internal float SinceHurt;      // 마지막으로 맞은 뒤 지난 시간
+        internal int SpinHits;         // 이번 회오리에서 이미 친 횟수
 
         internal Hero(HeroKind kind)
         {

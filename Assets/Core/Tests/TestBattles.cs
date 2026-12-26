@@ -11,6 +11,11 @@ namespace MiniKingdom.Core.Tests
             new SpawnGroup(EnemyKind.Minion, count, interval, startDelay);
 
         public static Battle Make(WaveDef[] waves, int lives = 20, float minionHp = 30f, int startGold = StartGold,
+            float pathWidth = 1f, float minionArmor = 0f, float minionControlResist = 0f) =>
+            new Battle(Config(waves, lives, minionHp, startGold, pathWidth, minionArmor, minionControlResist));
+
+        /// <summary>Make와 같은 판의 설정. 지도 Id는 "test"다(저장을 이어 할 때 쓴다).</summary>
+        public static BattleConfig Config(WaveDef[] waves, int lives = 20, float minionHp = 30f, int startGold = StartGold,
             float pathWidth = 1f, float minionArmor = 0f, float minionControlResist = 0f)
         {
             var path = new MapPath(new[] { new Vec2(0, 0), new Vec2(10, 0) });
@@ -20,7 +25,7 @@ namespace MiniKingdom.Core.Tests
                 { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, minionHp, 1f, 6, 1, armor: minionArmor, controlResist: minionControlResist) },
                 { EnemyKind.Rogue, new EnemyDef(EnemyKind.Rogue, 20f, 2f, 8, 1) },
             };
-            return new Battle(new BattleConfig(map, waves, enemies, startGold, lives));
+            return new BattleConfig(map, waves, enemies, startGold, lives);
         }
 
         public static Battle Make(int waveCount = 2, int minionsPerWave = 1, int lives = 20)

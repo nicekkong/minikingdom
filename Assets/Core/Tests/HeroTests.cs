@@ -191,9 +191,9 @@ namespace MiniKingdom.Core.Tests
             var ev = new List<BattleEvent>();
             RunUntil(b, ev, () => h.Blocking.Count == 1);
             Enemy e = b.Enemies[0];
-            // 얼림은 기절(StunLeft)과 FrozenLeft를 함께 건다.
-            b.Control(e, 5f);
-            e.FrozenLeft = 5f;
+            // 서리 타워가 얼리는 길 그대로 얼린다.
+            b.Freeze(e, 5f);
+            Assert.AreEqual(5f, e.FrozenLeft, 1e-4f);
             ev.Clear();
             Run(b, 4.5f, ev);
             Assert.AreEqual(0, Count(ev, BattleEventType.HeroHurt));
@@ -227,9 +227,9 @@ namespace MiniKingdom.Core.Tests
             var b = Wave(1e6f, 1000, 0f, Minions(2, 0.3f));
             Hero h = Hire(b, HeroKind.Knight, At5);
             RunUntil(b, new List<BattleEvent>(), () => h.Blocking.Count == 2);
-            Run(b, 1f);
             float before = b.Enemies[0].Distance;
-            Assert.AreEqual(before, b.Enemies[0].Distance, 1e-6f);
+            Run(b, 1f);
+            Assert.AreEqual(before, b.Enemies[0].Distance, 1e-6f, "막힌 적은 그 자리에 있다");
 
             Assert.AreEqual(HeroResult.Ok, b.TryMoveHero(new Vec2(1, 0)));
             Assert.AreEqual(0, h.Blocking.Count);

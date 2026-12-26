@@ -66,6 +66,8 @@ namespace MiniKingdom.Core
         public bool Revived { get; internal set; }
         /// <summary>영웅에게 막혀 멈춰 있다.</summary>
         public bool Blocked { get; internal set; }
+        /// <summary>기사의 도발로 멈춰서 기사를 공격하는 남은 시간.</summary>
+        public float TauntLeft { get; internal set; }
 
         internal float ReviveClock;    // 마지막 되살리기 뒤 살아 있은 시간
         internal int SummonsDone;      // 넘은 체력 문턱 수

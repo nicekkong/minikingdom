@@ -2,11 +2,19 @@ using System;
 
 namespace MiniKingdom.Core
 {
-    /// <summary>영웅: 부르기, 걷기, 막기, 통상 공격, 맞기, 쓰러짐과 부활, 회복.</summary>
+    /// <summary>영웅: 부르기, 걷기, 막기, 통상 공격, 맞기, 쓰러짐과 부활, 회복, 특수 공격, 저장.</summary>
     public partial class Battle
     {
         /// <summary>마지막으로 맞은 뒤 이만큼 지나야 회복한다.</summary>
         public const float HeroRegenDelay = 2f;
+        /// <summary>유성을 부른 뒤 땅에 떨어지기까지의 시간.</summary>
+        public const float MeteorDelay = 0.8f;
+        /// <summary>회오리 도끼가 이 간격마다 친다. 한 번에 초당 피해 × 이 간격을 준다.</summary>
+        const float WhirlwindHitSeconds = 0.5f;
+
+        // 떨어지는 중인 유성. 남은 시간이 0이면 없다.
+        float _meteorLeft;
+        Vec2 _meteorTarget;
 
         /// <summary>부른 영웅. 부르기 전에는 null.</summary>
         public Hero Hero { get; private set; }
@@ -47,6 +55,38 @@ namespace MiniKingdom.Core
             return HeroResult.Ok;
         }
 
+        /// <summary>유성 낙하를 떨어뜨릴 수 있는 거리(마법사의 사거리). 마법사가 아니거나 부르기 전이면 0.</summary>
+        public float HeroSpecialRange => Hero != null && Hero.Kind == HeroKind.Mage ? Hero.Stats.AttackRange : 0f;
+
+        /// <summary>
+        /// 특수 공격을 쓴다. 기사와 바바리안은 target을 보지 않는다. 마법사는 target에 유성을 떨어뜨리며,
+        /// target이 HeroSpecialRange보다 멀면 OutOfRange다. Ok가 아니면 아무것도 바뀌지 않는다(쿨타임도 쓰지 않는다).
+        /// </summary>
+        public HeroResult TrySpecial(Vec2 target)
+        {
+            if (!HeroCommandsOpen || Hero == null) return HeroResult.NotNow;
+            Hero h = Hero;
+            if (h.State == HeroState.Dead) return HeroResult.Dead;
+            if (h.SpecialLeft > 0f) return HeroResult.Cooling;
+            if (h.Kind == HeroKind.Mage && Vec2.Distance(h.Position, target) > HeroSpecialRange + RangeEpsilon)
+                return HeroResult.OutOfRange;
+
+            HeroStats s = h.Stats;
+            h.SpecialLeft = s.SpecialCooldown;
+            Vec2 center = h.Kind == HeroKind.Mage ? target : h.Position;
+            Raise(BattleEventType.HeroSpecial, (int)h.Kind, center, s.SpecialRadius);
+            switch (h.Kind)
+            {
+                case HeroKind.Knight: Taunt(h); break;
+                case HeroKind.Barbarian: StartWhirlwind(h); break;
+                case HeroKind.Mage:
+                    _meteorTarget = target;
+                    _meteorLeft = MeteorDelay;
+                    break;
+            }
+            return HeroResult.Ok;
+        }
+
         /// <summary>영웅을 누른 곳(길 위 가장 가까운 점)까지 걸어가게 한다. 걷기 시작하면 막던 적을 바로 놓는다.</summary>
         public HeroResult TryMoveHero(Vec2 pos)
         {
@@ -63,6 +103,7 @@ namespace MiniKingdom.Core
                 return HeroResult.Ok;
             }
             ReleaseBlocked(h);
+            EndTaunt(h);
             h.Destination = destination;
             h.State = HeroState.Walking;
             return HeroResult.Ok;
@@ -74,6 +115,8 @@ namespace MiniKingdom.Core
         {
             Hero h = Hero;
             if (h == null) return;
+            h.SpecialLeft = CountDown(h.SpecialLeft, dt); // 쓰러져 있어도 쿨타임은 간다.
+            UpdateMeteor(dt); // 이미 부른 유성은 마법사가 쓰러져도 떨어진다.
             if (h.State == HeroState.Dead)
             {
                 h.RespawnLeft = CountDown(h.RespawnLeft, dt);
@@ -82,11 +125,14 @@ namespace MiniKingdom.Core
             }
 
             h.SinceHurt += dt;
+            h.TauntLeft = CountDown(h.TauntLeft, dt);
             if (h.State == HeroState.Walking) WalkHero(h, dt);
             ForgetGoneEnemies(h);
             if (h.State == HeroState.Standing) BlockEnemies(h);
+            UpdateWhirlwind(h, dt);
             HeroAttack(h, dt);
             BlockedEnemiesAttack(h, dt);
+            if (h.State != HeroState.Dead) TauntedEnemiesAttack(h, dt);
             if (h.State != HeroState.Dead) RegenerateHero(h, dt);
         }
 
@@ -185,6 +231,7 @@ namespace MiniKingdom.Core
 
         void HurtHero(Hero h, Enemy attacker, float amount)
         {
+            if (h.TauntLeft > 0f) amount *= h.Stats.SpecialPower;
             h.Hp -= amount;
             h.SinceHurt = 0f;
             Raise(BattleEventType.HeroHurt, attacker.Id, h.Position, amount);
@@ -195,6 +242,8 @@ namespace MiniKingdom.Core
         {
             h.Hp = 0f;
             ReleaseBlocked(h);
+            EndTaunt(h);
+            h.SpinLeft = 0f;
             h.State = HeroState.Dead;
             h.Destination = h.PathDistance;
             h.RespawnLeft = h.Stats.RespawnSeconds;
@@ -235,6 +284,139 @@ namespace MiniKingdom.Core
                 if (e != null) e.Blocked = false;
             }
             h.BlockingList.Clear();
+        }
+
+        // ---- 특수 공격 ----
+
+        // 도발의 함성: 반경 안의 적을 막는 수와 상관없이 그 자리에 세워 기사를 치게 한다. 끌어오지 않는다.
+        // 저항이 있는 적(해골 왕)은 ControlResist만큼 짧게 멈춘다.
+        void Taunt(Hero h)
+        {
+            HeroStats s = h.Stats;
+            h.TauntLeft = s.SpecialSeconds;
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                Enemy e = _enemies[i];
+                if (!e.Alive || Vec2.Distance(h.Position, PositionOf(e)) > s.SpecialRadius + RangeEpsilon) continue;
+                float time = s.SpecialSeconds * (1f - e.Def.ControlResist);
+                if (time <= 0f) continue;
+                if (!e.Blocked && e.TauntLeft <= 0f) e.HeroCooldown = e.Def.HeroInterval;
+                e.TauntLeft = Math.Max(e.TauntLeft, time);
+            }
+        }
+
+        // 기사가 걷기 시작하거나 쓰러지면 도발이 끝나고 멈췄던 적은 바로 다시 걷는다.
+        void EndTaunt(Hero h)
+        {
+            h.TauntLeft = 0f;
+            foreach (Enemy e in _enemies) e.TauntLeft = 0f;
+        }
+
+        // 도발된 적이 기사를 친다. 막힌 적은 BlockedEnemiesAttack에서 이미 쳤으므로 빼고, 얼거나 기절한 적도 치지 않는다.
+        void TauntedEnemiesAttack(Hero h, float dt)
+        {
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                Enemy e = _enemies[i];
+                if (!e.Alive || e.Blocked || e.TauntLeft <= 0f || e.StunLeft > 0f || e.FrozenLeft > 0f) continue;
+                e.HeroCooldown -= dt;
+                if (e.HeroCooldown > RangeEpsilon) continue;
+                e.HeroCooldown += e.Def.HeroInterval;
+                HurtHero(h, e, e.Def.HeroDamage);
+                if (h.State == HeroState.Dead) return;
+            }
+        }
+
+        // 회오리 도끼: 바로 한 번 치고, SpecialSeconds 동안 WhirlwindHitSeconds마다 반경 안의 모든 적을 친다. 막기는 그대로다.
+        void StartWhirlwind(Hero h)
+        {
+            h.SpinLeft = h.Stats.SpecialSeconds;
+            h.SpinHits = 0;
+            UpdateWhirlwind(h, 0f);
+        }
+
+        void UpdateWhirlwind(Hero h, float dt)
+        {
+            if (h.SpinLeft <= 0f) return;
+            HeroStats s = h.Stats;
+            h.SpinLeft = CountDown(h.SpinLeft, dt);
+            int hits = Math.Max(1, (int)Math.Round(s.SpecialSeconds / WhirlwindHitSeconds));
+            float damage = s.SpecialPower * s.SpecialSeconds / hits; // 모두 합하면 초당 피해 × 도는 시간
+            float elapsed = s.SpecialSeconds - h.SpinLeft;
+            while (h.SpinHits < hits && elapsed + RangeEpsilon >= h.SpinHits * WhirlwindHitSeconds)
+            {
+                h.SpinHits++;
+                for (int i = 0; i < _enemies.Count; i++)
+                {
+                    Enemy e = _enemies[i];
+                    if (!e.Alive || Vec2.Distance(h.Position, PositionOf(e)) > s.SpecialRadius + RangeEpsilon) continue;
+                    Damage(e, damage, s.DamageType);
+                }
+            }
+        }
+
+        void UpdateMeteor(float dt)
+        {
+            if (_meteorLeft <= 0f) return;
+            _meteorLeft = CountDown(_meteorLeft, dt);
+            if (_meteorLeft <= 0f) LandMeteor();
+        }
+
+        // 반경 안의 적에게 마법 피해를 주고, 살아남은 적은 기존 기절(ControlResist 적용)을 건다.
+        void LandMeteor()
+        {
+            HeroStats s = HeroCatalog.Stats(HeroKind.Mage);
+            Raise(BattleEventType.MeteorImpact, 0, _meteorTarget, s.SpecialRadius);
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                Enemy e = _enemies[i];
+                if (!e.Alive || Vec2.Distance(_meteorTarget, PositionOf(e)) > s.SpecialRadius + RangeEpsilon) continue;
+                Damage(e, s.SpecialPower, DamageType.Magic);
+                if (e.Alive) Control(e, s.SpecialSeconds);
+            }
+        }
+
+        // ---- 저장 ----
+
+        SavedHero SnapshotHero()
+        {
+            Hero h = Hero;
+            if (h == null) return null;
+            return new SavedHero
+            {
+                Kind = h.Kind, PathDistance = h.PathDistance, Destination = h.Destination, Hp = h.Hp,
+                RespawnLeft = h.RespawnLeft, SpecialLeft = h.SpecialLeft, Hired = true,
+            };
+        }
+
+        // 저장한 영웅을 세운다. 없으면(부르지 않았으면) 그대로 둔다. 지금 규칙에 맞지 않는 값이면 false.
+        // 쓰러져 있으면 RespawnLeft가 0보다 크고 체력은 0이다. 통상 공격 쿨다운은 0부터, 회복은 바로 시작한다.
+        bool ResumeHero(SavedHero saved)
+        {
+            if (saved == null || !saved.Hired) return true;
+            HeroStats s = HeroCatalog.Stats(saved.Kind);
+            float length = _config.Map.Path.Length;
+            bool dead = saved.RespawnLeft > 0f;
+            if (saved.PathDistance < 0f || saved.PathDistance > length) return false;
+            if (saved.Destination < 0f || saved.Destination > length) return false;
+            if (saved.SpecialLeft < 0f || saved.SpecialLeft > s.SpecialCooldown) return false;
+            if (saved.RespawnLeft < 0f || saved.RespawnLeft > s.RespawnSeconds) return false;
+            if (dead ? saved.Hp != 0f || saved.Destination != saved.PathDistance : saved.Hp <= 0f || saved.Hp > s.MaxHp)
+                return false;
+
+            var hero = new Hero(saved.Kind)
+            {
+                Hp = saved.Hp,
+                Destination = saved.Destination,
+                RespawnLeft = saved.RespawnLeft,
+                SpecialLeft = saved.SpecialLeft,
+                SinceHurt = HeroRegenDelay,
+            };
+            PlaceHero(hero, saved.PathDistance);
+            hero.State = dead ? HeroState.Dead
+                : saved.Destination != saved.PathDistance ? HeroState.Walking : HeroState.Standing;
+            Hero = hero;
+            return true;
         }
 
         void PlaceHero(Hero h, float distance)

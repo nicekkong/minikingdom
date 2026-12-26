@@ -24,7 +24,10 @@ namespace MiniKingdom.Core
         public readonly float SpecialCooldown;
         public readonly float SpecialRadius;
         public readonly float SpecialSeconds;
-        /// <summary>특수 공격의 세기. 뜻은 영웅마다 다르다(Task 2).</summary>
+        /// <summary>
+        /// 특수 공격의 세기. 기사: 도발 동안 받는 피해 배율. 바바리안: 회오리의 초당 피해. 마법사: 유성의 피해.
+        /// SpecialSeconds는 기사의 도발 시간, 바바리안이 도는 시간, 유성이 거는 기절 시간이다.
+        /// </summary>
         public readonly float SpecialPower;
 
         public HeroStats(int cost, float maxHp, int blockCount, float blockRange, float attackRange, float damage,

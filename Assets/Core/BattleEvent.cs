@@ -32,7 +32,11 @@ namespace MiniKingdom.Core
         /// <summary>영웅이 쓰러진 자리에서 일어남. Id=(int)HeroKind, Position=영웅, Amount=체력.</summary>
         HeroRevived,
         /// <summary>적이 영웅에게 막혀 멈춤. Id=적, Position=적 위치, Amount=0.</summary>
-        EnemyBlocked
+        EnemyBlocked,
+        /// <summary>영웅이 특수 공격을 씀. Id=(int)HeroKind, Position=중심(유성은 떨어질 곳), Amount=반경.</summary>
+        HeroSpecial,
+        /// <summary>유성이 땅에 떨어짐. Id=0, Position=떨어진 곳, Amount=반경.</summary>
+        MeteorImpact
     }
 
     /// <summary>화면과 소리가 읽어 가는 전투 사건. Amount의 뜻은 종류마다 다르다(피해량, 보상, 누수 피해 등).</summary>
