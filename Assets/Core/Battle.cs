@@ -124,12 +124,14 @@ namespace MiniKingdom.Core
         public void Tick(float dt)
         {
             if (State == BattleState.Won || State == BattleState.Lost) return;
+            if (State == BattleState.Preparing) UpdateHero(dt); // 첫 웨이브 전에도 부른 영웅은 걷는다.
             if (State == BattleState.Intermission) CountDownIntermission(dt);
             if (State == BattleState.Fighting)
             {
                 _waveTime += dt;
                 MoveEnemies(dt);
                 SpawnDueEnemies();
+                UpdateHero(dt);
                 UpdateTowers(dt);
                 UpdateProjectiles(dt);
                 UpdateFires(dt);
@@ -140,7 +142,8 @@ namespace MiniKingdom.Core
             }
             else if (State == BattleState.Intermission)
             {
-                // 타워 쿨다운과 남은 돌, 불은 웨이브 사이에도 계속 간다.
+                // 타워 쿨다운과 남은 돌, 불, 영웅(걷기, 회복, 부활)은 웨이브 사이에도 계속 간다.
+                UpdateHero(dt);
                 UpdateTowers(dt);
                 UpdateProjectiles(dt);
                 UpdateFires(dt);
@@ -269,6 +272,7 @@ namespace MiniKingdom.Core
                 if (t.BeamTargetId == e.Id) StopBeam(t, e);
             FlushBurn(e);
             e.Alive = false;
+            if (e.Blocked) Unblock(e);
             RememberFallen(e);
             Gold += e.Reward;
             Raise(BattleEventType.EnemyDied, e.Id, PositionOf(e), e.Reward);
@@ -317,7 +321,7 @@ namespace MiniKingdom.Core
                 Enemy e = _enemies[i];
                 if (!e.Alive) continue;
 
-                e.Distance += WalkDistance(e, dt);
+                if (!e.Blocked) e.Distance += WalkDistance(e, dt); // 막힌 적은 걷지 않지만 상태 시간은 간다.
                 CountDownStatus(e, dt);
                 if (e.Distance >= length) Leak(e);
             }

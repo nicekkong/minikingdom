@@ -43,7 +43,18 @@ namespace MiniKingdom.Core
 
         public float DistanceTo(Vec2 p)
         {
+            Nearest(p, out float distance);
+            return distance;
+        }
+
+        /// <summary>p에서 가장 가까운 길 위 지점의 진행 거리. 같은 거리면 앞쪽 구간을 고른다.</summary>
+        public float Project(Vec2 p) => Nearest(p, out _);
+
+        // 가장 가까운 길 위 지점의 진행 거리를 돌려주고, 그 점까지의 거리를 distance에 넣는다.
+        float Nearest(Vec2 p, out float distance)
+        {
             float best = float.MaxValue;
+            float along = 0f;
             for (int i = 0; i + 1 < _points.Length; i++)
             {
                 Vec2 a = _points[i];
@@ -57,9 +68,14 @@ namespace MiniKingdom.Core
                     t = t < 0f ? 0f : (t > 1f ? 1f : t);
                 }
                 float dist = Vec2.Distance(p, a + ab * t);
-                if (dist < best) best = dist;
+                if (dist < best)
+                {
+                    best = dist;
+                    along = _cumulative[i] + (_cumulative[i + 1] - _cumulative[i]) * t;
+                }
             }
-            return best;
+            distance = best;
+            return along;
         }
 
         float Clamp(float d) => d < 0f ? 0f : (d > Length ? Length : d);
