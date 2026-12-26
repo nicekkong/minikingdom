@@ -6,7 +6,7 @@ namespace MiniKingdom.Core.Tests
     /// <summary>봇이 순서대로 하려는 일 하나.</summary>
     public class BotOrder
     {
-        internal enum Action { Place, Upgrade, KeepCountdown, Hire, MoveHero }
+        internal enum Action { Place, Upgrade, KeepCountdown, Hire }
 
         internal readonly Action What;
         internal readonly TowerKind Kind;
@@ -39,9 +39,6 @@ namespace MiniKingdom.Core.Tests
         /// <summary>금화가 모이면 (x, y)의 길 위에 영웅을 부른다.</summary>
         public static BotOrder Hire(HeroKind kind, float x, float y) =>
             new BotOrder(Action.Hire, position: new Vec2(x, y), hero: kind);
-
-        /// <summary>영웅을 (x, y)의 길 위로 걸어가게 한다. 영웅이 쓰러져 있으면 일어날 때까지 기다린다.</summary>
-        public static BotOrder MoveHero(float x, float y) => new BotOrder(Action.MoveHero, position: new Vec2(x, y));
     }
 
     public class BattleResult
@@ -139,12 +136,6 @@ namespace MiniKingdom.Core.Tests
                     HeroResult hired = battle.TryHireHero(order.Hero, order.Position);
                     if (hired != HeroResult.Ok) Assert.Fail($"{index}번 지시: 영웅을 부를 수 없다: {hired}");
                     break;
-
-                case BotOrder.Action.MoveHero:
-                    if (battle.Hero != null && battle.Hero.State == HeroState.Dead) return false;
-                    HeroResult moved = battle.TryMoveHero(order.Position);
-                    if (moved != HeroResult.Ok) Assert.Fail($"{index}번 지시: 영웅을 옮길 수 없다: {moved}");
-                    return true;
 
                 default:
                     callEarly = false;

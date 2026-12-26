@@ -11,6 +11,8 @@ namespace MiniKingdom.Game.Tests
     public class FxTests
     {
         static readonly Vec2 NearRoad = new Vec2(-3f, 2.4f);
+        // 시험용 병사가 막혔을 때 영웅을 치는 힘과 간격. 영웅이 쉽게 쓰러지지 않는 약한 값이다.
+        const float MinionHeroDamage = 5f, MinionHeroInterval = 1f;
 
         BattleRunner _runner;
         BattleViews _views;
@@ -56,7 +58,7 @@ namespace MiniKingdom.Game.Tests
 
         void Begin(int minions, float interval = 0.2f, float hp = 1000f, int reward = 4, int lives = 20)
         {
-            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, hp, 1.1f, reward, 1, heroDamage: 5f, heroInterval: 1f) } };
+            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, hp, 1.1f, reward, 1, heroDamage: MinionHeroDamage, heroInterval: MinionHeroInterval) } };
             var waves = new[] { new WaveDef(new SpawnGroup(EnemyKind.Minion, minions, interval, 0f)), new WaveDef(new SpawnGroup(EnemyKind.Minion, 1, 1f, 0f)) };
             _runner.Begin(new BattleConfig(MeadowVillage.Map, waves, defs, 5000, lives));
         }

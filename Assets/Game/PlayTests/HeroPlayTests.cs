@@ -102,6 +102,58 @@ namespace MiniKingdom.Game.PlayTests
             LogAssert.NoUnexpectedReceived();
         }
 
+        // 다시 시작하거나 이어 해서 같은 영웅을 또 부르면 같은 화면을 다시 쓴다. 지난 판의 묘비와 동작이 남지 않는다.
+        [UnityTest, Timeout(120000)]
+        public IEnumerator Reused_hero_view_starts_clean()
+        {
+            _flow.StartBattle();
+            Begin(minions: 1, heroDamage: 1000f);
+            yield return null;
+            Assert.That(_runner.Battle.TryHireHero(HeroKind.Knight, OnPath(Near)), Is.EqualTo(HeroResult.Ok));
+            yield return null;
+            HeroView hero = _views.Hero;
+            Time.timeScale = 3f;
+            _runner.Battle.StartNextWave();
+            yield return Until(() => hero.GraveShown);
+            Time.timeScale = 1f;
+
+            _runner.Restart();
+            yield return null;
+            Assert.That(_runner.Battle.TryHireHero(HeroKind.Knight, OnPath(Near)), Is.EqualTo(HeroResult.Ok));
+            yield return null;
+            Assert.That(_views.Hero, Is.SameAs(hero), "같은 화면을 다시 쓴다");
+            Assert.That(hero.GraveShown, Is.False, "지난 판의 묘비가 없다");
+            Assert.That(hero.BodyShown, Is.True);
+            Assert.That(hero.Pose, Is.EqualTo(HeroPose.Idle));
+
+            // 걷는 중에 다시 시작하고, 걷는 채로 저장한 판을 이어 한다. 걷기 자세가 같아도 동작을 새로 튼다.
+            Assert.That(_runner.Battle.TryMoveHero(OnPath(Far)), Is.EqualTo(HeroResult.Ok));
+            yield return null;
+            yield return null;
+            Assert.That(hero.Pose, Is.EqualTo(HeroPose.Walk));
+            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, 1f, 1.1f, 4, 1, heroDamage: 1f, heroInterval: 0.5f) } };
+            var waves = new[] { new WaveDef(new SpawnGroup(EnemyKind.Minion, 1, 1f, 0f)), new WaveDef(new SpawnGroup(EnemyKind.Minion, 1, 1f, 0f)) };
+            var config = new BattleConfig(MeadowVillage.Map, waves, defs, 5000, 20);
+            var saved = new Battle(config);
+            Assert.That(saved.TryHireHero(HeroKind.Knight, OnPath(Near)), Is.EqualTo(HeroResult.Ok));
+            saved.StartNextWave();
+            for (int i = 0; i < 60 * 60 && saved.State == BattleState.Fighting; i++) saved.Tick(1f / 60f);
+            Assert.That(saved.State, Is.EqualTo(BattleState.Intermission));
+            Assert.That(saved.TryMoveHero(OnPath(Far)), Is.EqualTo(HeroResult.Ok));
+            Assert.That(saved.Hero.State, Is.EqualTo(HeroState.Walking));
+
+            _runner.Restart();
+            yield return null;
+            Assert.That(_runner.Resume(config, saved.Snapshot(MeadowVillage.Id)), Is.True);
+            yield return null;
+            Assert.That(_views.Hero, Is.SameAs(hero));
+            Assert.That(hero.Pose, Is.EqualTo(HeroPose.Walk));
+            var animator = hero.GetComponentInChildren<Animator>();
+            Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName("Move") || animator.GetNextAnimatorStateInfo(0).IsName("Move"), Is.True, "걷는 동작");
+            Assert.That(hero.GraveShown, Is.False);
+            LogAssert.NoUnexpectedReceived();
+        }
+
         // 세 특수 공격과 유성 낙하마다 효과가 나고 그 소리가 한 번 난다.
         [UnityTest, Timeout(120000)]
         public IEnumerator Hero_specials_play_fx_and_sfx()
@@ -463,8 +515,96 @@ namespace MiniKingdom.Game.PlayTests
             Assert.That(mage.SpecialLeft, Is.GreaterThan(0f), "원 안에 떨어진다");
             yield return null;
             Assert.That(Shown("Hero Range"), Is.False);
+            LogAssert.NoUnexpectedReceived();
+        }
 
-            // 특수 버튼을 다시 누르면 조준을 그만둔다(쿨타임이 끝난 뒤).
+        // 조준하는 동안 쪽지에는 깃발 대신 유성 그림이 있다. 특수 버튼을 다시 누르면 조준을 그만두고 쿨타임도 쓰지 않는다.
+        [UnityTest, Timeout(60000)]
+        public IEnumerator Special_button_again_cancels_aim()
+        {
+            yield return Fight(1, 1f);
+            yield return Hire(HeroKind.Mage, Far);
+            yield return Tap(Centre("Hero Special"));
+            Assert.That(Controller.Mode, Is.EqualTo(HeroMode.Aiming));
+            yield return null;
+            Assert.That(Find<Image>("Hero Note/Icon").sprite.name, Does.Contain("meteor"), "조준 쪽지는 유성 그림");
+            yield return Tap(Centre("Hero Special"));
+            Assert.That(Controller.Mode, Is.EqualTo(HeroMode.None));
+            Assert.That(_runner.Battle.Hero.SpecialLeft, Is.Zero, "쿨타임을 쓰지 않는다");
+            yield return null;
+            Assert.That(Shown("Hero Range"), Is.False);
+            Assert.That(Shown("Hero Note"), Is.False);
+
+            yield return Tap(HeroOnScreen());
+            Assert.That(Controller.Mode, Is.EqualTo(HeroMode.Selected));
+            yield return null;
+            Assert.That(Find<Image>("Hero Note/Icon").sprite.name, Does.Contain("flag"), "옮기기 쪽지는 다시 깃발");
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        // 세울 길을 기다리는 동안 깃발을 다시 누르면 부르기를 그만둔다. 금화는 그대로다.
+        [UnityTest, Timeout(60000)]
+        public IEnumerator Flag_again_cancels_placing()
+        {
+            yield return Fight(1, 1f);
+            int gold = _runner.Battle.Gold;
+            yield return Tap(Centre("Hero Button"));
+            yield return Tap(Centre("Knight Hero"));
+            Assert.That(Controller.Mode, Is.EqualTo(HeroMode.Placing));
+            yield return Tap(Centre("Hero Button"));
+            Assert.That(Controller.Mode, Is.EqualTo(HeroMode.None));
+            yield return null;
+            Assert.That(Shown("Hero Note") || Shown("Hero Cards"), Is.False);
+            Assert.That(_runner.Battle.HeroHired, Is.False);
+            Assert.That(_runner.Battle.Gold, Is.EqualTo(gold));
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        // 카드 판의 카드가 아닌 곳(제목 줄)을 누르면 카드만 닫힌다.
+        [UnityTest, Timeout(60000)]
+        public IEnumerator Blank_card_panel_closes_cards()
+        {
+            yield return Fight(1, 1f);
+            yield return Tap(Centre("Hero Button"));
+            Assert.That(Controller.Mode, Is.EqualTo(HeroMode.Choosing));
+            var panel = (RectTransform)GameObject.Find("Hero Cards").transform;
+            Vector2 blank = panel.TransformPoint(new Vector2(panel.rect.center.x, panel.rect.yMax - 36f));
+            yield return Tap(blank);
+            Assert.That(Controller.Mode, Is.EqualTo(HeroMode.None));
+            yield return null;
+            Assert.That(Shown("Hero Cards"), Is.False);
+            Assert.That(_runner.Battle.HeroHired, Is.False);
+            Assert.That(_menu.IsOpen || _runner.Paused, Is.False);
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        // 뒤로 가기는 영웅 쪽에서 기다리던 것(카드, 세우기, 고르기, 조준)을 먼저 그만두고, 그다음에 멈춘다.
+        [UnityTest, Timeout(60000)]
+        public IEnumerator Back_dismisses_hero_mode_before_pausing()
+        {
+            yield return Fight(1, 1f);
+            yield return Tap(Centre("Hero Button"));
+            Assert.That(Controller.Mode, Is.EqualTo(HeroMode.Choosing));
+            _flow.Back();
+            Assert.That(Controller.Mode, Is.EqualTo(HeroMode.None));
+            Assert.That(_runner.Paused, Is.False, "카드만 닫는다");
+
+            yield return Hire(HeroKind.Mage, Far);
+            yield return Tap(Centre("Hero Special"));
+            Assert.That(Controller.Mode, Is.EqualTo(HeroMode.Aiming));
+            _flow.Back();
+            Assert.That(Controller.Mode, Is.EqualTo(HeroMode.None));
+            Assert.That(_runner.Paused, Is.False, "조준만 그만둔다");
+            Assert.That(_runner.Battle.Hero.SpecialLeft, Is.Zero);
+
+            yield return Tap(HeroOnScreen());
+            Assert.That(Controller.Mode, Is.EqualTo(HeroMode.Selected));
+            _flow.Back();
+            Assert.That(Controller.Mode, Is.EqualTo(HeroMode.None));
+            Assert.That(_runner.Paused, Is.False, "고르기만 푼다");
+
+            _flow.Back();
+            Assert.That(_runner.Paused, Is.True, "기다리는 것이 없으면 멈춘다");
             LogAssert.NoUnexpectedReceived();
         }
 

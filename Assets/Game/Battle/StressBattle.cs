@@ -17,7 +17,7 @@ namespace MiniKingdom.Game
         public const int FewestAllowed = 85;
         const float SpawnGap = 0.06f;      // 같은 종류가 한꺼번에 겹쳐 나오지 않게 하는 틈(초)
         const float RunUpSeconds = 60f;
-        // 유성의 파편, 기절 별, 번개 줄이 겹쳐 특수 공격 가운데 그릴 것이 가장 많은 마법사를 길 가운데에 세운다.
+        // 유성의 파편, 기절 별, 번개 줄이 겹치니 그릴 것이 가장 많을 듯한 마법사를 길 가운데에 세운다(세 영웅을 재어 비교하지는 않았다).
         const HeroKind StressHero = HeroKind.Mage;
         const float HeroAlongPath = 0.5f;
 

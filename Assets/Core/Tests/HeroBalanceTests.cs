@@ -24,9 +24,9 @@ namespace MiniKingdom.Core.Tests
         }
 
         // 웨이브마다 잃은 목숨. [0]은 첫 웨이브 전, [w]는 w웨이브가 시작된 뒤 다음 웨이브 전까지다.
-        static int[] LivesLostPerWave(List<BattleEvent> events)
+        static int[] LivesLostPerWave(List<BattleEvent> events, int waves)
         {
-            var lost = new int[21];
+            var lost = new int[waves + 1];
             int wave = 0;
             foreach (BattleEvent e in events)
             {
@@ -113,19 +113,21 @@ namespace MiniKingdom.Core.Tests
         }
 
         // 궁수만으로 가장 깊이 간 순서(일찍 부름)에 세 영웅을 같은 길목에서 맨 앞에 부르고, 웨이브마다 잃은 목숨을 견준다.
+        // 결과는 고른 길목(Spot)에 달려 있고, 영웅마다 가장 나은 웨이브는 한두 개뿐인 좁은 차이다. 길목이나 값을 바꾸면 다시 본다.
         [Test]
         public void Each_hero_is_best_on_some_wave([Values(Meadow, River)] string map)
         {
+            int waves = Map(map).Create().Waves.Count;
             var lost = new Dictionary<HeroKind, int[]>();
             foreach (HeroKind hero in HeroCatalog.Kinds)
             {
                 BotOrder[] orders = BalanceBuilds.WithHero(Deepest(map), 0, hero, Spot(map));
-                lost[hero] = LivesLostPerWave(BalanceRuns.Play(Map(map), $"archers-searched+{hero}", orders, early: true).Events);
+                lost[hero] = LivesLostPerWave(BalanceRuns.Play(Map(map), $"archers-searched+{hero}", orders, early: true).Events, waves);
                 TestContext.WriteLine($"{hero}: {string.Join(" ", lost[hero].Skip(1))}");
             }
             foreach (HeroKind hero in HeroCatalog.Kinds)
             {
-                IEnumerable<int> best = Enumerable.Range(1, 20).Where(w =>
+                IEnumerable<int> best = Enumerable.Range(1, waves).Where(w =>
                     HeroCatalog.Kinds.All(other => other == hero || lost[hero][w] < lost[other][w]));
                 TestContext.WriteLine($"{hero}가 가장 나은 웨이브: {string.Join(", ", best)}");
                 Assert.IsTrue(best.Any(), $"{hero}가 셋 중 가장 나은 웨이브가 없다");

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace MiniKingdom.Core
 {
-    /// <summary>적 수치표. 영웅을 치는 피해(HeroDamage, HeroInterval)는 임시값이다.</summary>
+    /// <summary>적 수치표. 영웅을 치는 피해(HeroDamage, HeroInterval)는 HeroBalanceTests가 지키는 값이다.</summary>
     public static class EnemyCatalog
     {
         public static readonly IReadOnlyDictionary<EnemyKind, EnemyDef> All = new Dictionary<EnemyKind, EnemyDef>

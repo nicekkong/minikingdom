@@ -53,7 +53,7 @@ namespace MiniKingdom.Core
         }
     }
 
-    /// <summary>영웅 수치표. 값, 막는 수, 부활 시간 범위(15~20초)는 의뢰인이 정했다. 나머지는 임시값이다.</summary>
+    /// <summary>영웅 수치표. 값, 막는 수, 부활 시간 범위(15~20초)는 의뢰인이 정했다. 나머지는 HeroBalanceTests가 지키는 값이다.</summary>
     public static class HeroCatalog
     {
         public static readonly IReadOnlyList<HeroKind> Kinds = new[] { HeroKind.Knight, HeroKind.Barbarian, HeroKind.Mage };

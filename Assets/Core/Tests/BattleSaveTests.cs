@@ -258,11 +258,37 @@ namespace MiniKingdom.Core.Tests
             Refuse(h => h.PathDistance = 50f, "길 밖");
             Refuse(h => h.Destination = -1f, "목적지가 길 밖");
             Refuse(h => h.Hp = 0f, "체력 없이 살아 있다");
-            Refuse(h => h.Hp = 1e6f, "최대 체력보다 많다");
             Refuse(h => h.RespawnLeft = 5f, "체력이 있는데 쓰러져 있다");
-            Refuse(h => { h.Hp = 0f; h.RespawnLeft = 1e3f; }, "부활 시간이 너무 길다");
+            Refuse(h => { h.Hp = 0f; h.RespawnLeft = 5f; h.Destination = h.PathDistance + 1f; }, "쓰러진 채로 걷는다");
             Refuse(h => h.SpecialLeft = -1f, "쿨타임이 음수");
-            Refuse(h => h.SpecialLeft = 1e3f, "쿨타임이 너무 길다");
+            Refuse(h => { h.Hp = 0f; h.RespawnLeft = -1f; }, "부활 시간이 음수");
+        }
+
+        // 영웅 값을 줄인 뒤의 예전 저장처럼 최댓값을 넘는 체력, 쿨타임, 부활 시간은 버리지 않고 최댓값으로 자른다.
+        [Test]
+        public void Hero_values_over_the_limit_are_clamped()
+        {
+            Battle battle = TestBattles.Make(TwoWaves, 20, 5f, 1000);
+            Assert.That(battle.TryHireHero(HeroKind.Knight, new Vec2(5, 0)), Is.EqualTo(HeroResult.Ok));
+            battle.StartNextWave();
+            RunToIntermission(battle, 1);
+            BattleSave good = battle.Snapshot("test");
+            HeroStats s = HeroCatalog.Stats(HeroKind.Knight);
+
+            BattleSave living = Reread(good);
+            living.Hero.Hp = 1e6f;
+            living.Hero.SpecialLeft = 1e3f;
+            Hero hero = Battle.Resume(TestBattles.Config(TwoWaves, 20, 5f, 1000), living).Hero;
+            Assert.That(hero.Hp, Is.EqualTo(s.MaxHp));
+            Assert.That(hero.SpecialLeft, Is.EqualTo(s.SpecialCooldown));
+
+            BattleSave dead = Reread(good);
+            dead.Hero.Hp = 0f;
+            dead.Hero.Destination = dead.Hero.PathDistance;
+            dead.Hero.RespawnLeft = 1e3f;
+            Hero fallen = Battle.Resume(TestBattles.Config(TwoWaves, 20, 5f, 1000), dead).Hero;
+            Assert.That(fallen.State, Is.EqualTo(HeroState.Dead));
+            Assert.That(fallen.RespawnLeft, Is.EqualTo(s.RespawnSeconds));
         }
 
         [Test]

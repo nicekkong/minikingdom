@@ -24,7 +24,7 @@ namespace MiniKingdom.EditorTools
             SettingsPanel settings = BuildSettings(root.transform);
             ConfirmDialog confirm = BuildConfirm(root.transform);
             PrefabBuilder.Assign(root.GetComponent<GameFlow>(), ("_runner", runner), ("_placement", placement), ("_menu", menu), ("_hud", hud),
-                ("_boards", UnityEngine.Object.FindAnyObjectByType<BoardSet>()),
+                ("_heroes", root.GetComponent<HeroController>()), ("_boards", UnityEngine.Object.FindAnyObjectByType<BoardSet>()),
                 ("_title", title), ("_maps", maps), ("_pause", pause), ("_result", result), ("_settings", settings), ("_confirm", confirm));
             foreach (UiScreen screen in new UiScreen[] { title, maps, pause, result, settings, confirm }) screen.gameObject.SetActive(false);
         }

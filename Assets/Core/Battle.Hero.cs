@@ -397,6 +397,7 @@ namespace MiniKingdom.Core
 
         // 저장한 영웅을 세운다. 없으면(부르지 않았으면) 그대로 둔다. 지금 규칙에 맞지 않는 값이면 false.
         // 쓰러져 있으면 RespawnLeft가 0보다 크고 체력은 0이다. 통상 공격 쿨다운은 0부터, 회복은 바로 시작한다.
+        // 체력, 쿨타임, 부활 시간이 지금 영웅 값보다 크면(값을 줄인 뒤의 예전 저장) 버리지 않고 최댓값으로 자른다.
         bool ResumeHero(SavedHero saved)
         {
             if (saved == null || !saved.Hired) return true;
@@ -405,17 +406,16 @@ namespace MiniKingdom.Core
             bool dead = saved.RespawnLeft > 0f;
             if (saved.PathDistance < 0f || saved.PathDistance > length) return false;
             if (saved.Destination < 0f || saved.Destination > length) return false;
-            if (saved.SpecialLeft < 0f || saved.SpecialLeft > s.SpecialCooldown) return false;
-            if (saved.RespawnLeft < 0f || saved.RespawnLeft > s.RespawnSeconds) return false;
-            if (dead ? saved.Hp != 0f || saved.Destination != saved.PathDistance : saved.Hp <= 0f || saved.Hp > s.MaxHp)
+            if (saved.SpecialLeft < 0f || saved.RespawnLeft < 0f) return false;
+            if (dead ? saved.Hp != 0f || saved.Destination != saved.PathDistance : saved.Hp <= 0f)
                 return false;
 
             var hero = new Hero(saved.Kind)
             {
-                Hp = saved.Hp,
+                Hp = Math.Min(saved.Hp, s.MaxHp),
                 Destination = saved.Destination,
-                RespawnLeft = saved.RespawnLeft,
-                SpecialLeft = saved.SpecialLeft,
+                RespawnLeft = Math.Min(saved.RespawnLeft, s.RespawnSeconds),
+                SpecialLeft = Math.Min(saved.SpecialLeft, s.SpecialCooldown),
                 SinceHurt = HeroRegenDelay,
             };
             PlaceHero(hero, saved.PathDistance);

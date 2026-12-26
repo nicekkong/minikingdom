@@ -25,7 +25,7 @@ namespace MiniKingdom.Core
         HeroHired,
         /// <summary>영웅의 통상 공격(휘두를 때마다 한 번). Id=대상 적, Position=적 위치, Amount=피해.</summary>
         HeroAttacked,
-        /// <summary>막힌 적이 영웅을 침. Id=적, Position=영웅, Amount=피해.</summary>
+        /// <summary>막히거나 도발된 적이 영웅을 침. Id=적, Position=영웅, Amount=피해.</summary>
         HeroHurt,
         /// <summary>영웅이 쓰러짐. Id=(int)HeroKind, Position=영웅, Amount=부활까지 남은 시간.</summary>
         HeroDied,

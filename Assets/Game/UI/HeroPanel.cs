@@ -48,6 +48,9 @@ namespace MiniKingdom.Game
         [Header("안내")]
         [SerializeField] RectTransform _note;
         [SerializeField] TMP_Text _noteText;
+        [Tooltip("쪽지 왼쪽의 그림. 부르기와 옮기기는 깃발, 조준은 특수 공격 그림")]
+        [SerializeField] Image _noteIcon;
+        [SerializeField] Sprite _noteFlag;
         [SerializeField] RectTransform _graveTag;
         [SerializeField] TMP_Text _graveText;
 
@@ -136,6 +139,8 @@ namespace MiniKingdom.Game
             _shownNote = mode;
             string text = mode == HeroMode.Placing ? Strings.TapPathToHire : mode == HeroMode.Aiming ? Strings.TapToAimMeteor : Strings.TapPathToMove;
             _noteText.text = text;
+            Hero hero = _runner.Battle.Hero;
+            _noteIcon.sprite = mode == HeroMode.Aiming && hero != null ? _specialIcons[(int)hero.Kind] : _noteFlag;
             // 글 왼쪽 여백(그림 자리)과 오른쪽 여백 36만큼 둘러 쪽지 폭을 글에 맞춘다.
             _note.sizeDelta = new Vector2(_noteText.rectTransform.anchoredPosition.x + _noteText.GetPreferredValues(text).x + 36f, _note.sizeDelta.y);
         }

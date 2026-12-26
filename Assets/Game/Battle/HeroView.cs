@@ -81,6 +81,9 @@ namespace MiniKingdom.Game
         public void Show(Hero hero, MapPath path)
         {
             Prepare();
+            // 같은 영웅 화면을 다음 판에 다시 쓰므로 지난 판의 묘비를 치운다.
+            _grave.gameObject.SetActive(false);
+            _grave.localScale = _graveScale;
             _path = path;
             _flash = 0f;
             _arrive = -1f;
@@ -95,7 +98,8 @@ namespace MiniKingdom.Game
             else
             {
                 SetBody(true);
-                Enter(hero.State == HeroState.Walking ? HeroPose.Walk : HeroPose.Idle, 0f);
+                // 다시 켜진 Animator는 처음 상태로 돌아가 있으므로 같은 자세라도 새로 튼다.
+                Enter(hero.State == HeroState.Walking ? HeroPose.Walk : HeroPose.Idle, 0f, restart: true);
             }
         }
 

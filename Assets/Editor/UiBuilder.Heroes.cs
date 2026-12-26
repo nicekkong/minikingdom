@@ -67,7 +67,8 @@ namespace MiniKingdom.EditorTools
 
             // 무엇을 누를지 알려 주는 쪽지. 특수 버튼 위에 뜬다.
             RectTransform note = Paper(safe, "Hero Note", BottomLeft, new Vector2(HeroGap, 10f + (HeroButtonSize + HeroGap) * 2f), new Vector2(360f, 78f));
-            Picture(note, "Icon", UiArt.HeroFlag(), new Vector2(0f, .5f), new Vector2(42f, 0f), 50f);
+            Sprite noteFlag = UiArt.HeroFlag();
+            Image noteIcon = Picture(note, "Icon", noteFlag, new Vector2(0f, .5f), new Vector2(42f, 0f), 50f);
             TMP_Text noteText = Label(note, "Text", Strings.TapPathToHire, 34f, PaperInk, TextAlignmentOptions.Left, new Vector2(0f, .5f), new Vector2(76f, 0f), new Vector2(330f, 60f), outlined: false);
             foreach (Graphic graphic in note.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
             note.gameObject.SetActive(false);
@@ -89,7 +90,7 @@ namespace MiniKingdom.EditorTools
                 ("_hpFill", fill), ("_deadShade", dead.gameObject), ("_respawn", respawn), ("_selected", selected.gameObject),
                 ("_special", special), ("_specialIcon", icon), ("_specialIcons", icons), ("_cooldown", cooldown), ("_cooldownText", cooldownText), ("_aiming", aiming.gameObject),
                 ("_cards", cards), ("_cardButtons", cardButtons), ("_cardPrices", prices),
-                ("_note", note), ("_noteText", noteText), ("_graveTag", tag), ("_graveText", graveText));
+                ("_note", note), ("_noteText", noteText), ("_noteIcon", noteIcon), ("_noteFlag", noteFlag), ("_graveTag", tag), ("_graveText", graveText));
             PrefabBuilder.Assign(menu, ("_heroes", controller));
             PrefabBuilder.Assign(hud, ("_heroes", controller));
         }
@@ -112,7 +113,7 @@ namespace MiniKingdom.EditorTools
                 HeroKind kind = HeroCatalog.Kinds[i];
                 UiButton card = Button(panel, kind + " Hero", BottomLeft, new Vector2(20f + i * (HeroCardWidth + HeroCardGap), 20f), new Vector2(HeroCardWidth, HeroCardHeight), null, Vector4.zero);
                 PaperSkin(card.transform);
-                Picture(card.transform, "Picture", HeroPortrait("Hero_" + kind), Centre, new Vector2(30f, 60f), 148f); // 왼쪽 위의 값을 가리지 않게 조금 오른쪽
+                Picture(card.transform, "Picture", HeroPortrait("Hero_" + kind), Centre, new Vector2(50f, 54f), 136f); // 왼쪽 위의 값(바바리안 머리가 가장 가깝다)을 가리지 않게 오른쪽
                 RectTransform price = Area(card.transform, "Price", TopLeft, TopLeft, new Vector2(10f, -10f), new Vector2(120f, 48f));
                 Picture(price, "Coin", _coin, new Vector2(0f, .5f), new Vector2(22f, 0f), 42f);
                 prices[i] = Label(price, "Amount", Strings.Number(HeroCatalog.Cost(kind)), 38f, HeroPriceGold, TextAlignmentOptions.Left, new Vector2(0f, .5f), new Vector2(46f, 0f), new Vector2(76f, 48f));

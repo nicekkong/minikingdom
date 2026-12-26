@@ -11,6 +11,8 @@ namespace MiniKingdom.Game.Tests
     public class BattleViewsTests
     {
         static readonly Vec2 NearRoad = new Vec2(-3f, 2.4f);
+        // 시험용 병사가 막혔을 때 영웅을 치는 힘과 간격. 영웅이 쉽게 쓰러지지 않는 약한 값이다.
+        const float MinionHeroDamage = 5f, MinionHeroInterval = 1f;
 
         BattleRunner _runner;
         BattleViews _views;
@@ -29,7 +31,7 @@ namespace MiniKingdom.Game.Tests
 
         void Begin(int minions, float interval, float hp = 1000f, int gold = 5000, int lives = 20)
         {
-            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, hp, 1.1f, 4, 1, heroDamage: 5f, heroInterval: 1f) } };
+            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, hp, 1.1f, 4, 1, heroDamage: MinionHeroDamage, heroInterval: MinionHeroInterval) } };
             var waves = new[] { new WaveDef(new SpawnGroup(EnemyKind.Minion, minions, interval, 0f)), new WaveDef(new SpawnGroup(EnemyKind.Minion, 1, 1f, 0f)) };
             _runner.Begin(new BattleConfig(MeadowVillage.Map, waves, defs, gold, lives));
         }
@@ -268,7 +270,7 @@ namespace MiniKingdom.Game.Tests
         // 두 번째 웨이브 없이 끝나는 전투로 바꾼다.
         void SkipSecondWave()
         {
-            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, 1e6f, 1.1f, 4, 1, heroDamage: 5f, heroInterval: 1f) } };
+            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, 1e6f, 1.1f, 4, 1, heroDamage: MinionHeroDamage, heroInterval: MinionHeroInterval) } };
             _runner.Begin(new BattleConfig(MeadowVillage.Map, new[] { new WaveDef(new SpawnGroup(EnemyKind.Minion, 1, 1f, 0f)) }, defs, 5000, 20));
         }
 
