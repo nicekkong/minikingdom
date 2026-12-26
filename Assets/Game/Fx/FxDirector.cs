@@ -5,7 +5,8 @@ using UnityEngine;
 namespace MiniKingdom.Game
 {
     /// <summary>
-    /// 전투에서 일어난 일을 보고 먼지, 파편, 번개 줄, 숫자, 흔들림, 소리, 진동으로 바꾼다. 규칙은 하나도 바꾸지 않는다.
+    /// 전투에서 일어난 일을 보고 먼지, 파편, 번개 줄, 숫자, 흔들림, 소리, 진동으로 바꾼다. 영웅의 함성 고리, 도끼 회오리, 유성 낙하도 여기서 그린다.
+    /// 규칙은 하나도 바꾸지 않는다.
     /// 전투 효과는 배속을 따르고, 멈추면 함께 멈춘다.
     /// </summary>
     public class FxDirector : MonoBehaviour
@@ -21,6 +22,8 @@ namespace MiniKingdom.Game
         /// <summary>바닥 고리 그림에서 고리가 가장 진한 곳의 지름. 그림 전체의 지름에 대한 비율이다.</summary>
         public const float RingReach = 0.9f;
         const int ShotMemory = 256; // 투사체 번호마다 공격 방식을 기억하는 칸(날고 있는 투사체보다 넉넉히)
+        const float WhirlGap = 0.08f;  // 회오리 바람을 내보내는 간격(전투 시간)
+        static readonly Vector3 MeteorFrom = new Vector3(0.9f, 5.0f, 1.4f); // 떨어질 곳에서 본 유성의 처음 자리
 
         struct Zap
         {
@@ -48,6 +51,8 @@ namespace MiniKingdom.Game
         [SerializeField] LeakFlash _flash;
         [Tooltip("적에서 적으로 튀는 번개 줄")]
         [SerializeField] GlowLines _zaps;
+        [Tooltip("마법사가 부른 유성. 떨어지는 동안만 켠다")]
+        [SerializeField] Transform _meteor;
         [Header("입자")]
         [SerializeField] ParticleSystem _dust;
         [SerializeField] ParticleSystem _rings;
@@ -78,6 +83,13 @@ namespace MiniKingdom.Game
         static readonly Color32[] Ghostly = { new Color32(150, 255, 160, 255), new Color32(210, 255, 200, 255) };
         static readonly Color32 KingRing = new Color32(150, 80, 200, 200);
         static readonly Color32[] KingSparks = { new Color32(190, 100, 255, 255), new Color32(255, 200, 90, 255) };
+        static readonly Color32 TauntRing = new Color32(120, 190, 255, 230), TauntEcho = new Color32(255, 226, 120, 200);
+        static readonly Color32[] Shout = { new Color32(255, 236, 150, 255), new Color32(150, 205, 255, 255) };
+        static readonly Color32 WhirlRing = new Color32(255, 150, 80, 210);
+        static readonly Color32[] Wind = { new Color32(255, 246, 225, 235), new Color32(240, 214, 176, 220) };
+        static readonly Color32 MeteorMark = new Color32(255, 90, 40, 200), BlastRing = new Color32(255, 170, 70, 235);
+        static readonly Color32[] Blast = { new Color32(255, 120, 30, 255), new Color32(255, 210, 90, 255), new Color32(255, 70, 30, 255) };
+        static readonly Color32[] Stars = { new Color32(255, 240, 120, 255) };
 
         readonly List<Cue> _cues = new List<Cue>(32);
         readonly Zap[] _zapList = new Zap[MaxZaps];
@@ -91,6 +103,9 @@ namespace MiniKingdom.Game
         Vector3 _chainFrom;    // 그 번개가 다음에 튀어 나갈 자리
         int _zapCount;
         float _sinceLeakSound, _sinceBuzz, _sinceCrash;
+        float _meteorLeft;  // 유성이 땅에 닿기까지 남은 시간. 0이면 떨어지고 있지 않다
+        Vector3 _meteorAt;
+        float _whirlClock;
         float _particleSpeed = 1f;
 
         /// <summary>보이는 입자의 수.</summary>
@@ -106,6 +121,9 @@ namespace MiniKingdom.Game
 
         /// <summary>보이는 번개 줄의 수.</summary>
         public int ZapCount => _zapCount;
+
+        /// <summary>유성이 하늘에서 떨어지고 있다.</summary>
+        public bool MeteorFalling => _meteorLeft > 0f;
 
         ParticleSystem[] Systems => _systems ?? (_systems = new[] { _dust, _rings, _debris, _shards, _sparks });
 
@@ -148,6 +166,8 @@ namespace MiniKingdom.Game
             }
             StepParticles(timeScale, elapsed);
             StepZaps(elapsed);
+            StepMeteor(elapsed);
+            StepWhirl(elapsed);
             _rewards.Refresh(elapsed);
             // 팻말과 번쩍임은 읽고 느낄 시간이 필요하므로 배속을 따르지 않는다.
             if (_runner.Paused) return;
@@ -187,6 +207,9 @@ namespace MiniKingdom.Game
             _pendingZap = _chainShot = -1;
             _zapCount = 0;
             _zaps.Clear();
+            _meteorLeft = 0f;
+            _whirlClock = 0f;
+            if (_meteor != null) _meteor.gameObject.SetActive(false);
             _sinceLeakSound = _sinceBuzz = _sinceCrash = float.MaxValue;
         }
 
@@ -301,6 +324,29 @@ namespace MiniKingdom.Game
                     _sign.ShowCleared((int)e.Amount);
                     _sound.Play(Sfx.WaveClear);
                     break;
+                case BattleEventType.HeroHired:
+                    HeroArrived(at);
+                    break;
+                case BattleEventType.HeroAttacked:
+                    HeroStruck(_views.TryGetEnemy(e.Id, out EnemyView struck) ? struck.transform.position : at);
+                    break;
+                case BattleEventType.HeroDied:
+                    DustRing(at, 12, 0.3f, 1.3f, Soil);
+                    Burst(_sparks, InFront(at + Vector3.up * 0.5f, 0.8f), 8, 1.1f, 1.4f, 0.34f, 0.5f, HeroColors());
+                    _sound.Play(Sfx.BoulderHit, at);
+                    break;
+                case BattleEventType.HeroRevived:
+                    Ring(at, 2.6f, 0.5f, GoldRing);
+                    Burst(_sparks, InFront(at + Vector3.up * 0.6f, 1f), 12, 1.2f, 2.6f, 0.42f, 0.7f, Golds);
+                    _sound.Play(Sfx.Upgrade, at);
+                    Haptics.Tick();
+                    break;
+                case BattleEventType.HeroSpecial:
+                    HeroSpecial((HeroKind)e.Id, at, e.Amount);
+                    break;
+                case BattleEventType.MeteorImpact:
+                    MeteorLanded(at, e.Amount);
+                    break;
                 case BattleEventType.Won:
                     _sound.Play(Sfx.Win);
                     break;
@@ -308,6 +354,133 @@ namespace MiniKingdom.Game
                     _sign.Hide();
                     _sound.Play(Sfx.Lose);
                     break;
+            }
+        }
+
+        // ---- 영웅 ----
+
+        Color32[] HeroColors()
+        {
+            HeroView hero = _views.Hero;
+            Color32 main = hero != null ? (Color32)hero.MainColor : Spark;
+            return new[] { main, Color32.Lerp(main, new Color32(255, 255, 255, 255), 0.5f) };
+        }
+
+        void HeroArrived(Vector3 at)
+        {
+            DustRing(at, 14, 0.45f, 1.6f, Earth);
+            Color32[] colors = HeroColors();
+            Ring(at, 2.4f, 0.4f, colors[0]);
+            Burst(_sparks, InFront(at + Vector3.up * 0.7f, 1f), 10, 1.3f, 2.0f, 0.4f, 0.6f, colors);
+            _sound.Play(Sfx.Place, at);
+            Haptics.Tick();
+        }
+
+        // 기사와 바바리안은 맞은 적에 불꽃이 튀고, 마법사는 지팡이에서 적까지 보라 번개 줄이 번쩍인다.
+        void HeroStruck(Vector3 enemy)
+        {
+            Vector3 chest = enemy + Vector3.up * ChestHeight;
+            HeroView hero = _views.Hero;
+            if (hero != null && hero.Kind == HeroKind.Mage)
+            {
+                if (_zapCount < MaxZaps)
+                    _zapList[_zapCount++] = new Zap { From = hero.transform.position + Vector3.up * (hero.Height * 0.8f), To = chest, Age = 0f, Seed = _zapCount * 31 + 7 };
+                Burst(_sparks, InFront(chest, 0.8f), 6, 2.2f, 1.0f, 0.4f, 0.26f, Arcane);
+                _sound.Play(Sfx.MagicHit, chest);
+                return;
+            }
+            Pierce(enemy);
+        }
+
+        void HeroSpecial(HeroKind kind, Vector3 at, float radius)
+        {
+            float wide = 2f * radius / RingReach;
+            HeroView hero = _views.Hero;
+            switch (kind)
+            {
+                // 도발의 함성: 기사에게서 파란 고리와 금빛 고리가 차례로 퍼진다.
+                case HeroKind.Knight:
+                    Ring(at, wide, 0.5f, TauntRing);
+                    Ring(at, wide * 0.8f, 0.85f, TauntEcho);
+                    Burst(_sparks, InFront(at + Vector3.up * 1.1f, 1f), 12, 1.4f, 2.4f, 0.4f, 0.6f, Shout);
+                    _camera.Shake(0.06f, 0.25f);
+                    _sound.Play(Sfx.HeroTaunt, at);
+                    break;
+                // 도끼 회오리: 바닥에 고리가 퍼지고, 도는 동안 바람이 둘레를 휘감는다(StepWhirl).
+                case HeroKind.Barbarian:
+                    Ring(at, wide, 0.4f, WhirlRing);
+                    DustRing(at, 12, 0.3f, 2.2f, Earth);
+                    _whirlClock = WhirlGap;
+                    _sound.Play(Sfx.HeroWhirl, at);
+                    break;
+                // 유성 낙하: 떨어질 곳에 붉은 고리가 그려지고 하늘에서 불타는 돌이 내려온다.
+                default:
+                    Ring(at, wide, Battle.MeteorDelay, MeteorMark);
+                    if (hero != null) Burst(_sparks, InFront(hero.transform.position + Vector3.up * (hero.Height * 1.05f), 0.8f), 10, 1.0f, 2.4f, 0.4f, 0.5f, HeroColors());
+                    _meteorAt = at;
+                    _meteorLeft = Battle.MeteorDelay;
+                    if (_meteor != null)
+                    {
+                        _meteor.gameObject.SetActive(true);
+                        _meteor.SetPositionAndRotation(at + MeteorFrom, Quaternion.FromToRotation(Vector3.up, MeteorFrom.normalized));
+                    }
+                    _sound.Play(Sfx.MeteorCall, at);
+                    break;
+            }
+        }
+
+        // 하늘에서 점점 빨라지며 떨어지고 뒤로 불똥을 흘린다.
+        void StepMeteor(float elapsed)
+        {
+            if (_meteorLeft <= 0f) return;
+            _meteorLeft = Mathf.Max(0f, _meteorLeft - elapsed);
+            float t = Tween.In(1f - _meteorLeft / Battle.MeteorDelay);
+            Vector3 at = _meteorAt + MeteorFrom * (1f - t);
+            if (_meteor != null) _meteor.position = at;
+            if (elapsed > 0f) Burst(_sparks, at, 2, 0.4f, 1.2f, 0.45f, 0.35f, Embers);
+            if (_meteorLeft <= 0f && _meteor != null) _meteor.gameObject.SetActive(false);
+        }
+
+        void MeteorLanded(Vector3 at, float radius)
+        {
+            _meteorLeft = 0f;
+            if (_meteor != null) _meteor.gameObject.SetActive(false);
+            Emit(_sparks, at + Vector3.up * 0.3f, Vector3.zero, radius * 2.2f, 0.22f, Blast[1]);
+            Ring(at, 2f * radius / RingReach, 0.45f, BlastRing);
+            DustRing(at, 20, radius * 0.3f, radius * 2.6f, Soil);
+            Burst(_debris, at + Vector3.up * 0.1f, 14, radius * 2.2f, 4.6f, 0.2f, 0.7f, Rubble);
+            Burst(_sparks, at + Vector3.up * 0.3f, 18, radius * 2.0f, 2.4f, 0.4f, 0.6f, Blast);
+            // 살아남은 적은 기절한다. 머리 위에 별이 돈다.
+            IReadOnlyList<Enemy> enemies = _runner.Battle.Enemies;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                if (!enemies[i].Alive || !_views.TryGetEnemy(enemies[i].Id, out EnemyView dazed)) continue;
+                Vector3 enemy = dazed.transform.position;
+                if ((enemy - at).sqrMagnitude > radius * radius) continue;
+                Burst(_sparks, InFront(enemy + Vector3.up * (dazed.Height + 0.1f), 0.6f), 3, 0.5f, 0.3f, 0.26f, 0.6f, Stars);
+            }
+            _camera.Shake(0.16f, 0.35f);
+            _sound.Play(Sfx.MeteorImpact, at);
+            Haptics.Tick();
+        }
+
+        // 바바리안이 도는 동안 둘레를 따라 바람과 먼지가 돈다.
+        void StepWhirl(float elapsed)
+        {
+            Hero hero = _runner.Battle.Hero;
+            HeroView view = _views.Hero;
+            if (hero == null || view == null || hero.SpinLeft <= 0f || _runner.Finished) return;
+            _whirlClock += elapsed;
+            Vector3 centre = view.transform.position;
+            while (_whirlClock >= WhirlGap)
+            {
+                _whirlClock -= WhirlGap;
+                float angle = Random(0f, 2f * Mathf.PI), reach = hero.Stats.SpecialRadius * 0.6f;
+                var outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                var along = new Vector3(-outward.z, 0f, outward.x);
+                Emit(_dust, centre + outward * reach + Vector3.up * 0.3f, along * 4.2f + Vector3.up * 0.3f, Random(0.4f, 0.6f), 0.35f, Wind[0]);
+                Emit(_dust, centre + outward * (reach * 0.6f) + Vector3.up * 0.15f, along * 3.2f, Random(0.3f, 0.45f), 0.3f, Wind[1]);
+                Emit(_sparks, centre + outward * (reach * 0.8f) + Vector3.up * 0.55f, along * 3.6f, 0.22f, 0.25f, WhirlRing);
             }
         }
 

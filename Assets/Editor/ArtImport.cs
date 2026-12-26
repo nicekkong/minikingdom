@@ -16,6 +16,8 @@ namespace MiniKingdom.EditorTools
         const string MedievalTexture = KayKitDir + "/Medieval/hexagons_medieval.png";
         const string SkeletonTexture = KayKitDir + "/Skeletons/skeleton_texture.png";
         const string RogueTexture = KayKitDir + "/Adventurers/rogue_texture.png";
+        /// <summary>영웅 모델의 색표. 재질 이름은 모델 이름(Knight, Barbarian, Mage)이다.</summary>
+        static string HeroTexture(string model) => $"{KayKitDir}/Adventurers/{model.ToLowerInvariant()}_texture.png";
 
         /// <summary>잔디 타일 색조 3종. 전용 텍스처의 초록은 이 셋의 평균이다.</summary>
         static readonly Color[] GrassTints =
@@ -33,6 +35,7 @@ namespace MiniKingdom.EditorTools
             _reimported = 0;
             AssetDatabase.Refresh();
             foreach (string path in new[] { MedievalTexture, SkeletonTexture, RogueTexture }) ImportPalette(path);
+            foreach (string hero in HeroPrefabs.Models) ImportPalette(HeroTexture(hero));
             string meadowTexture = GeneratedTextures.BuildMeadowPalette(MedievalTexture, AverageLinearTint());
             ImportPalette(meadowTexture);
 
@@ -63,6 +66,18 @@ namespace MiniKingdom.EditorTools
             Material ice = Glowing(Transparent(EnsureLit("IceBlock", SkeletonTexture, 0.85f), 3000), new Color(.30f, .50f, .65f));
             ice.SetColor("_BaseColor", new Color(.86f, .96f, 1f, .58f));
             Material adventurer = EnsureLit("Adventurer", RogueTexture);
+            foreach (string hero in HeroPrefabs.Models)
+            {
+                // 주색을 바꾼 영웅은 바꾼 사본을 쓴다.
+                string texture = HeroTexture(hero);
+                Func<Color, Color> palette = HeroPrefabs.PaletteOf(hero);
+                if (palette != null)
+                {
+                    texture = GeneratedTextures.BuildRecoloredPalette(texture, hero.ToLowerInvariant() + "_palette", palette);
+                    ImportPalette(texture);
+                }
+                EnsureLit(hero, texture);
+            }
             for (int i = 0; i < GrassTints.Length; i++)
                 EnsureLit($"Grass_{i + 1}", MedievalTexture).SetColor("_BaseColor", GrassTints[i]);
             Material flash = EnsureLit("EnemyFlash", null);
@@ -96,7 +111,13 @@ namespace MiniKingdom.EditorTools
             foreach (string path in ModelPaths(KayKitDir + "/Medieval")) ImportStaticModel(path, _ => medieval);
             foreach (string path in ModelPaths(KayKitDir + "/Adventurers"))
             {
-                if (IsCharacter(path)) ImportCharacter(path, _ => adventurer);
+                string name = Path.GetFileNameWithoutExtension(path);
+                if (HeroPrefabs.Models.Contains(name))
+                {
+                    Material hero = LoadMaterial(name);
+                    ImportCharacter(path, _ => hero, HeroPrefabs.ClipsOf(name));
+                }
+                else if (IsCharacter(path)) ImportCharacter(path, _ => adventurer);
                 else ImportStaticModel(path, _ => adventurer);
             }
             foreach (string path in ModelPaths(KayKitDir + "/Skeletons"))
@@ -225,7 +246,8 @@ namespace MiniKingdom.EditorTools
             RemapMaterials(importer, pick);
         }
 
-        static void ImportCharacter(string path, Func<string, Material> pick)
+        /// <summary>keep이 있으면 그 동작만 가져온다. 쓰지 않는 동작이 APK에 들어가지 않는다. 이어 도는지도 keep이 정한다.</summary>
+        static void ImportCharacter(string path, Func<string, Material> pick, IReadOnlyCollection<(string clip, bool loop)> keep = null)
         {
             var importer = (ModelImporter)AssetImporter.GetAtPath(path);
             string before = EditorJsonUtility.ToJson(importer);
@@ -236,8 +258,13 @@ namespace MiniKingdom.EditorTools
 
             ModelImporterClipAnimation[] clips = importer.defaultClipAnimations;
             if (clips.Length == 0) Debug.LogError("[MK] 동작을 찾지 못했다: " + path);
+            if (keep != null)
+            {
+                clips = clips.Where(c => keep.Any(k => k.clip == c.name)).ToArray();
+                if (clips.Length != keep.Count) Debug.LogError($"[MK] 영웅 동작이 모자란다: {path} ({clips.Length}/{keep.Count})");
+            }
             foreach (ModelImporterClipAnimation clip in clips)
-                clip.loopTime = LoopingClips.Any(word => clip.name.Contains(word));
+                clip.loopTime = keep != null ? keep.First(k => k.clip == clip.name).loop : LoopingClips.Any(word => clip.name.Contains(word));
             bool clipsChanged = !HasSameLoops(importer.clipAnimations, clips);
             if (clipsChanged) importer.clipAnimations = clips;
             RemapMaterials(importer, pick, clipsChanged);

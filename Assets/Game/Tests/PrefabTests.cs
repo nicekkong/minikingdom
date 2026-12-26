@@ -73,6 +73,55 @@ namespace MiniKingdom.Game.Tests
                 Assert.That(king.BarScale, Is.GreaterThan(Load("Enemy_" + kind).GetComponent<EnemyView>().BarScale * 1.5f), kind.ToString());
         }
 
+        // 세 영웅은 휴대폰 1배 화면에서도 구별되어야 한다. 경계 상자(실루엣)와 주색이 서로 다르다.
+        [Test]
+        public void Hero_prefabs_exist_and_differ()
+        {
+            var heroes = HeroCatalog.Kinds.Select(kind => (kind, view: Load("Hero_" + kind).GetComponent<HeroView>())).ToArray();
+            foreach ((HeroKind kind, HeroView view) in heroes)
+            {
+                Assert.That(view != null && view.Kind == kind, Is.True, kind.ToString());
+                Transform grave = view.transform.Find("Grave");
+                Assert.That(grave != null && !grave.gameObject.activeSelf, Is.True, kind + ": 묘비는 꺼 둔다");
+                Assert.That(view.transform.Find("Halo"), Is.Not.Null, kind + ": 발밑 빛");
+                Assert.That(view.Height, Is.InRange(1.0f, 1.3f), kind + ": 해골 병사(0.78)보다 크고 해골 왕(1.43)보다 작다");
+                var controller = (UnityEditor.Animations.AnimatorController)view.GetComponentInChildren<Animator>().runtimeAnimatorController;
+                string[] states = controller.layers[0].stateMachine.states.Select(s => s.state.name).ToArray();
+                Assert.That(states, Is.EquivalentTo(new[] { "Idle", "Move", "Attack", "Special", "Death", "Rise" }), kind.ToString());
+                Assert.That(controller.layers[0].stateMachine.states.All(s => s.state.motion != null), Is.True, kind.ToString());
+            }
+            for (int i = 0; i < heroes.Length; i++)
+            for (int j = i + 1; j < heroes.Length; j++)
+            {
+                string pair = $"{heroes[i].kind}, {heroes[j].kind}";
+                Vector3 a = Silhouette(heroes[i].view), b = Silhouette(heroes[j].view);
+                Assert.That(Mathf.Max(Mathf.Abs(a.x - b.x), Mathf.Abs(a.y - b.y), Mathf.Abs(a.z - b.z)), Is.GreaterThan(0.04f), pair + ": 실루엣");
+                Color.RGBToHSV(heroes[i].view.MainColor, out float hueA, out _, out _);
+                Color.RGBToHSV(heroes[j].view.MainColor, out float hueB, out _, out _);
+                float hue = Mathf.Abs(hueA - hueB);
+                Assert.That(Mathf.Min(hue, 1f - hue), Is.GreaterThan(0.08f), pair + ": 주색");
+            }
+        }
+
+        // 월드 크기의 경계 상자. 무기와 방패가 달라 모양이 달라진다.
+        static Vector3 Silhouette(HeroView view)
+        {
+            var skin = view.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            return Vector3.Scale(skin.sharedMesh.bounds.size, skin.transform.lossyScale);
+        }
+
+        // 영웅 모델은 쓰는 동작 여섯 개만 가져와 APK가 커지지 않는다.
+        [Test]
+        public void Hero_models_import_only_the_clips_they_use()
+        {
+            foreach (string model in new[] { "Knight", "Barbarian", "Mage" })
+            {
+                AnimationClip[] clips = AssetDatabase.LoadAllAssetsAtPath($"Assets/Art/KayKit/Adventurers/{model}.fbx").OfType<AnimationClip>()
+                    .Where(c => !c.name.StartsWith("__preview__")).ToArray();
+                Assert.That(clips.Length, Is.EqualTo(6), model + ": " + string.Join(", ", clips.Select(c => c.name)));
+            }
+        }
+
         [Test]
         public void Tower_base_fits_placement_radius()
         {

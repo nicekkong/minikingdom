@@ -145,6 +145,39 @@ namespace MiniKingdom.EditorTools
             Debug.Log("[MK] Capture.Towers 완료");
         }
 
+        /// <summary>heroes.png: 세 영웅을 줄마다 서기, 달리기, 공격, 특수 공격 자세와 묘비로 나란히 세운다. 그리고 1920x1080의 final_hero_*.png.</summary>
+        [MenuItem("MiniKingdom/Capture Heroes")]
+        public static void Heroes()
+        {
+            OpenStudio(out Transform stage);
+            HeroView[] heroes = HeroPrefabs.Heroes();
+            string[] states = { "Idle", "Move", "Attack", "Special" };
+            for (int row = 0; row < heroes.Length; row++)
+            {
+                float z = (1f - row) * 1.5f;
+                for (int i = 0; i < states.Length; i++)
+                    Pose(Stand(stage, heroes[row].gameObject, new Vector3((i - 2.2f) * 1.25f, 0f, z), i == 1 ? 90f : 160f), states[i], 0.35f);
+                GameObject grave = Stand(stage, heroes[row].gameObject, new Vector3(2.9f, 0f, z), 160f);
+                grave.transform.Find("Model").gameObject.SetActive(false);
+                grave.transform.Find("Halo").gameObject.SetActive(false);
+                grave.transform.Find("Grave").gameObject.SetActive(true);
+            }
+            SaveStudio("heroes", new Vector3(0.2f, 0.4f, 0f), 8.6f, new Vector2Int(1920, 1080));
+
+            GameSettings.UseKeys("capture.");
+            SaveSlot.UseKeys("capture.");
+            try
+            {
+                FinalHeroes(Sizes[0]);
+            }
+            finally
+            {
+                GameSettings.UseKeys(GameSettings.DefaultKeys);
+                SaveSlot.UseKeys(SaveSlot.DefaultKeys);
+            }
+            Debug.Log("[MK] Capture.Heroes 완료");
+        }
+
         static void Pose(GameObject enemy, string state, float at)
         {
             var animator = enemy.GetComponentInChildren<Animator>();
@@ -411,7 +444,7 @@ namespace MiniKingdom.EditorTools
 
         // ---- 마무리 확인 ----
 
-        /// <summary>final_*.png. 폰, 펼친 접이식, 태블릿 비율에서 전투, 타워 메뉴, 카드 말풍선, 결과, 시작 화면을 본다.</summary>
+        /// <summary>final_*.png. 폰, 펼친 접이식, 태블릿 비율에서 전투, 타워 메뉴, 카드 말풍선, 결과, 시작 화면, 영웅(싸우기, 특수 공격, 묘비)을 본다.</summary>
         [MenuItem("MiniKingdom/Capture Final")]
         public static void Final()
         {
@@ -493,6 +526,72 @@ namespace MiniKingdom.EditorTools
                 ui.Run(9f);
                 ui.Save("final_river" + at);
             }
+            FinalHeroes(size);
+        }
+
+        /// <summary>
+        /// final_hero_*.png. 영웅마다 적을 막고 싸우는 모습과 특수 공격의 순간(함성 고리, 도끼 회오리, 떨어지는 유성과 떨어진 순간),
+        /// 그리고 쓰러진 자리의 묘비.
+        /// </summary>
+        static void FinalHeroes(Vector2Int size)
+        {
+            string at = $"_{size.x}x{size.y}";
+            foreach (HeroKind kind in HeroCatalog.Kinds)
+            {
+                using (var ui = new HudStage(size))
+                {
+                    HeroBattle(ui, 1f);
+                    Hire(ui, kind);
+                    ui.Runner.Battle.StartNextWave();
+                    ui.RunUntil(e => e.Type == BattleEventType.EnemyBlocked);
+                    ui.Run(1.4f);
+                    string name = kind.ToString().ToLowerInvariant();
+                    ui.Save($"final_hero_{name}{at}");
+                    Hero hero = ui.Runner.Battle.Hero;
+                    Vec2 aim = kind == HeroKind.Mage ? MeadowVillage.Map.Path.PointAt(hero.PathDistance - 1.6f) : hero.Position;
+                    if (ui.Runner.Battle.TrySpecial(aim) != HeroResult.Ok) throw new InvalidOperationException("[MK] 특수 공격을 쓰지 못했다: " + kind);
+                    ui.Run(kind == HeroKind.Knight ? 0.18f : 0.5f);
+                    ui.Save($"final_hero_{name}_special{at}");
+                    if (kind != HeroKind.Mage) continue;
+                    ui.RunUntil(e => e.Type == BattleEventType.MeteorImpact);
+                    ui.Run(0.06f);
+                    ui.Save($"final_hero_mage_meteor{at}");
+                }
+            }
+            // 질긴 적에게 둘러싸인 마법사가 쓰러지고 묘비가 섰다.
+            using (var ui = new HudStage(size))
+            {
+                HeroBattle(ui, 20f);
+                Hire(ui, HeroKind.Mage);
+                ui.Runner.Battle.StartNextWave();
+                ui.RunUntil(e => e.Type == BattleEventType.HeroDied);
+                ui.Run(HeroView.GraveDelay + 0.5f);
+                ui.Save($"final_hero_grave{at}");
+            }
+        }
+
+        // 초원 마을 웨이브 그대로에 타워 둘. heroHit은 적이 영웅을 치는 힘의 배율이다.
+        static void HeroBattle(HudStage ui, float heroHit)
+        {
+            BattleConfig slice = MeadowVillage.CreateBattle();
+            var enemies = slice.Enemies.ToDictionary(p => p.Key, p =>
+            {
+                EnemyDef d = p.Value;
+                return new EnemyDef(d.Kind, d.Hp * 3f, d.Speed, d.Reward, d.LeakDamage, d.HeroDamage * heroHit, d.HeroInterval, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
+            });
+            ui.Flow.StartBattle();
+            ui.Runner.Begin(new BattleConfig(slice.Map, slice.Waves, enemies, 3000, 999));
+            ui.Flow.Sync(true);
+            ui.Build(TowerKind.Archer, new Vec2(-0.5f, 1.6f), Tier.Reinforced);
+            ui.Build(TowerKind.Catapult, new Vec2(2.2f, -1.0f), Tier.Base);
+        }
+
+        // 길의 가운데쯤, 타워 사이에 세운다.
+        static void Hire(HudStage ui, HeroKind kind)
+        {
+            MapPath path = MeadowVillage.Map.Path;
+            HeroResult result = ui.Runner.Battle.TryHireHero(kind, path.PointAt(path.Length * 0.42f));
+            if (result != HeroResult.Ok) throw new InvalidOperationException($"[MK] 영웅을 부르지 못했다: {kind} {result}");
         }
 
         // 강 지도의 빈 자리에 놓는다. 자리가 바뀌면 Build가 어디서 막혔는지 알려 준다.

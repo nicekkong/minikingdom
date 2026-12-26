@@ -46,7 +46,8 @@ namespace MiniKingdom.Game.Tests
         public void New_sfx_come_after_the_old_ones()
         {
             Assert.That((int)Sfx.Denied, Is.EqualTo(15));
-            Assert.That(All.Skip(16), Is.EqualTo(new[] { Sfx.MagicFire, Sfx.MagicHit, Sfx.ChainZap, Sfx.BeamLoop, Sfx.FrostPulse, Sfx.Freeze, Sfx.MineCoins, Sfx.Revive, Sfx.KingRoar, Sfx.KingSummon }));
+            Assert.That(All.Skip(16), Is.EqualTo(new[] { Sfx.MagicFire, Sfx.MagicHit, Sfx.ChainZap, Sfx.BeamLoop, Sfx.FrostPulse, Sfx.Freeze, Sfx.MineCoins, Sfx.Revive, Sfx.KingRoar, Sfx.KingSummon,
+                Sfx.HeroTaunt, Sfx.HeroWhirl, Sfx.MeteorCall, Sfx.MeteorImpact }));
         }
 
         [Test]

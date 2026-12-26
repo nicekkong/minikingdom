@@ -41,6 +41,17 @@ namespace MiniKingdom.EditorTools
             return Save("meadow_palette", texture.width, texture.height, pixels);
         }
 
+        /// <summary>색표의 모든 칸에 change를 적용한 사본. 영웅의 주색을 바꿀 때 쓴다.</summary>
+        public static string BuildRecoloredPalette(string sourcePath, string name, Func<Color, Color> change)
+        {
+            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            texture.LoadImage(File.ReadAllBytes(sourcePath));
+            Color[] pixels = texture.GetPixels().Select(change).ToArray();
+            int width = texture.width, height = texture.height;
+            UnityEngine.Object.DestroyImmediate(texture);
+            return Save(name, width, height, pixels);
+        }
+
         // ---- 나무 ----
 
         /// <summary>가로로 놓인 판자. 네 방향으로 이어 붙일 수 있다.</summary>

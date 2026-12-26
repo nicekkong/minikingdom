@@ -52,11 +52,20 @@ namespace MiniKingdom.EditorTools
                 ("_sign", Object.FindAnyObjectByType<WaveSign>(FindObjectsInactive.Include)), ("_flash", Object.FindAnyObjectByType<LeakFlash>(FindObjectsInactive.Include)),
                 ("_dust", Dust(root.transform)), ("_rings", Rings(root.transform)), ("_debris", Pieces(root.transform, "Debris", 2.2f, 120)),
                 ("_shards", Pieces(root.transform, "Shards", 0.9f, 140)), ("_sparks", Sparks(root.transform)),
-                ("_zaps", SceneBuilder.Glow(root.transform, "Zaps")));
+                ("_zaps", SceneBuilder.Glow(root.transform, "Zaps")), ("_meteor", Meteor(root.transform)));
 
             EditorSceneManager.SaveScene(scene, SceneBuilder.ScenePath);
             AssetDatabase.SaveAssets();
             Debug.Log("[MK] FxBuilder.Build 완료");
+        }
+
+        // 마법사가 부르는 유성. 떨어질 때만 켠다.
+        static Transform Meteor(Transform root)
+        {
+            GameObject meteor = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabBuilder.Dir}/Meteor.prefab"), root);
+            meteor.name = "Meteor";
+            meteor.SetActive(false);
+            return meteor.transform;
         }
 
         // ---- 소리 ----
@@ -126,6 +135,10 @@ namespace MiniKingdom.EditorTools
                 case Sfx.Revive: return 0.33f;       // -25
                 case Sfx.KingRoar: return 0.92f;     // -18, 웨이브 시작만큼 크게
                 case Sfx.KingSummon: return 0.39f;   // -18
+                case Sfx.HeroTaunt: return 0.82f;    // tools/audio/hero_sfx.py가 적은 크기 기준. 해골 왕 울음보다 조금 작게
+                case Sfx.HeroWhirl: return 0.53f;
+                case Sfx.MeteorCall: return 0.49f;
+                case Sfx.MeteorImpact: return 0.73f; // 돌이 떨어지는 소리보다 조금 크게
                 default: return 1f;                  // Lose: 낮은 음이라 작게 들린다
             }
         }

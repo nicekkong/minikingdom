@@ -108,6 +108,28 @@ namespace MiniKingdom.Game.Tests
             Assert.That(_views.FinishingCount + _views.BurstCount, Is.Zero);
         }
 
+        // 영웅에게 막힌 적은 걷기 대신 공격 동작을 한다. 영웅이 떠나면 다시 걷는다.
+        [Test]
+        public void Blocked_enemy_plays_attack()
+        {
+            Begin(minions: 1, interval: 1f);
+            MapPath path = MeadowVillage.Map.Path;
+            Assert.That(_runner.Battle.TryHireHero(HeroKind.Knight, path.PointAt(6f)), Is.EqualTo(HeroResult.Ok));
+            _runner.Battle.StartNextWave();
+            RunUntil(() => _runner.Battle.Enemies.Count == 1 && _runner.Battle.Enemies[0].Blocked);
+            Frame();
+            Assert.That(_views.TryGetEnemy(_runner.Battle.Enemies[0].Id, out EnemyView enemy), Is.True);
+            Assert.That(enemy.Fighting, Is.True, "막히면 싸운다");
+            var animator = enemy.GetComponentInChildren<Animator>();
+            animator.Update(0f); // 편집 모드에서는 Animator가 스스로 움직이지 않는다
+            Assert.That(animator.GetCurrentAnimatorStateInfo(0).IsName("Attack") || animator.GetNextAnimatorStateInfo(0).IsName("Attack"), Is.True, "공격 동작");
+
+            Assert.That(_runner.Battle.TryMoveHero(path.PointAt(14f)), Is.EqualTo(HeroResult.Ok));
+            Frame();
+            Assert.That(enemy.Fighting, Is.False, "영웅이 떠나면 다시 걷는다");
+            Assert.That(_views.Hero.Pose, Is.EqualTo(HeroPose.Walk));
+        }
+
         [Test]
         public void Leaked_enemy_walks_into_the_castle_and_vanishes()
         {

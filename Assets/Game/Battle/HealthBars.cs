@@ -3,16 +3,17 @@ using UnityEngine.Rendering;
 
 namespace MiniKingdom.Game
 {
-    /// <summary>다친 적의 체력 막대를 메시 하나에 모아 한 번에 그린다.</summary>
+    /// <summary>다친 적과 영웅의 체력 막대를 메시 하나에 모아 한 번에 그린다. 영웅의 막대는 금빛 테두리로 적의 것과 구별된다.</summary>
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public class HealthBars : MonoBehaviour
     {
-        const int Capacity = 192; // 초원 마을 19웨이브에는 적이 170명쯤 한꺼번에 있다
+        const int Capacity = 192 + 1; // 초원 마을 19웨이브에는 적이 170명쯤 한꺼번에 있다. 영웅 하나를 더한다
         const int QuadsPerBar = 3;
         const int MaxQuads = Capacity * QuadsPerBar + 24; // 눈금은 왕의 막대에만 있다
         const float NotchWidth = 0.022f;
         const float Width = 0.46f, Height = 0.12f, Border = 0.028f;
         const float TowardsCamera = 2.4f; // 앞에 선 타워에도 가리지 않게 카메라 쪽으로 당긴다
+        const float HeroWidth = 1.3f, HeroBorder = 1.5f; // 영웅 막대는 길고 테두리가 굵다
 
         static readonly Color32 Edge = Linear(30, 18, 12);
         static readonly Color32 Empty = Linear(96, 52, 36);
@@ -20,6 +21,7 @@ namespace MiniKingdom.Game
         static readonly Color32 Half = Linear(255, 196, 40);
         static readonly Color32 Low = Linear(244, 66, 46);
         static readonly Color32 Notch = Linear(30, 18, 12);
+        static readonly Color32 HeroEdge = Linear(255, 206, 70);
 
         static readonly Bounds Everywhere = new Bounds(Vector3.zero, Vector3.one * 200f);
 
@@ -49,7 +51,12 @@ namespace MiniKingdom.Game
         }
 
         /// <summary>size는 막대의 크기 배율이다. 왕처럼 큰 적은 크게 그린다. notches개의 눈금이 막대를 똑같이 나눈다(왕이 병사를 부르는 자리).</summary>
-        public void Add(Vector3 centre, float fraction, float size = 1f, int notches = 0)
+        public void Add(Vector3 centre, float fraction, float size = 1f, int notches = 0) => Add(centre, fraction, size, notches, Width, Border, Edge);
+
+        /// <summary>영웅의 막대. 적의 막대보다 길고 금빛 테두리를 두른다.</summary>
+        public void AddHero(Vector3 centre, float fraction) => Add(centre, fraction, 1f, 0, Width * HeroWidth, Border * HeroBorder, HeroEdge);
+
+        void Add(Vector3 centre, float fraction, float size, int notches, float width, float border, Color32 edge)
         {
             if (_count >= Capacity || _quads + QuadsPerBar + notches > MaxQuads) return;
             // 시선을 따라 당기고 그만큼 줄이면 화면에서의 자리와 크기는 그대로다.
@@ -58,14 +65,14 @@ namespace MiniKingdom.Game
             centre += toEye * share;
             _scale = (1f - share) * size;
             Color32 color = fraction > 0.6f ? Full : fraction > 0.3f ? Half : Low;
-            float half = Width * 0.5f, inner = half - Border;
-            Quad(centre, -half, half, Height * 0.5f, Edge);
-            Quad(centre, -inner, inner, Height * 0.5f - Border, Empty);
-            Quad(centre, -inner, Mathf.Lerp(-inner, inner, Mathf.Clamp(fraction, 0.06f, 1f)), Height * 0.5f - Border, color);
+            float half = width * 0.5f, inner = half - border, tall = Height * 0.5f + border - Border;
+            Quad(centre, -half, half, tall, edge);
+            Quad(centre, -inner, inner, tall - border, Empty);
+            Quad(centre, -inner, Mathf.Lerp(-inner, inner, Mathf.Clamp(fraction, 0.06f, 1f)), tall - border, color);
             for (int i = 1; i <= notches; i++)
             {
                 float x = Mathf.Lerp(-inner, inner, (float)i / (notches + 1));
-                Quad(centre, x - NotchWidth * 0.5f, x + NotchWidth * 0.5f, Height * 0.5f - Border, Notch);
+                Quad(centre, x - NotchWidth * 0.5f, x + NotchWidth * 0.5f, tall - border, Notch);
             }
             _count++;
         }
