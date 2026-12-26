@@ -288,6 +288,7 @@ namespace MiniKingdom.EditorTools
             public readonly PlacementController Placement;
             public readonly TowerMenu Menu;
             public readonly GameFlow Flow;
+            public readonly HeroController Heroes;
             readonly BattleViews _views;
             readonly FxDirector _fx;
             readonly Hud _hud;
@@ -306,6 +307,7 @@ namespace MiniKingdom.EditorTools
                 Placement = Object.FindAnyObjectByType<PlacementController>();
                 Menu = Object.FindAnyObjectByType<TowerMenu>();
                 Flow = Object.FindAnyObjectByType<GameFlow>();
+                Heroes = Object.FindAnyObjectByType<HeroController>();
                 _views.Connect();
                 _fx.Connect();
                 if (gold > 0)
@@ -362,6 +364,13 @@ namespace MiniKingdom.EditorTools
                 Placement.Aim(finger - new Vector2(0f, PlacementController.Lift * _size.y));
             }
 
+            /// <summary>판 위의 이 점을 손가락으로 누른다. 영웅 쪽이 받지 않으면 타워 메뉴가 받는다.</summary>
+            public void TapBoard(Vec2 ground)
+            {
+                Vector2 at = _world.WorldToScreenPoint(new Vector3(ground.X, 0f, ground.Y));
+                if (!Heroes.TapBoard(at)) Menu.Tap(at);
+            }
+
             public void Run(float seconds)
             {
                 for (float t = 0f; t < seconds; t += BattleClock.Step)
@@ -413,6 +422,8 @@ namespace MiniKingdom.EditorTools
                 _hud.Refresh(0.4f);
                 Menu.Refresh();
                 Object.FindAnyObjectByType<TowerInfoBubble>(FindObjectsInactive.Include).Refresh();
+                Heroes.Refresh();
+                Object.FindAnyObjectByType<HeroPanel>().Refresh();
                 foreach (TowerCard card in Object.FindObjectsByType<TowerCard>()) card.Refresh();
                 foreach (UiScreen screen in Object.FindObjectsByType<UiScreen>()) if (screen.IsOpen) screen.Show(true, true);
                 Canvas.ForceUpdateCanvases();
@@ -527,6 +538,54 @@ namespace MiniKingdom.EditorTools
                 ui.Save("final_river" + at);
             }
             FinalHeroes(size);
+            FinalHeroControls(size);
+        }
+
+        /// <summary>
+        /// final_hero_ui_*.png. 영웅 카드 3장, 부른 뒤의 HUD(얼굴, 체력, 쿨타임), 고른 영웅, 유성 조준 원.
+        /// 부활 대기(얼굴과 묘비 위의 남은 초)는 final_hero_grave에 함께 찍힌다.
+        /// </summary>
+        static void FinalHeroControls(Vector2Int size)
+        {
+            string at = $"_{size.x}x{size.y}";
+            MapPath path = MeadowVillage.Map.Path;
+            using (var ui = new HudStage(size))
+            {
+                ui.Flow.StartBattle();
+                ui.Flow.Sync(true);
+                ui.Heroes.PressHeroButton();
+                ui.Save("final_hero_ui_cards" + at);
+                ui.Heroes.PickCard(HeroKind.Knight);
+                ui.Save("final_hero_ui_placing" + at);
+            }
+            using (var ui = new HudStage(size))
+            {
+                HeroBattle(ui, 1f);
+                ui.Heroes.PressHeroButton();
+                ui.Heroes.PickCard(HeroKind.Knight);
+                ui.TapBoard(path.PointAt(path.Length * 0.42f));
+                if (!ui.Runner.Battle.HeroHired) throw new InvalidOperationException("[MK] 길을 눌러 영웅을 부르지 못했다");
+                ui.Runner.Battle.StartNextWave();
+                ui.RunUntil(e => e.Type == BattleEventType.EnemyBlocked);
+                ui.Run(1.5f);
+                ui.Heroes.PressSpecial();
+                ui.Run(5f);
+                ui.Save("final_hero_ui_hud" + at);
+                ui.TapBoard(ui.Runner.Battle.Hero.Position);
+                if (ui.Heroes.Mode != HeroMode.Selected) throw new InvalidOperationException("[MK] 영웅을 누르지 못했다");
+                ui.Save("final_hero_ui_selected" + at);
+            }
+            using (var ui = new HudStage(size))
+            {
+                HeroBattle(ui, 1f);
+                Hire(ui, HeroKind.Mage);
+                ui.Runner.Battle.StartNextWave();
+                ui.RunUntil(e => e.Type == BattleEventType.EnemyBlocked);
+                ui.Run(0.5f);
+                ui.Heroes.PressSpecial();
+                if (ui.Heroes.Mode != HeroMode.Aiming) throw new InvalidOperationException("[MK] 유성 조준을 시작하지 못했다");
+                ui.Save("final_hero_ui_aim" + at);
+            }
         }
 
         /// <summary>
@@ -995,6 +1054,36 @@ namespace MiniKingdom.EditorTools
             }
             AssetDatabase.Refresh();
             Debug.Log("[MK] Capture.Portraits 완료");
+        }
+
+        /// <summary>
+        /// 영웅 카드의 온몸 그림(Hero_*)과 얼굴 버튼의 머리 그림(HeroFace_*)을 배경 없이 저장한다. UiBuilder.Build보다 먼저 한 번 실행한다.
+        /// </summary>
+        [MenuItem("MiniKingdom/Capture Hero Portraits")]
+        public static void HeroPortraits()
+        {
+            OpenStudio(out Transform stage);
+            foreach (Transform child in stage) child.gameObject.SetActive(false);
+            Camera camera = PortraitCamera();
+            foreach (HeroKind kind in HeroCatalog.Kinds)
+            {
+                GameObject hero = Stand(stage, PrefabBuilder.Load<HeroView>("Hero_" + kind).gameObject, Vector3.zero, 160f);
+                hero.transform.Find("Halo")?.gameObject.SetActive(false);
+                Pose(hero, "Idle", 0.25f);
+                float height = hero.GetComponent<HeroView>().Height;
+                // 마법사는 모자가 키보다 높이 솟으므로 조금 더 위를 본다.
+                float hat = kind == HeroKind.Mage ? 0.12f : 0f;
+                camera.transform.position = Vector3.up * (height * 0.55f + hat) - camera.transform.forward * 9f;
+                File.WriteAllBytes($"{UiArt.PortraitDir}/Hero_{kind}.png", Cutout(camera, 1024, 256));
+                // 얼굴은 낮은 눈높이에서 본다. 위에서 보면 마법사의 모자 챙이 얼굴을 가린다.
+                camera.transform.rotation = Quaternion.Euler(8f, 0f, 0f);
+                camera.transform.position = Vector3.up * (height * 0.78f + hat) - camera.transform.forward * 3.2f;
+                File.WriteAllBytes($"{UiArt.PortraitDir}/HeroFace_{kind}.png", Cutout(camera, 1024, 256));
+                camera.transform.rotation = Quaternion.Euler(26f, 0f, 0f);
+                Object.DestroyImmediate(hero);
+            }
+            AssetDatabase.Refresh();
+            Debug.Log("[MK] Capture.HeroPortraits 완료");
         }
 
         static Camera PortraitCamera()

@@ -49,8 +49,8 @@ namespace MiniKingdom.EditorTools
             _coin = UiArt.Coin();
 
             new GameObject(EventsName, typeof(EventSystem), typeof(InputSystemUIInputModule));
-            BuildWorld(out PlacementController placement, out GameObject[] ghosts, out RangeRing placementRing, out RangeRing menuRing);
-            BuildCanvas(placement, ghosts, placementRing, menuRing);
+            BuildWorld(out PlacementController placement, out GameObject[] ghosts, out RangeRing placementRing, out RangeRing menuRing, out RangeRing heroRing);
+            BuildCanvas(placement, ghosts, placementRing, menuRing, heroRing);
 
             EditorSceneManager.SaveScene(scene, SceneBuilder.ScenePath);
             AssetDatabase.SaveAssets();
@@ -59,13 +59,14 @@ namespace MiniKingdom.EditorTools
 
         // ---- 판 위의 미리보기와 사거리 원 ----
 
-        static void BuildWorld(out PlacementController placement, out GameObject[] ghosts, out RangeRing placementRing, out RangeRing menuRing)
+        static void BuildWorld(out PlacementController placement, out GameObject[] ghosts, out RangeRing placementRing, out RangeRing menuRing, out RangeRing heroRing)
         {
             var root = new GameObject(PlacementName, typeof(PlacementController));
             placement = root.GetComponent<PlacementController>();
             ArtImport.Transparent(ArtImport.EnsureMaterial("RangeRing", "Universal Render Pipeline/Particles/Unlit"), 2600);
             placementRing = Ring(root.transform, "Placement Range");
             menuRing = Ring(root.transform, "Selected Range");
+            heroRing = Ring(root.transform, "Hero Range");
             ghosts = TowerCatalog.Kinds.Select(kind => Ghost(root.transform, $"{kind}_Base")).ToArray(); // TowerKind 순서
         }
 
@@ -106,10 +107,10 @@ namespace MiniKingdom.EditorTools
 
         // ---- 화면 ----
 
-        static void BuildCanvas(PlacementController placement, GameObject[] ghosts, RangeRing placementRing, RangeRing menuRing)
+        static void BuildCanvas(PlacementController placement, GameObject[] ghosts, RangeRing placementRing, RangeRing menuRing, RangeRing heroRing)
         {
             var runner = Object.FindAnyObjectByType<BattleRunner>();
-            var root = new GameObject(RootName, typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(Hud), typeof(TowerMenu), typeof(GameFlow)) { layer = UiLayer };
+            var root = new GameObject(RootName, typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(Hud), typeof(TowerMenu), typeof(GameFlow), typeof(HeroController), typeof(HeroPanel)) { layer = UiLayer };
             var canvas = root.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = root.GetComponent<CanvasScaler>();
@@ -200,6 +201,8 @@ namespace MiniKingdom.EditorTools
 
             BuildMenu(root, safe, tap.gameObject, runner, placement, hud, menu, menuRing);
             PrefabBuilder.Assign(menu, ("_bubble", bubble));
+            BuildHeroes(root, safe, runner, placement, hud, menu, bubble, heroRing);
+            foreach (TowerCard card in tray.GetComponentsInChildren<TowerCard>(true)) PrefabBuilder.Assign(card, ("_heroes", root.GetComponent<HeroController>()));
             BuildScreens(root, hudScreen, runner, placement, menu);
 
             PrefabBuilder.Assign(placement, ("_runner", runner), ("_camera", Camera.main), ("_ghosts", ghosts), ("_ring", placementRing),

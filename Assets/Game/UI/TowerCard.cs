@@ -15,6 +15,7 @@ namespace MiniKingdom.Game
         [SerializeField] PlacementController _placement;
         [SerializeField] Hud _hud;
         [SerializeField] TowerInfoBubble _bubble;
+        [SerializeField] HeroController _heroes;
         [SerializeField] UiButton _button;
         [SerializeField] TMP_Text _price;
         [Tooltip("더 지을 수 없을 때 붙는 자물쇠. 금화가 모자란 카드와 달라 보이게 한다")]
@@ -43,6 +44,7 @@ namespace MiniKingdom.Game
         public void OnBeginDrag(PointerEventData pointer)
         {
             _bubble.Close();
+            _heroes.Dismiss();
             if (_placement.Active) return; // 둘째 손가락
             if (!Available) _hud.DenyMineLimit();
             else if (!Affordable) _hud.DenyGold();
@@ -56,6 +58,7 @@ namespace MiniKingdom.Game
         public void OnPointerClick(PointerEventData pointer)
         {
             if (pointer.dragging || _placement.Active) return;
+            _heroes.Dismiss(); // 영웅 카드나 조준은 닫는다
             // 지을 수 없을 때도 무엇인지는 보여 준다.
             _bubble.Toggle(_kind, (RectTransform)transform);
             if (!Available) _hud.DenyMineLimit();

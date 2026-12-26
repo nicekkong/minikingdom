@@ -325,14 +325,14 @@ namespace MiniKingdom.Game
                     _sound.Play(Sfx.WaveClear);
                     break;
                 case BattleEventType.HeroHired:
-                    HeroArrived(at);
+                    HeroArrived((HeroKind)e.Id, at);
                     break;
                 case BattleEventType.HeroAttacked:
                     HeroStruck(_views.TryGetEnemy(e.Id, out EnemyView struck) ? struck.transform.position : at);
                     break;
                 case BattleEventType.HeroDied:
                     DustRing(at, 12, 0.3f, 1.3f, Soil);
-                    Burst(_sparks, InFront(at + Vector3.up * 0.5f, 0.8f), 8, 1.1f, 1.4f, 0.34f, 0.5f, HeroColors());
+                    Burst(_sparks, InFront(at + Vector3.up * 0.5f, 0.8f), 8, 1.1f, 1.4f, 0.34f, 0.5f, HeroColors((HeroKind)e.Id));
                     _sound.Play(Sfx.BoulderHit, at);
                     break;
                 case BattleEventType.HeroRevived:
@@ -359,17 +359,17 @@ namespace MiniKingdom.Game
 
         // ---- 영웅 ----
 
-        Color32[] HeroColors()
+        // 사건의 영웅 종류로 색을 고른다. 보이는 영웅(_views.Hero)은 알림을 듣는 순서에 따라 아직 없을 수 있다.
+        Color32[] HeroColors(HeroKind kind)
         {
-            HeroView hero = _views.Hero;
-            Color32 main = hero != null ? (Color32)hero.MainColor : Spark;
+            Color32 main = _views.HeroColor(kind);
             return new[] { main, Color32.Lerp(main, new Color32(255, 255, 255, 255), 0.5f) };
         }
 
-        void HeroArrived(Vector3 at)
+        void HeroArrived(HeroKind kind, Vector3 at)
         {
             DustRing(at, 14, 0.45f, 1.6f, Earth);
-            Color32[] colors = HeroColors();
+            Color32[] colors = HeroColors(kind);
             Ring(at, 2.4f, 0.4f, colors[0]);
             Burst(_sparks, InFront(at + Vector3.up * 0.7f, 1f), 10, 1.3f, 2.0f, 0.4f, 0.6f, colors);
             _sound.Play(Sfx.Place, at);
@@ -416,7 +416,7 @@ namespace MiniKingdom.Game
                 // 유성 낙하: 떨어질 곳에 붉은 고리가 그려지고 하늘에서 불타는 돌이 내려온다.
                 default:
                     Ring(at, wide, Battle.MeteorDelay, MeteorMark);
-                    if (hero != null) Burst(_sparks, InFront(hero.transform.position + Vector3.up * (hero.Height * 1.05f), 0.8f), 10, 1.0f, 2.4f, 0.4f, 0.5f, HeroColors());
+                    if (hero != null) Burst(_sparks, InFront(hero.transform.position + Vector3.up * (hero.Height * 1.05f), 0.8f), 10, 1.0f, 2.4f, 0.4f, 0.5f, HeroColors(kind));
                     _meteorAt = at;
                     _meteorLeft = Battle.MeteorDelay;
                     if (_meteor != null)

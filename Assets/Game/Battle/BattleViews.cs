@@ -8,6 +8,7 @@ namespace MiniKingdom.Game
     public class BattleViews : MonoBehaviour
     {
         const float BarGap = 0.16f; // 머리 위 체력 막대까지의 틈
+        const float MageHatGap = 0.34f; // 마법사 모자 끝까지
         /// <summary>왕의 막대에 긋는 눈금 수. 병사를 부르는 체력 자리마다 하나.</summary>
         public const int KingNotches = MiniKingdom.Core.Battle.SummonThresholds;
         const int MaxBeams = 32;
@@ -100,6 +101,9 @@ namespace MiniKingdom.Game
                 return _hero;
             }
         }
+
+        /// <summary>그 영웅의 주색. 아직 보이지 않는 영웅도 알 수 있다.</summary>
+        public Color HeroColor(HeroKind kind) => _heroPrefabs[(int)kind].MainColor;
 
         public bool TryGetEnemy(int id, out EnemyView view)
         {
@@ -325,8 +329,11 @@ namespace MiniKingdom.Game
             else view.Follow(hero, timeScale, elapsed);
             // 영웅의 막대는 늘 보인다. 쓰러져 있는 동안에는 묘비만 남는다.
             if (hero.State != HeroState.Dead)
-                _bars.AddHero(view.transform.position + Vector3.up * (view.Height + BarGap), hero.Hp / hero.MaxHp);
+                _bars.AddHero(view.transform.position + Vector3.up * (view.Height + BarGap + HatGap(hero.Kind)), hero.Hp / hero.MaxHp);
         }
+
+        // 마법사의 큰 모자는 키(Height)보다 높이 솟아 있어 막대가 모자를 가리지 않게 더 띄운다.
+        static float HatGap(HeroKind kind) => kind == HeroKind.Mage ? MageHatGap : 0f;
 
         static Vector3 Ground(Vec2 p) => new Vector3(p.X, 0f, p.Y);
 

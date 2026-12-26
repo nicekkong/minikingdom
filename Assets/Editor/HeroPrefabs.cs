@@ -19,6 +19,8 @@ namespace MiniKingdom.EditorTools
     static class HeroPrefabs
     {
         const string RunClip = "Running_A", DeathClip = "Death_A", RiseClip = "Lie_StandUp";
+        // 모래 길 위에서 1배 화면으로도 보이도록 크게 세운다. 프리팹 파일의 Grave 크기와 같아야 한다.
+        const float GraveScale = 1.7f;
 
         sealed class Look
         {
@@ -140,7 +142,7 @@ namespace MiniKingdom.EditorTools
             model.transform.SetParent(root.transform, false);
             model.transform.localScale = Vector3.one * scale;
             GameObject halo = Halo(root.transform, look);
-            GameObject stone = PrefabBuilder.Show(root.transform, "Grave", grave, "Medieval", Vector3.zero, Quaternion.identity, Vector3.one * 1.3f);
+            GameObject stone = PrefabBuilder.Show(root.transform, "Grave", grave, "Medieval", Vector3.zero, Quaternion.identity, Vector3.one * GraveScale);
             stone.GetComponent<MeshRenderer>().sharedMaterials = new[] { ArtImport.LoadMaterial("Medieval"), material };
             stone.SetActive(false);
 
