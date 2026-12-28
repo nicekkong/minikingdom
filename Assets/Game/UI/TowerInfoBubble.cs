@@ -35,6 +35,7 @@ namespace MiniKingdom.Game
         [SerializeField] TMP_Text _goodText;
         [SerializeField] GameObject _dragLine;
         [SerializeField] GameObject _limitLine;
+        [SerializeField] TMP_Text _limitText;
 
         Battle _battle; // 연 전투. 다시 시작했는지 알아보는 데만 쓴다.
         TowerKind _kind;
@@ -81,7 +82,7 @@ namespace MiniKingdom.Game
                 return;
             }
             _price.color = _runner.Battle.Gold < TowerCatalog.Cost(_kind, Tier.Base) ? Hud.DeniedColor : _priceColor.Value;
-            bool capped = _kind == TowerKind.Mine && _runner.Battle.MinesLeft <= 0;
+            bool capped = TowerCard.AtLimit(_runner.Battle, _kind);
             if (_limitLine.activeSelf != capped) _limitLine.SetActive(capped);
             if (_dragLine.activeSelf == capped) _dragLine.SetActive(!capped);
         }
@@ -91,6 +92,7 @@ namespace MiniKingdom.Game
             _name.text = Strings.TowerName(_kind, Tier.Base);
             _price.text = Strings.Number(TowerCatalog.Cost(_kind, Tier.Base));
             _role.text = Strings.TowerRole(_kind);
+            _limitText.text = Strings.Problem(TowerCard.LimitOf(_kind));
 
             IReadOnlyList<TowerInfo.Row> rows = TowerInfo.Rows(_kind);
             float width = ((RectTransform)_stats[0].parent).rect.width / rows.Count;

@@ -81,7 +81,8 @@ namespace MiniKingdom.Core.Tests
         public void Reference_build_uses_every_tower_and_two_mines()
         {
             List<TowerKind> built = Built(Reference, BalanceRuns.Play(Map, "reference", Reference).Events);
-            CollectionAssert.AreEquivalent(TowerCatalog.Kinds, built.Distinct());
+            // 기준 구성은 v0.3의 다섯 탑 그대로다. 훈련소가 든 구성은 BarracksBalanceTests가 따로 지킨다.
+            CollectionAssert.AreEquivalent(TowerCatalog.Kinds.Where(k => k != TowerKind.Barracks), built.Distinct());
             Assert.AreEqual(2, built.Count(k => k == TowerKind.Mine));
         }
 

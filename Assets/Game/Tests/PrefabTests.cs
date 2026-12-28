@@ -207,7 +207,7 @@ namespace MiniKingdom.Game.Tests
 
         static IEnumerable<Tier> Tiers => Enum.GetValues(typeof(Tier)).Cast<Tier>();
 
-        // 훈련소는 아직 카드(TowerCatalog.Kinds)에 없어도 여섯 단계 프리팹이 모두 있고, 다른 타워와 같은 규칙(받침 크기, 높이, 단계마다 다른 모습)을 지킨다.
+        // 훈련소의 여섯 단계 프리팹은 다른 타워와 같은 규칙(받침 크기, 높이, 단계마다 다른 모습)을 지킨다.
         [Test]
         public void Barracks_prefabs_exist_for_every_tier()
         {
@@ -232,7 +232,8 @@ namespace MiniKingdom.Game.Tests
         }
 
         // 병사는 기사 모델을 작게 줄이고 단계마다 색표(주색)나 무장(메시)을 바꾼다. 영웅의 금빛 고리는 없다.
-        // 두 갈래는 실루엣이 달라야 한다(중갑병은 큰 방패로 넓고, 창병은 긴 창으로 높다).
+        // 두 갈래는 실루엣이 달라야 한다(방패병은 큰 방패로 넓고, 창병은 긴 창으로 높다).
+        // 방패병 갈래(방패병, 왕실 근위대)는 칼 없이 방패로 친다. 키는 v0.4 첫 모습(0.76~0.82)보다 15%쯤 작다.
         [Test]
         public void Soldier_prefabs_differ_by_branch()
         {
@@ -243,6 +244,7 @@ namespace MiniKingdom.Game.Tests
                 Assert.That(view != null && view.Tier == tier, Is.True, tier.ToString());
                 Assert.That(view.Height, Is.LessThan(hero * 0.8f), tier + ": 영웅보다 분명히 작다");
                 Assert.That(view.Height, Is.GreaterThan(0.6f), tier + ": 휴대폰 1배 화면에서 보인다");
+                Assert.That(view.Height, Is.LessThanOrEqualTo(0.70f), tier + ": 첫 모습보다 작다");
                 Assert.That(view.transform.Find("Halo"), Is.Null, tier + ": 금빛 고리가 없다");
                 var skin = view.GetComponentsInChildren<Renderer>(true).Single() as SkinnedMeshRenderer;
                 Assert.That(skin != null && skin.bones.All(b => b != null), Is.True, tier + ": 피부 메시 하나");
@@ -251,6 +253,9 @@ namespace MiniKingdom.Game.Tests
                 var controller = (UnityEditor.Animations.AnimatorController)view.GetComponentInChildren<Animator>().runtimeAnimatorController;
                 Assert.That(controller.layers[0].stateMachine.states.Select(s => s.state.name), Is.EquivalentTo(new[] { "Idle", "Move", "Attack", "Death" }), tier.ToString());
                 Assert.That(controller.layers[0].stateMachine.states.All(s => s.state.motion != null), Is.True, tier.ToString());
+                bool shieldOnly = tier == Tier.BranchA || tier == Tier.FinalA;
+                Motion attack = controller.layers[0].stateMachine.states.Single(s => s.state.name == "Attack").state.motion;
+                Assert.That(attack.name, Is.EqualTo(shieldOnly ? "Block_Attack" : "1H_Melee_Attack_Chop"), tier + (shieldOnly ? ": 방패로 친다" : ": 무기로 친다"));
             }
             for (int i = 0; i < soldiers.Length; i++)
             for (int j = i + 1; j < soldiers.Length; j++)

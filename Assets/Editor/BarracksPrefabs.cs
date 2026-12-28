@@ -23,6 +23,8 @@ namespace MiniKingdom.EditorTools
         const string Model = "Knight";
         // 영웅 기사에서 이미 가져온 동작만 쓴다(HeroPrefabs.ClipsOf). 새 동작을 가져오지 않는다.
         const string IdleClip = "Idle", RunClip = "Running_A", AttackClip = "1H_Melee_Attack_Chop", DeathClip = "Death_A";
+        // 방패병 갈래는 칼 없이 방패를 내밀어 친다. 같은 KayKit 뼈대(Rig_Medium)의 두건 궁수 모델에 이미 들어 있는 동작이다(궁수 탑도 이 모델의 동작을 쓴다).
+        const string ShieldBashModel = "RogueHooded", ShieldBashClip = "Block_Attack";
         /// <summary>병사 손에 드는 따로 받은 무기 모델. 기사 색표(knight_texture)를 쓴다.</summary>
         internal const string SwordModel = "sword_1handed", ShieldModel = "shield_badge";
         // Knight.fbx 안에 든 무기와 방패. 영웅과 헷갈리지 않게 모두 빼고 따로 받은 모델을 쥔다.
@@ -52,18 +54,18 @@ namespace MiniKingdom.EditorTools
             return IsRed(h, s) ? Color.HSVToRGB(0.31f, s * 0.8f, v * 0.7f) : c;
         }
 
-        // 중갑병: 붉게 물든 어두운 판금, 붉은 옷.
+        // 방패병: 붉게 물든 판금, 붉은 옷. 1배 화면에서 창병의 구릿빛과 갈리도록 밝고 진한 빨강이다.
         static Color Guard(Color c)
         {
             Color.RGBToHSV(c, out float h, out float s, out float v);
-            return IsSteel(s, v) ? Color.HSVToRGB(0.995f, 0.45f, v * 0.80f) : c;
+            return IsSteel(s, v) ? Color.HSVToRGB(0.995f, 0.72f, Mathf.Min(1f, v * 1.0f)) : c;
         }
 
-        // 왕실 근위대: 짙은 붉은 옷과 금빛 갑옷.
+        // 왕실 근위대: 짙은 붉은 옷과 밝은 금빛 갑옷. 장창 부대의 갈색보다 노랗고 밝다.
         static Color Royal(Color c)
         {
             Color.RGBToHSV(c, out float h, out float s, out float v);
-            if (IsSteel(s, v)) return Color.HSVToRGB(0.12f, 0.50f, Mathf.Min(1f, v * 1.05f));
+            if (IsSteel(s, v)) return Color.HSVToRGB(0.135f, 0.72f, Mathf.Min(1f, v * 1.25f));
             if (IsRed(h, s)) return Color.HSVToRGB(0.98f, Mathf.Min(1f, s * 1.1f), v * 0.8f);
             return c;
         }
@@ -92,23 +94,25 @@ namespace MiniKingdom.EditorTools
             public float Shield;   // 방패 크기 배율. 0이면 들지 않는다
             public float Spear;    // 쥔 곳에서 창끝까지(모델 단위). 0이면 들지 않는다
             public float Height;   // 서 있는 키(월드). 영웅 기사는 1.12, 해골 병사는 0.78이다
+            public bool ShieldBash; // 칼 대신 방패로 친다(방패병 갈래)
             public Color Color;    // 주색. 효과가 쓴다
         }
 
+        // 키는 v0.4 첫 모습보다 15% 작다(의뢰인 요청, 2026-12-28). 영웅 기사(1.12)와 해골 병사(0.78)보다 작다.
         static readonly Look[] Looks =
         {
             // 신병: 칼 한 자루뿐이다. 풀빛 갑옷.
-            new Look { Tier = Tier.Base, Material = "Soldier_Recruit", Helmet = true, Sword = true, Height = 0.76f, Color = new Color(.45f, .80f, .38f) },
+            new Look { Tier = Tier.Base, Material = "Soldier_Recruit", Helmet = true, Sword = true, Height = 0.65f, Color = new Color(.45f, .80f, .38f) },
             // 강화: 투구와 작은 방패를 더한다.
-            new Look { Tier = Tier.Reinforced, Material = "Soldier_Recruit", Helmet = true, Sword = true, Shield = 1.0f, Height = 0.78f, Color = new Color(.45f, .80f, .38f) },
-            // 중갑병: 붉은 판금, 몸을 가리는 큰 방패.
-            new Look { Tier = Tier.BranchA, Material = "Soldier_Guard", Helmet = true, Sword = true, Shield = 1.55f, Height = 0.80f, Color = new Color(.86f, .22f, .22f) },
+            new Look { Tier = Tier.Reinforced, Material = "Soldier_Recruit", Helmet = true, Sword = true, Shield = 1.0f, Height = 0.66f, Color = new Color(.45f, .80f, .38f) },
+            // 방패병: 붉은 판금, 몸을 가리는 큰 방패 하나. 칼 없이 방패로 막고 방패로 친다.
+            new Look { Tier = Tier.BranchA, Material = "Soldier_Guard", Helmet = true, Shield = 1.55f, ShieldBash = true, Height = 0.68f, Color = new Color(.86f, .22f, .22f) },
             // 창병: 구릿빛 갑옷, 키보다 긴 창.
-            new Look { Tier = Tier.BranchB, Material = "Soldier_Spear", Helmet = true, Spear = 2.5f, Height = 0.78f, Color = new Color(.85f, .52f, .25f) },
-            // 왕실 근위대: 금빛 갑옷과 망토, 가장 큰 방패.
-            new Look { Tier = Tier.FinalA, Material = "Soldier_Royal", Helmet = true, Cape = true, Sword = true, Shield = 1.75f, Height = 0.82f, Color = new Color(1f, .78f, .28f) },
+            new Look { Tier = Tier.BranchB, Material = "Soldier_Spear", Helmet = true, Spear = 2.5f, Height = 0.66f, Color = new Color(.85f, .52f, .25f) },
+            // 왕실 근위대: 금빛 갑옷과 망토, 가장 큰 방패. 방패병처럼 방패로 친다.
+            new Look { Tier = Tier.FinalA, Material = "Soldier_Royal", Helmet = true, Cape = true, Shield = 1.75f, ShieldBash = true, Height = 0.70f, Color = new Color(1f, .78f, .28f) },
             // 장창 부대: 망토와 더 긴 창.
-            new Look { Tier = Tier.FinalB, Material = "Soldier_Spear", Helmet = true, Cape = true, Spear = 2.9f, Height = 0.80f, Color = new Color(.85f, .52f, .25f) },
+            new Look { Tier = Tier.FinalB, Material = "Soldier_Spear", Helmet = true, Cape = true, Spear = 2.9f, Height = 0.68f, Color = new Color(.85f, .52f, .25f) },
         };
 
         static Look LookOf(Tier tier) => Looks.First(l => l.Tier == tier);
@@ -136,7 +140,8 @@ namespace MiniKingdom.EditorTools
         {
             string modelPath = PrefabBuilder.ModelPath(Model);
             AnimationClip idle = PrefabBuilder.Clip(modelPath, IdleClip), move = PrefabBuilder.Clip(modelPath, RunClip);
-            AnimationClip attack = PrefabBuilder.Clip(modelPath, AttackClip), death = PrefabBuilder.Clip(modelPath, DeathClip);
+            AnimationClip attack = look.ShieldBash ? PrefabBuilder.Clip(PrefabBuilder.ModelPath(ShieldBashModel), ShieldBashClip) : PrefabBuilder.Clip(modelPath, AttackClip);
+            AnimationClip death = PrefabBuilder.Clip(modelPath, DeathClip);
 
             // 키는 무기 없이 잰다(창끝이 키가 되지 않게).
             GameObject model = Spawn(look, armed: false);
@@ -162,7 +167,7 @@ namespace MiniKingdom.EditorTools
             skin.localBounds = new Bounds(new Vector3(0f, 0.8f, 0f), Vector3.one * 5.2f); // 쓰러지고 긴 창을 휘둘러도 벗어나지 않는 크기(모델 단위)
 
             var animator = model.GetComponent<Animator>();
-            animator.runtimeAnimatorController = Controller(idle, move, attack, death);
+            animator.runtimeAnimatorController = Controller(look.ShieldBash ? "Soldier_Shield" : "Soldier", idle, move, attack, death);
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
 
@@ -229,10 +234,11 @@ namespace MiniKingdom.EditorTools
             return b.ToMesh(grand ? "long_spear" : "spear");
         }
 
-        static RuntimeAnimatorController Controller(AnimationClip idle, AnimationClip move, AnimationClip attack, AnimationClip death)
+        // 치는 동작이 갈래마다 다르므로 칼 병사와 방패 병사는 컨트롤러를 따로 쓴다.
+        static RuntimeAnimatorController Controller(string name, AnimationClip idle, AnimationClip move, AnimationClip attack, AnimationClip death)
         {
             Directory.CreateDirectory(PrefabBuilder.Dir);
-            string path = $"{PrefabBuilder.Dir}/Soldier.controller";
+            string path = $"{PrefabBuilder.Dir}/{name}.controller";
             var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(path);
             if (controller == null) controller = AnimatorController.CreateAnimatorControllerAtPath(path);
             AnimatorStateMachine machine = controller.layers[0].stateMachine;
@@ -255,7 +261,7 @@ namespace MiniKingdom.EditorTools
 
         /// <summary>
         /// 둥근 받침 위 뒤쪽에 낮은 탑, 앞(화면 쪽, -z)에 병사가 드나드는 성문 벽. 깃발과 소품의 색이 병사 옷과 같다.
-        /// 중갑병 갈래는 성문에 방패를 걸고, 창병 갈래는 창을 기대어 둔다.
+        /// 방패병 갈래는 성문에 방패를 걸고, 창병 갈래는 창을 기대어 둔다.
         /// </summary>
         static void BuildBarracks(Tier tier)
         {

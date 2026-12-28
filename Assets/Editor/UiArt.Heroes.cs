@@ -71,13 +71,34 @@ namespace MiniKingdom.EditorTools
         }
 
         /// <summary>고른 영웅의 얼굴 버튼과 조준 중인 특수 버튼을 두르는 금빛 테. 파일은 사방으로 Margin만큼 더 크다.</summary>
-        public static Sprite HeroFrame(int size, int radius)
+        public static Sprite HeroFrame(int size, int radius) => GoldFrame($"hero_frame_{size}_{radius}", size, size, radius);
+
+        /// <summary>집합 장소를 고르는 동안 타워 메뉴의 집합 장소 버튼을 두르는 같은 금빛 테.</summary>
+        public static Sprite RallyFrame(int width, int height, int radius) => GoldFrame($"rally_frame_{width}x{height}_{radius}", width, height, radius);
+
+        static Sprite GoldFrame(string name, int width, int height, int radius)
         {
-            var paint = new Painter(size + Margin * 2, size + Margin * 2);
-            Vector2 centre = V(paint.Width * 0.5f, paint.Height * 0.5f), half = V(size * 0.5f + 8f, size * 0.5f + 8f);
+            var paint = new Painter(width + Margin * 2, height + Margin * 2);
+            Vector2 centre = V(paint.Width * 0.5f, paint.Height * 0.5f), half = V(width * 0.5f + 8f, height * 0.5f + 8f);
             paint.Fill(p => Mathf.Abs(Box(p, centre, half, radius + 8f)) - 9f, new Color(1f, .84f, .34f, .45f), 10f);
             paint.Fill(p => Mathf.Abs(Box(p, centre, half, radius + 8f)) - 4.5f, Hex(0xFFE27A));
-            return paint.Save($"hero_frame_{size}_{radius}", false);
+            return paint.Save(name, false);
+        }
+
+        /// <summary>집합 장소 아이콘: 모래 길 위에 꽂은 깃대와 붉은 삼각 깃발, 깃대 아래의 엇갈린 칼.</summary>
+        public static Sprite RallyFlag()
+        {
+            Func<Vector2, float> pole = p => Line(p, 58, 26, 58, 112, 5f);
+            Func<Vector2, float> pennant = p => Polygon(p, V(62, 110), V(110, 92), V(62, 74)) - 2f;
+            Func<Vector2, float> swords = p => Mathf.Min(Line(p, 30, 22, 54, 58, 4f), Line(p, 98, 22, 74, 58, 4f));
+            Func<Vector2, float> ground = p => Box(p, V(64, 24), V(46, 10), 10f);
+            Painter paint = Icon(p => Mathf.Min(Mathf.Min(ground(p), pole(p)), Mathf.Min(pennant(p), swords(p))), Hex(0xFF6A5A), Hex(0xC91F2B));
+            paint.Fill(ground, Hex(0xE8C27A));
+            paint.Fill(swords, Hex(0xDDE4EA));
+            paint.Fill(pole, Hex(0xC48A4A));
+            paint.Fill(p => Disc(p, 58, 114, 7), Hex(0xFFD54A));
+            paint.Fill(p => Line(p, 70, 102, 92, 94, 3f), new Color(1f, 1f, 1f, .55f));
+            return paint.Save("icon_rally_flag", true);
         }
 
         // 다섯 뿔 별

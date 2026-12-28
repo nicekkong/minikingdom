@@ -18,7 +18,7 @@ namespace MiniKingdom.Game
         const float PopSeconds = 0.25f;
         const float FlashSeconds = 0.09f;
         const float TurnSpeed = 720f;     // 초당 도는 각도
-        const float SideStep = 0.2f;      // 자리 1, 2가 길 가운데에서 옆으로 비켜 서는 거리
+        const float SideStep = 0.3f;      // 자리 1, 2가 길 가운데에서 옆으로 비켜 서는 거리
         const float SideSpeed = 0.8f;     // 옆자리를 옮겨 가는 속도(월드/초)
         const float HelpReach = 0.3f;     // 돕는 병사가 다가가는 최대 거리
         const float HelpGap = 0.45f;      // 다가가도 적과 이만큼은 떨어진다

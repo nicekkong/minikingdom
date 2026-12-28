@@ -166,9 +166,9 @@ namespace MiniKingdom.Core
             new TowerStats(range: 0f, damage: 0f, interval: 0f),
         };
 
-        /// <summary>모든 타워, 카드 순서. 훈련소는 카드와 모습이 생길 때(화면 작업) 더한다.</summary>
+        /// <summary>모든 타워, 카드 순서(TowerKind 순서와 같다).</summary>
         public static readonly IReadOnlyList<TowerKind> Kinds =
-            new[] { TowerKind.Archer, TowerKind.Catapult, TowerKind.Magic, TowerKind.Frost, TowerKind.Mine };
+            new[] { TowerKind.Archer, TowerKind.Catapult, TowerKind.Magic, TowerKind.Frost, TowerKind.Mine, TowerKind.Barracks };
 
         public static TowerStats Stats(TowerKind kind, Tier tier)
         {

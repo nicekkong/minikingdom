@@ -718,7 +718,7 @@ namespace MiniKingdom.Core.Tests
 
             SoldierStats a = SoldierCatalog.Stats(Tier.BranchA), spear = SoldierCatalog.Stats(Tier.BranchB);
             float hitA = FirstHit(Tier.BranchA), hitB = FirstHit(Tier.BranchB);
-            Assert.AreEqual(a.Damage * (1f - 0.8f), hitA, 1e-3f, "중갑병은 갑옷만큼 깎인다");
+            Assert.AreEqual(a.Damage * (1f - 0.8f), hitA, 1e-3f, "방패병은 갑옷만큼 깎인다");
             Assert.AreEqual(spear.Damage * (1f - 0.8f * (1f - spear.ArmorPierce)), hitB, 1e-3f, "창병은 갑옷을 일부 뚫는다");
             Assert.Greater(hitB, hitA);
             Assert.Greater(hitB, spear.Damage * (1f - 0.8f), "뚫지 않았을 때보다 세다");

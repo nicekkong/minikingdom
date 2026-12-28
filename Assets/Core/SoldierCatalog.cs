@@ -35,7 +35,7 @@ namespace MiniKingdom.Core
     }
 
     /// <summary>
-    /// 훈련소 병사 수치표. 3명, 막는 수(중갑병 갈래 2), 창병 갈래의 갑옷 뚫기, 부활 10초 안쪽은 의뢰인이 정했다.
+    /// 훈련소 병사 수치표. 3명, 막는 수(방패병 갈래 2), 창병 갈래의 갑옷 뚫기, 부활 10초 안쪽은 의뢰인이 정했다.
     /// 나머지 숫자는 BarracksBalanceTests가 지키는 값이다. 부활 시간을 줄이면 병사가 적을 더 오래 붙잡아 판이 길어진다(봇 시간 상한).
     /// </summary>
     public static class SoldierCatalog
@@ -49,7 +49,7 @@ namespace MiniKingdom.Core
         /// <summary>마지막으로 맞은 뒤 이만큼 지나야 회복한다.</summary>
         public const float RegenDelay = 2f;
 
-        // Tier enum 순서: Base, Reinforced, BranchA(중갑병), BranchB(창병), FinalA(왕실 근위대), FinalB(장창 부대)
+        // Tier enum 순서: Base, Reinforced, BranchA(방패병), BranchB(창병), FinalA(왕실 근위대), FinalB(장창 부대)
         static readonly SoldierStats[] All =
         {
             new SoldierStats(maxHp: 50f, damage: 4f, interval: 1.0f, holdCount: 1, armorPierce: 0f,

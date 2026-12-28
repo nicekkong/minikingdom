@@ -72,7 +72,7 @@ namespace MiniKingdom.Game.PlayTests
             yield return null;
             Assert.That(views.All(v => v.Pose == SoldierPose.Idle), Is.True, "다 걸으면 선다");
             foreach (Soldier s in _runner.Battle.SoldiersOf(barracks.Id))
-                Assert.That(Vector3.Distance(ViewOf(s).transform.position, Ground(s.Position)), Is.LessThan(0.3f), "설 곳에 선다");
+                Assert.That(Vector3.Distance(ViewOf(s).transform.position, Ground(s.Position)), Is.LessThan(0.35f), "설 곳에 선다(자리 1, 2는 옆으로 0.3 비켜 선다)");
 
             // 붙잡은 적을 친다. 적의 한 방에 쓰러지고 조금 뒤 사라진다.
             _runner.Battle.StartNextWave();
@@ -158,7 +158,9 @@ namespace MiniKingdom.Game.PlayTests
             yield return Until(() => _runner.Battle.Soldiers.All(s => s.State == SoldierState.Standing));
             _runner.Battle.StartNextWave();
             yield return Until(() => _views.SoldiersOf(barracks.Id).Any(v => v.Pose == SoldierPose.Gone), 30f);
-            var used = new HashSet<SoldierView>(Object.FindObjectsByType<SoldierView>(FindObjectsInactive.Include, FindObjectsSortMode.None));
+            // 첫 판에 실제로 쓴 세 화면만 모은다. 미리 만들어 둔 화면까지 넣으면 다시 쓰는지 알 수 없다.
+            var used = new HashSet<SoldierView>(_views.SoldiersOf(barracks.Id));
+            Assert.That(used.Count, Is.EqualTo(SoldierCatalog.Count));
             Time.timeScale = 1f;
 
             _runner.Restart();

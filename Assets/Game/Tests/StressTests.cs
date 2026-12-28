@@ -69,10 +69,12 @@ namespace MiniKingdom.Game.Tests
             Assert.That(stress.Config.Map.Id, Is.EqualTo(RiverBridge.Id));
             Assert.That(stress.Enemies, Is.GreaterThanOrEqualTo(85));
             Assert.That(battle.Towers.Count, Is.EqualTo(25));
-            Assert.That(battle.Towers.Select(t => t.Kind).Distinct(), Is.EquivalentTo(TowerCatalog.Kinds));
+            // 훈련소는 v0.4 마무리(Task 6)에서 부하 판에 들어간다. 그때까지 v0.3의 다섯 종류를 지킨다.
+            TowerKind[] kinds = TowerCatalog.Kinds.Where(k => k != TowerKind.Barracks).ToArray();
+            Assert.That(battle.Towers.Select(t => t.Kind).Distinct(), Is.EquivalentTo(kinds));
             Assert.That(battle.Towers.Count(t => TowerCatalog.Style(t.Kind, t.Tier) == AttackStyle.Beam), Is.EqualTo(4));
             Assert.That(battle.Towers.Count(t => t.Kind == TowerKind.Frost), Is.EqualTo(4));
-            foreach (TowerKind kind in TowerCatalog.Kinds)
+            foreach (TowerKind kind in kinds)
                 Assert.That(battle.Towers.Any(t => t.Kind == kind && (t.Tier == Tier.FinalA || t.Tier == Tier.FinalB)), Is.True, $"{kind} 끝 단계");
             Assert.That(battle.Enemies.Count(e => e.Def.Kind == EnemyKind.King), Is.EqualTo(1));
             // 체력만 늘리고 갑옷, 저항, 되살리기, 부르기는 게임 그대로여야 같은 일을 시킨다.

@@ -62,6 +62,15 @@ namespace MiniKingdom.Game
                 if (now.Bounty != next.Bounty) Row(Strings.Bounty, Strings.Stat(now.Bounty), Strings.Stat(next.Bounty));
                 if (now.Range != next.Range) Row(Strings.Range, Strings.Stat(now.Range), Strings.Stat(next.Range));
             }
+            else if (kind == TowerKind.Barracks)
+            {
+                // 훈련소는 스스로 치지 않으므로 병사 한 명의 능력치를 보인다. 셋째 줄은 갈래의 능력(막는 수, 방패 뚫기)이 바뀔 때만.
+                SoldierStats was = SoldierCatalog.Stats(from), will = SoldierCatalog.Stats(to);
+                Row(Strings.SoldierHp, Strings.Stat(was.MaxHp), Strings.Stat(will.MaxHp));
+                Row(Strings.Damage, Strings.Stat(was.Damage), Strings.Stat(will.Damage));
+                if (was.HoldCount != will.HoldCount) Row(Strings.HoldCount, Strings.Stat(was.HoldCount), Strings.Stat(will.HoldCount));
+                else if (was.ArmorPierce != will.ArmorPierce) Row(Strings.ArmorPierce, Strings.Ratio(was.ArmorPierce), Strings.Ratio(will.ArmorPierce));
+            }
             else
             {
                 Row(Strings.Damage, Strings.Stat(now.Damage), Strings.Stat(next.Damage));

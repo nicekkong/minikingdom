@@ -20,6 +20,7 @@ namespace MiniKingdom.Game
         [SerializeField] PlacementController _placement;
         [SerializeField] TowerMenu _menu;
         [SerializeField] HeroController _heroes;
+        [SerializeField] RallyController _rally;
         [SerializeField] BoardSet _boards;
         [Header("화면")]
         [SerializeField] UiScreen _hud;
@@ -192,6 +193,7 @@ namespace MiniKingdom.Game
             else if (Screen == GameScreen.Result) GoHome();
             else if (_runner.Paused) Resume();
             else if (_heroes.Mode != HeroMode.None) _heroes.Dismiss(); // 카드, 세우기, 고르기, 조준을 그만둔다
+            else if (_rally.Active) _rally.Cancel(); // 집합 장소 고르기만 그만두고 메뉴는 남긴다
             else if (_menu.IsOpen) _menu.Close();
             else if (_placement.Active) _placement.Cancel();
             else if (!_runner.Finished) _runner.Paused = true;

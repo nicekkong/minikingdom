@@ -59,7 +59,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.33899653, y: 0.33899653, z: 0.33899653}
+  m_LocalScale: {x: 0.28684324, y: 0.28684324, z: 0.28684324}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 9049276453914377115}
@@ -171,8 +171,8 @@ MonoBehaviour:
   _material: {fileID: 2100000, guid: 4191ad8c8c6224c9db352427f969ea2d, type: 2}
   _flashMaterial: {fileID: 2100000, guid: ca3d73a9cc93e4dfd941eed8c2041b8a, type: 2}
   _color: {r: 0.45, g: 0.8, b: 0.38, a: 1}
-  _strideSpeed: 1.4940467
-  _height: 0.78
+  _strideSpeed: 1.2641934
+  _height: 0.66
   _tapRadius: 0.32
   _attackSeconds: 1.0666667
 --- !u!1 &588161454771696362

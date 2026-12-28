@@ -7,7 +7,10 @@ using UnityEngine.UI;
 
 namespace MiniKingdom.Game
 {
-    /// <summary>판을 눌러 고른 타워 옆에 업그레이드, 우선순위, 판매를 보여 준다. 겨누지 않는 금광과 서리 탑에는 우선순위가 없다.</summary>
+    /// <summary>
+    /// 판을 눌러 고른 타워 옆에 업그레이드, 우선순위, 판매를 보여 준다. 겨누지 않는 금광과 서리 탑에는 우선순위가 없다.
+    /// 훈련소는 우선순위 자리에 '집합 장소' 버튼이 온다.
+    /// </summary>
     public class TowerMenu : MonoBehaviour, IPointerDownHandler, IPointerClickHandler
     {
         const float TowerHeight = 1.7f;   // 누를 수 있는 타워의 높이(월드)
@@ -21,6 +24,7 @@ namespace MiniKingdom.Game
         [SerializeField] Hud _hud;
         [SerializeField] TowerInfoBubble _bubble;
         [SerializeField] HeroController _heroes;
+        [SerializeField] RallyController _rally;
         [SerializeField] Camera _camera;
         [SerializeField] RangeRing _ring;
         [SerializeField] GameObject _tapSurface;
@@ -37,6 +41,12 @@ namespace MiniKingdom.Game
         [SerializeField] Image _priorityIcon;
         [Tooltip("TargetPriority 순서")]
         [SerializeField] Sprite[] _priorityIcons = new Sprite[0];
+        [Header("훈련소")]
+        [SerializeField] UiButton _rallyButton;
+        [SerializeField] TMP_Text _rallyLabel;
+        [SerializeField] TMP_Text _rallyValue;
+        [Tooltip("집합 장소를 고르는 동안 버튼 둘레에 빛나는 테")]
+        [SerializeField] GameObject _rallyFrame;
         [SerializeField] UiButton _sell;
         [SerializeField] TMP_Text _refund;
         [Tooltip("TowerKind 순서로 종류마다 6단계")]
@@ -51,6 +61,7 @@ namespace MiniKingdom.Game
         float _acceptFrom;
         float _openedAt;
         float _pressedAt;
+        bool _shownAiming;
 
         public bool IsOpen => _tower != null;
         public Tower Tower => _tower;
@@ -61,6 +72,7 @@ namespace MiniKingdom.Game
             _branchA.Button.onClick.AddListener(() => Upgrade(_branchA));
             _branchB.Button.onClick.AddListener(() => Upgrade(_branchB));
             _priority.onClick.AddListener(NextPriority);
+            _rallyButton.onClick.AddListener(PressRally);
             _sell.onClick.AddListener(Sell);
             Close();
         }
@@ -75,6 +87,8 @@ namespace MiniKingdom.Game
             if (pointer.pointerPressRaycast.gameObject != _tapSurface || pointer.button != PointerEventData.InputButton.Left) return;
             // 영웅이 먼저다. 길 가까이 선 타워와 영웅이 겹쳐도 영웅을 고르고, 영웅을 고른 동안의 누름은 영웅이 받는다.
             if (!_placement.Active && _heroes.TapBoard(pointer.position)) return;
+            // 집합 장소를 고르는 동안의 누름은 그쪽이 받는다. 다른 타워를 눌러도 메뉴를 바꾸지 않는다.
+            if (_rally.TapBoard(pointer.position)) return;
             // 카드 말풍선이 떠 있으면 첫 누름은 말풍선만 닫는다. 잘못 누른 타워의 메뉴가 열리지 않게 한다.
             if (_bubble.IsOpen)
             {
@@ -130,6 +144,7 @@ namespace MiniKingdom.Game
 
         public void Close()
         {
+            if (_rally != null) _rally.Cancel();
             _tower = null;
             _battle = null;
             _panel.gameObject.SetActive(false);
@@ -142,6 +157,7 @@ namespace MiniKingdom.Game
         {
             if (!StillValid()) return;
             if (_shownTier != _tower.Tier) Fill();
+            ShowRally();
             foreach (UpgradeOption option in Options)
                 if (option.gameObject.activeSelf && option.Button.interactable) option.Button.Dimmed = _runner.Battle.Gold < option.Cost;
         }
@@ -191,6 +207,9 @@ namespace MiniKingdom.Game
             bool aims = style != AttackStyle.None && style != AttackStyle.Pulse;
             _priority.gameObject.SetActive(aims);
             if (aims) ShowPriority();
+            _rallyButton.gameObject.SetActive(kind == TowerKind.Barracks);
+            _shownAiming = !_rally.Active; // 글을 다시 쓴다
+            ShowRally();
             _ring.Show(_tower.Position, _tower.Stats, RingLook.Selected);
         }
 
@@ -229,7 +248,26 @@ namespace MiniKingdom.Game
                 Mathf.Clamp(at.y, min.y + Margin + half.y, max.y - TopMargin - half.y));
         }
 
+        // 고르는 동안에는 테가 빛나고, 무엇을 누를지와 다시 누르면 그만둔다는 것을 쓴다.
+        void ShowRally()
+        {
+            if (!_rallyButton.gameObject.activeSelf) return;
+            bool aiming = _rally.Active;
+            if (aiming == _shownAiming) return;
+            _shownAiming = aiming;
+            _rallyFrame.SetActive(aiming);
+            _rallyLabel.text = aiming ? Strings.TapPathInRing : Strings.RallyLabel;
+            _rallyValue.text = aiming ? Strings.StopRally : Strings.Rally;
+        }
+
         // ---- 버튼 ----
+
+        void PressRally()
+        {
+            if (!StillValid() || _tower.Kind != TowerKind.Barracks) return;
+            _rally.Press(_tower);
+            ShowRally();
+        }
 
         // 뗀 때가 아니라 누르기 시작한 때로 판단한다.
         bool PressedInTime(UiButton button) => button.PressedAt >= _acceptFrom;

@@ -83,12 +83,9 @@ namespace MiniKingdom.EditorTools
 
         public static ProjectileView[] Projectiles() => new[] { Load<ProjectileView>("Arrow"), Load<ProjectileView>("Boulder"), Load<ProjectileView>("Bolt") };
 
-        /// <summary>
-        /// 모든 타워의 모든 단계. 카드 순서(<see cref="TowerCatalog.Kinds"/>), 단계 순서다.
-        /// 훈련소는 아직 카드에 없어도(Task 5에서 붙는다) 지을 수 있으므로 마지막에 함께 넣는다. 카드에 들어가도 한 번만 들어간다.
-        /// </summary>
+        /// <summary>모든 타워의 모든 단계. 카드 순서(<see cref="TowerCatalog.Kinds"/>), 단계 순서다.</summary>
         public static TowerView[] Towers() =>
-            (from kind in TowerCatalog.Kinds.Append(TowerKind.Barracks).Distinct() from tier in Enum.GetNames(typeof(Tier)) select Load<TowerView>($"Towers/{kind}_{tier}")).ToArray();
+            (from kind in TowerCatalog.Kinds from tier in Enum.GetNames(typeof(Tier)) select Load<TowerView>($"Towers/{kind}_{tier}")).ToArray();
 
         // ---- 적 ----
 

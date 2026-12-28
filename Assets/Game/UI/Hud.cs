@@ -41,14 +41,16 @@ namespace MiniKingdom.Game
         [SerializeField] TMP_Text _seconds;
         [SerializeField] TMP_Text _bonus;
         [SerializeField] GameObject _hint;
-        [Tooltip("금광을 더 지을 수 없다고 알리는 쪽지")]
+        [Tooltip("금광이나 훈련소를 더 지을 수 없다고 알리는 쪽지")]
         [SerializeField] RectTransform _limitNote;
+        [SerializeField] TMP_Text _limitText;
 
         Color _goldColor;
         Vector2 _goldRest, _noteRest;
         bool _ready;
         int _shownLives, _shownGold, _shownWave, _shownWaves, _shownSpeed, _shownSeconds, _shownBonus;
         float _shakeLeft, _noteLeft, _pulseTime;
+        TowerKind _limitKind = TowerKind.Mine; // 쪽지가 알리는 종류
 
         void Awake()
         {
@@ -78,9 +80,11 @@ namespace MiniKingdom.Game
             Denied?.Invoke();
         }
 
-        /// <summary>금광이 다 서 있을 때 까닭을 적은 쪽지를 흔들며 잠깐 띄운다.</summary>
-        public void DenyMineLimit()
+        /// <summary>금광이나 훈련소가 다 서 있을 때 까닭을 적은 쪽지를 흔들며 잠깐 띄운다.</summary>
+        public void DenyLimit(TowerKind kind)
         {
+            _limitKind = kind;
+            _limitText.text = Strings.Problem(TowerCard.LimitOf(kind));
             _noteLeft = HintSeconds;
             Denied?.Invoke();
         }
@@ -158,11 +162,11 @@ namespace MiniKingdom.Game
             SetActive(_hint, firstTime && !_placement.Active && !_limitNote.gameObject.activeSelf && !_bubble.IsOpen && !_heroes.CardsOpen);
         }
 
-        // 금광을 팔거나 새 판이 되어 자리가 나면 남은 시간과 상관없이 지운다.
+        // 금광이나 훈련소를 팔거나 새 판이 되어 자리가 나면 남은 시간과 상관없이 지운다.
         // 카드 말풍선이 떠 있으면 말풍선이 한도를 알리므로 쪽지는 띄우지 않는다.
         void RefreshLimitNote(Battle battle, float deltaTime)
         {
-            _noteLeft = battle.MinesLeft > 0 || _bubble.IsOpen ? 0f : Mathf.Max(0f, _noteLeft - deltaTime);
+            _noteLeft = !TowerCard.AtLimit(battle, _limitKind) || _bubble.IsOpen ? 0f : Mathf.Max(0f, _noteLeft - deltaTime);
             SetActive(_limitNote.gameObject, !_placement.Active && _noteLeft > 0f);
             float shake = Mathf.Max(0f, _noteLeft - (HintSeconds - ShakeSeconds));
             _limitNote.anchoredPosition = _noteRest + Shake(shake);

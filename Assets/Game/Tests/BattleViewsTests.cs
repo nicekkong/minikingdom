@@ -274,6 +274,27 @@ namespace MiniKingdom.Game.Tests
             _runner.Begin(new BattleConfig(MeadowVillage.Map, new[] { new WaveDef(new SpawnGroup(EnemyKind.Minion, 1, 1f, 0f)) }, defs, 5000, 20));
         }
 
+        // 집합 장소(가장 가까운 길 위)가 입구에서 가장 가까운 훈련소 자리
+        Vec2 EarliestBarracksSpot()
+        {
+            Battle battle = _runner.Battle;
+            MapPath path = _runner.Map.Path;
+            Vec2 best = default;
+            float first = float.MaxValue;
+            for (float y = -4.4f; y <= 4.4f; y += 0.2f)
+            for (float x = -8f; x <= 8f; x += 0.2f)
+            {
+                var p = new Vec2(x, y);
+                if (battle.CheckPlacement(TowerKind.Barracks, p) != PlacementResult.Ok || path.DistanceTo(p) > 1.6f) continue;
+                float along = path.Project(p);
+                if (along >= first || along < 1.5f) continue;
+                first = along;
+                best = p;
+            }
+            Assert.That(first, Is.LessThan(float.MaxValue), "훈련소 자리가 없다");
+            return best;
+        }
+
         void PlaceFireCatapults(bool nearCastle = false)
         {
             Vec2[] spots = nearCastle
@@ -622,6 +643,8 @@ namespace MiniKingdom.Game.Tests
                 PlaceFireCatapults();
                 _runner.Battle.TryPlace(TowerKind.Archer, NearRoad, out _);
                 _runner.Battle.TryPlace(TowerKind.Archer, new Vec2(1.2f, 2.3f), out _);
+                // 병사도 붙잡고, 맞고, 함께 친다. 병사 화면도 메모리를 잡으면 안 된다. 적이 타워에 쓰러지기 전에 닿도록 길 앞쪽에 짓는다.
+                Assert.That(_runner.Battle.TryPlace(TowerKind.Barracks, EarliestBarracksSpot(), out _), Is.True);
                 _runner.Battle.StartNextWave();
             }
             void Wave(System.Action<System.Action> step, System.Action<System.Action> refresh)
@@ -637,9 +660,10 @@ namespace MiniKingdom.Game.Tests
             Wave(a => a(), a => a()); // 풀과 목록이 찰 때까지 같은 웨이브를 먼저 돌린다
 
             Setup();
-            int inStep = 0, inRefresh = 0, hits = 0, deaths = 0, shots = 0;
+            int inStep = 0, inRefresh = 0, hits = 0, deaths = 0, shots = 0, held = 0;
             System.Action<BattleEvent> tally = e =>
             {
+                if (e.Type == BattleEventType.EnemyHeld) held++;
                 if (e.Type == BattleEventType.EnemyHit) hits++;
                 if (e.Type == BattleEventType.EnemyDied) deaths++;
                 if (e.Type == BattleEventType.TowerFired) shots++;
@@ -648,6 +672,7 @@ namespace MiniKingdom.Game.Tests
             Wave(a => inStep += Allocations(a), a => inRefresh += Allocations(a));
             _runner.OnBattleEvent -= tally;
             Assert.That(deaths, Is.GreaterThan(10));
+            Assert.That(held, Is.GreaterThan(0), "병사가 적을 붙잡았다");
 
             // 같은 전투를 화면 없이 돌리면 전투 규칙이 스스로 잡는 양만 남는다.
             _views.enabled = false;

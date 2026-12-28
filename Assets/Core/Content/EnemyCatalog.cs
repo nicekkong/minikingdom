@@ -5,7 +5,7 @@ namespace MiniKingdom.Core
     /// <summary>
     /// 적 수치표. 영웅을 치는 피해(HeroDamage, HeroInterval)는 HeroBalanceTests가 지키는 값이다.
     /// 병사를 치는 피해(SoldierDamage, SoldierInterval)는 BarracksBalanceTests가 지키는 값이다. 방패병은 병사를 세게 쳐서
-    /// 중갑병 갈래가 오래 붙잡아 두지 못하게 하고(판이 끝없이 길어지지 않게), 해골 왕은 병사를 한 번에 쓰러뜨려 훈련소가 왕을 묶어 두지 못한다.
+    /// 방패병 갈래가 오래 붙잡아 두지 못하게 하고(판이 끝없이 길어지지 않게), 해골 왕은 병사를 한 번에 쓰러뜨려 훈련소가 왕을 묶어 두지 못한다.
     /// </summary>
     public static class EnemyCatalog
     {

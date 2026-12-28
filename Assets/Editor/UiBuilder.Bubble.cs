@@ -54,10 +54,10 @@ namespace MiniKingdom.EditorTools
             Picture(drag, "Icon", UiArt.DragUp(), new Vector2(0f, .5f), new Vector2(20f, 0f), 46f);
             Label(drag, "Text", Strings.DragToPlace, 32f, Cream, TextAlignmentOptions.Left, new Vector2(0f, .5f), new Vector2(52f, 0f), new Vector2(520f, 44f));
 
-            // 금광이 다 섰으면 끌기 안내 자리에 까닭을 쓴다.
+            // 금광이나 훈련소가 다 섰으면 끌기 안내 자리에 까닭을 쓴다.
             RectTransform limit = Area(panel, "Limit Line", TopLeft, TopLeft, new Vector2(34f, -302f), new Vector2(572f, 44f));
             Picture(limit, "Cross", UiArt.Cross(), new Vector2(0f, .5f), new Vector2(20f, 0f), 42f);
-            Label(limit, "Text", Strings.Problem(PlacementResult.MineLimit), 32f, new Color(1f, .74f, .66f), TextAlignmentOptions.Left, new Vector2(0f, .5f), new Vector2(52f, 0f), new Vector2(520f, 44f));
+            TMP_Text limitText = Label(limit, "Text", Strings.Problem(PlacementResult.MineLimit), 32f, new Color(1f, .74f, .66f), TextAlignmentOptions.Left, new Vector2(0f, .5f), new Vector2(52f, 0f), new Vector2(520f, 44f));
             limit.gameObject.SetActive(false);
 
             foreach (Graphic graphic in panel.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
@@ -65,7 +65,7 @@ namespace MiniKingdom.EditorTools
             PrefabBuilder.Assign(bubble, ("_runner", runner), ("_placement", placement), ("_menu", menu), ("_root", (RectTransform)root.transform), ("_safeArea", safe),
                 ("_tray", tray), ("_tail", tail), ("_name", name), ("_price", price), ("_role", role),
                 ("_stats", stats), ("_statLabels", labels), ("_statValues", values),
-                ("_goodAgainst", good), ("_goodLabel", goodLabel), ("_goodText", goodText), ("_dragLine", drag.gameObject), ("_limitLine", limit.gameObject));
+                ("_goodAgainst", good), ("_goodLabel", goodLabel), ("_goodText", goodText), ("_dragLine", drag.gameObject), ("_limitLine", limit.gameObject), ("_limitText", limitText));
             panel.gameObject.SetActive(false);
             return bubble;
         }

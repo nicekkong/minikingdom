@@ -52,8 +52,8 @@ MonoBehaviour:
   _material: {fileID: 2100000, guid: 5dd3f778f270f47e7963a87dba3b2262, type: 2}
   _flashMaterial: {fileID: 2100000, guid: ca3d73a9cc93e4dfd941eed8c2041b8a, type: 2}
   _color: {r: 1, g: 0.78, b: 0.28, a: 1}
-  _strideSpeed: 1.5706645
-  _height: 0.82
+  _strideSpeed: 1.3408111
+  _height: 0.7
   _tapRadius: 0.32
   _attackSeconds: 1.0666667
 --- !u!1 &435093667788456763
@@ -226,7 +226,6 @@ SkinnedMeshRenderer:
   - {fileID: 8345042165240390599}
   - {fileID: 5697778512964751392}
   - {fileID: 3419981530318528399}
-  - {fileID: 4457365338764802831}
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 6834238070160142275}
   m_AABB:
@@ -325,40 +324,8 @@ Transform:
   m_LocalPosition: {x: 1.5774049e-12, y: 0.073825896, z: 0.00000011935727}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 4457365338764802831}
-  m_Father: {fileID: 3566779649417146368}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &2642364492136637390
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 4457365338764802831}
-  m_Layer: 0
-  m_Name: handslot.r
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &4457365338764802831
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2642364492136637390}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0.000000011979, y: 0.000000015198468, z: -0.7071068, w: 0.7071067}
-  m_LocalPosition: {x: 8.4187235e-10, y: 0.096125245, z: -0.057499886}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 7427663249124473165}
+  m_Father: {fileID: 3566779649417146368}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &3161903452765304401
 GameObject:
@@ -610,7 +577,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.356381, y: 0.356381, z: 0.356381}
+  m_LocalScale: {x: 0.30422768, y: 0.30422768, z: 0.30422768}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 8212098678941190073}
@@ -627,7 +594,7 @@ Animator:
   m_GameObject: {fileID: 5112749107168787680}
   m_Enabled: 1
   m_Avatar: {fileID: 9000000, guid: b815f8016214f4d11adb19ad57f2bacc, type: 3}
-  m_Controller: {fileID: 9100000, guid: 19f300651ddc742b6ad870b9bd9d4585, type: 2}
+  m_Controller: {fileID: 9100000, guid: 8a14ed3a772474dcba6b002c7128b172, type: 2}
   m_CullingMode: 1
   m_UpdateMode: 0
   m_ApplyRootMotion: 0

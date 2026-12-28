@@ -423,6 +423,7 @@ namespace MiniKingdom.EditorTools
                 Menu.Refresh();
                 Object.FindAnyObjectByType<TowerInfoBubble>(FindObjectsInactive.Include).Refresh();
                 Heroes.Refresh();
+                Object.FindAnyObjectByType<RallyController>().Refresh();
                 Object.FindAnyObjectByType<HeroPanel>().Refresh();
                 foreach (TowerCard card in Object.FindObjectsByType<TowerCard>()) card.Refresh();
                 foreach (UiScreen screen in Object.FindObjectsByType<UiScreen>()) if (screen.IsOpen) screen.Show(true, true);
@@ -578,12 +579,38 @@ namespace MiniKingdom.EditorTools
         }
 
         /// <summary>
-        /// final_barracks_*.png. 기본 훈련소의 병사가 집합 장소에 선 모습, 중갑병과 창병이 붙잡은 적과 싸우는 모습,
-        /// 그리고 훈련소 세 채(병사 아홉)와 영웅이 함께 싸우는 모습.
+        /// final_barracks_*.png. 기본 훈련소의 병사가 집합 장소에 선 모습, 방패병과 창병이 붙잡은 적과 싸우는 모습,
+        /// 훈련소 세 채(병사 아홉)와 영웅이 함께 싸우는 모습, 그리고 화면: 여섯 장의 카드 판(웨이브 시작 버튼과 함께),
+        /// 3채를 다 지은 훈련소 카드와 말풍선, 훈련소 메뉴, 집합 장소 고르기.
         /// </summary>
         static void FinalBarracks(Vector2Int size)
         {
             string at = $"_{size.x}x{size.y}";
+            using (var ui = new HudStage(size, gold: 3000))
+            {
+                ui.Flow.StartBattle();
+                ui.Flow.Sync(true);
+                ui.Save("final_barracks_tray" + at);
+                ui.TapCard(TowerKind.Barracks);
+                ui.Save("final_barracks_bubble" + at);
+                ui.TapCard(TowerKind.Barracks);
+                Tower barracks = null;
+                foreach (Vec2 spot in new[] { new Vec2(-3.4f, 1.7f), new Vec2(0.9f, 1.7f), new Vec2(2.2f, -1.0f) })
+                {
+                    ui.Build(TowerKind.Barracks, spot, Tier.Base);
+                    barracks ??= ui.Runner.Battle.Towers[ui.Runner.Battle.Towers.Count - 1];
+                }
+                ui.Run(4f);
+                ui.TapCard(TowerKind.Barracks);
+                ui.Save("final_barracks_limit" + at);
+                ui.TapCard(TowerKind.Barracks);
+                ui.Menu.Open(barracks);
+                ui.Save("final_barracks_menu" + at);
+                var rally = Object.FindAnyObjectByType<RallyController>();
+                rally.Press(barracks);
+                if (!rally.Active) throw new InvalidOperationException("[MK] 집합 장소 고르기를 시작하지 못했다");
+                ui.Save("final_barracks_rally" + at);
+            }
             using (var ui = new HudStage(size))
             {
                 BarracksBattle(ui);

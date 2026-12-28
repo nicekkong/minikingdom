@@ -49,8 +49,8 @@ namespace MiniKingdom.EditorTools
             _coin = UiArt.Coin();
 
             new GameObject(EventsName, typeof(EventSystem), typeof(InputSystemUIInputModule));
-            BuildWorld(out PlacementController placement, out GameObject[] ghosts, out RangeRing placementRing, out RangeRing menuRing, out RangeRing heroRing);
-            BuildCanvas(placement, ghosts, placementRing, menuRing, heroRing);
+            BuildWorld(out PlacementController placement, out GameObject[] ghosts, out RangeRing placementRing, out RangeRing menuRing, out RangeRing heroRing, out RangeRing[] rallyRings);
+            BuildCanvas(placement, ghosts, placementRing, menuRing, heroRing, rallyRings);
 
             EditorSceneManager.SaveScene(scene, SceneBuilder.ScenePath);
             AssetDatabase.SaveAssets();
@@ -59,7 +59,7 @@ namespace MiniKingdom.EditorTools
 
         // ---- 판 위의 미리보기와 사거리 원 ----
 
-        static void BuildWorld(out PlacementController placement, out GameObject[] ghosts, out RangeRing placementRing, out RangeRing menuRing, out RangeRing heroRing)
+        static void BuildWorld(out PlacementController placement, out GameObject[] ghosts, out RangeRing placementRing, out RangeRing menuRing, out RangeRing heroRing, out RangeRing[] rallyRings)
         {
             var root = new GameObject(PlacementName, typeof(PlacementController));
             placement = root.GetComponent<PlacementController>();
@@ -67,6 +67,7 @@ namespace MiniKingdom.EditorTools
             placementRing = Ring(root.transform, "Placement Range");
             menuRing = Ring(root.transform, "Selected Range");
             heroRing = Ring(root.transform, "Hero Range");
+            rallyRings = new[] { Ring(root.transform, "Rally Range"), Ring(root.transform, "Rally Point") }; // 집합 범위, 지금의 집합 장소
             ghosts = TowerCatalog.Kinds.Select(kind => Ghost(root.transform, $"{kind}_Base")).ToArray(); // TowerKind 순서
         }
 
@@ -107,10 +108,11 @@ namespace MiniKingdom.EditorTools
 
         // ---- 화면 ----
 
-        static void BuildCanvas(PlacementController placement, GameObject[] ghosts, RangeRing placementRing, RangeRing menuRing, RangeRing heroRing)
+        static void BuildCanvas(PlacementController placement, GameObject[] ghosts, RangeRing placementRing, RangeRing menuRing, RangeRing heroRing, RangeRing[] rallyRings)
         {
             var runner = Object.FindAnyObjectByType<BattleRunner>();
-            var root = new GameObject(RootName, typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(Hud), typeof(TowerMenu), typeof(GameFlow), typeof(HeroController), typeof(HeroPanel)) { layer = UiLayer };
+            var root = new GameObject(RootName, typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(Hud), typeof(TowerMenu), typeof(GameFlow), typeof(HeroController), typeof(HeroPanel),
+                typeof(RallyController)) { layer = UiLayer };
             var canvas = root.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = root.GetComponent<CanvasScaler>();
@@ -152,11 +154,12 @@ namespace MiniKingdom.EditorTools
             Image speedIcon = Picture(speed.transform, "Icon", UiArt.SpeedOne(), Centre, new Vector2(0f, 20f), 52f);
             TMP_Text speedText = Label(speed.transform, "Text", "", 32f, Cream, TextAlignmentOptions.Center, Centre, new Vector2(0f, -24f), new Vector2(100f, 40f), middle: true);
 
-            // 아래: 타워 카드 5장을 한 줄로. 카드 판 위로는 길이 지나가 지을 자리가 없으므로, 카드로 되돌려 취소해도 잃는 자리가 없다.
-            // 판은 금화 쪽(왼쪽 아래 손가락 자리)과 다음 웨이브 버튼 사이에 들어가도록 조금 왼쪽에 둔다.
-            RectTransform tray = Wood(safe, "Card Tray", Bottom, new Vector2(CardTrayX, 10f), new Vector2(CardPitch * 5f + 20f, 138f), 26, 69, 12);
-            for (int i = 0; i < TowerCatalog.Kinds.Count; i++)
-                Card(tray, TowerCatalog.Kinds[i], 14f + i * CardPitch, runner, placement, hud);
+            // 아래: 타워 카드 6장을 한 줄로. 카드 판 위로는 길이 지나가 지을 자리가 없으므로, 카드로 되돌려 취소해도 잃는 자리가 없다.
+            // 판은 영웅 버튼과 다음 웨이브 버튼 사이에 들어가도록 조금 왼쪽에 둔다. 가장 좁은 화면(펼친 접이식)에서도 셋이 닿지 않는다.
+            int cards = TowerCatalog.Kinds.Count;
+            RectTransform tray = Wood(safe, "Card Tray", Bottom, new Vector2(CardTrayX, 10f), new Vector2(CardPitch * cards + CardInset * 2f - 8f, 138f), 26, 69, 12);
+            for (int i = 0; i < cards; i++)
+                Card(tray, TowerCatalog.Kinds[i], CardInset + i * CardPitch, runner, placement, hud);
 
             // 끌어 놓는 법 쪽지는 카드 바로 위에 떠 있다가 첫 타워를 지으면 사라진다.
             RectTransform hint = Paper(safe, "Drag Hint", Bottom, new Vector2(CardTrayX, 162f), new Vector2(332f, 116f));
@@ -168,7 +171,9 @@ namespace MiniKingdom.EditorTools
             RectTransform limit = Paper(safe, "Limit Note", Bottom, new Vector2(CardTrayX, 162f), new Vector2(430f, 78f));
             Picture(limit, "Cross", UiArt.Cross(), new Vector2(0f, .5f), new Vector2(44f, 0f), 52f);
             TMP_Text limitText = Label(limit, "Text", Strings.Problem(PlacementResult.MineLimit), 36f, PaperInk, TextAlignmentOptions.Left, new Vector2(0f, .5f), new Vector2(82f, 0f), new Vector2(332f, 60f), outlined: false);
-            limit.sizeDelta = new Vector2(112f + limitText.preferredWidth, limit.sizeDelta.y); // 배치 쪽지와 같은 여백
+            // 배치 쪽지와 같은 여백. 금광과 훈련소 가운데 긴 글에 맞춘다.
+            float longest = new[] { PlacementResult.MineLimit, PlacementResult.BarracksLimit }.Max(r => limitText.GetPreferredValues(Strings.Problem(r)).x);
+            limit.sizeDelta = new Vector2(112f + longest, limit.sizeDelta.y);
             foreach (Graphic graphic in limit.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
             limit.gameObject.SetActive(false);
 
@@ -176,20 +181,21 @@ namespace MiniKingdom.EditorTools
             TowerInfoBubble bubble = BuildBubble(root, safe, tray, runner, placement, menu);
             foreach (TowerCard card in tray.GetComponentsInChildren<TowerCard>(true)) PrefabBuilder.Assign(card, ("_bubble", bubble));
 
-            // 오른쪽 아래: 시작과 다음 웨이브
-            UiButton next = Button(safe, "Next Wave", BottomRight, new Vector2(-28f, 22f), new Vector2(340f, 150f), null, Vector4.zero);
+            // 오른쪽 아래: 시작과 다음 웨이브. 카드 6장이 들어가도록 폭을 줄이고 그림과 글을 위아래로 쌓는다.
+            UiButton next = Button(safe, "Next Wave", BottomRight, new Vector2(-NextWaveMargin, 22f), new Vector2(NextWaveWidth, 150f), null, Vector4.zero);
             RectTransform startFace = Stretch(next.transform, "Start Face", 0f);
             RectTransform glowRect = Stretch(startFace, "Glow", -56f);
             Image glow = Draw(glowRect.gameObject, UiArt.Glow(452, 262));
-            Skin(startFace, UiArt.Plaque("button_start", 340, 150, 34, 0xF2951A, 0x9A4308));
-            Picture(startFace, "Icon", UiArt.SpeedOne(), Centre, new Vector2(-122f, 6f), 60f);
-            Label(startFace, "Text", Strings.StartWave, 50f, Color.white, TextAlignmentOptions.Center, Centre, new Vector2(32f, 6f), new Vector2(248f, 100f), middle: true);
+            Skin(startFace, UiArt.Plaque("button_start_narrow", (int)NextWaveWidth, 150, 34, 0xF2951A, 0x9A4308));
+            Picture(startFace, "Icon", UiArt.SpeedOne(), Centre, new Vector2(0f, 34f), 58f);
+            Shrink(Label(startFace, "Text", Strings.StartWave, 40f, Color.white, TextAlignmentOptions.Center, Centre, new Vector2(0f, -26f), new Vector2(NextWaveWidth - 16f, 56f), middle: true), 30f);
             RectTransform countdownFace = Stretch(next.transform, "Countdown Face", 0f);
-            Skin(countdownFace, UiArt.Plaque("button_next", 340, 150, 34, 0x5F9E2C, 0x2F5A12));
-            Label(countdownFace, "Title", Strings.NextWave, 40f, Color.white, TextAlignmentOptions.Center, Centre, new Vector2(0f, 38f), new Vector2(320f, 52f), middle: true);
-            TMP_Text seconds = Label(countdownFace, "Seconds", "", 48f, Cream, TextAlignmentOptions.Center, Centre, new Vector2(-82f, -22f), new Vector2(140f, 60f), middle: true);
-            Picture(countdownFace, "Coin", _coin, Centre, new Vector2(34f, -22f), 52f);
-            TMP_Text bonus = Label(countdownFace, "Bonus", "", 48f, new Color(1f, .87f, .42f), TextAlignmentOptions.Left, Centre, new Vector2(112f, -22f), new Vector2(96f, 60f), middle: true);
+            Skin(countdownFace, UiArt.Plaque("button_next_narrow", (int)NextWaveWidth, 150, 34, 0x5F9E2C, 0x2F5A12));
+            Shrink(Label(countdownFace, "Title", Strings.NextWave, 36f, Color.white, TextAlignmentOptions.Center, Centre, new Vector2(0f, 38f), new Vector2(NextWaveWidth - 16f, 50f), middle: true), 28f);
+            TMP_Text seconds = Label(countdownFace, "Seconds", "", 44f, Cream, TextAlignmentOptions.Right, Centre, new Vector2(-56f, -22f), new Vector2(88f, 60f), middle: true);
+            Picture(countdownFace, "Coin", _coin, Centre, new Vector2(10f, -22f), 42f);
+            TMP_Text bonus = Label(countdownFace, "Bonus", "", 44f, new Color(1f, .87f, .42f), TextAlignmentOptions.Left, Centre, new Vector2(66f, -22f), new Vector2(68f, 60f), middle: true);
+            Shrink(bonus, 28f);
 
             // 배치할 수 없을 때 뜨는 쪽지
             RectTransform tag = Paper(root.transform, "Placement Tag", Centre, Vector2.zero, new Vector2(344f, 78f));
@@ -202,6 +208,10 @@ namespace MiniKingdom.EditorTools
             BuildMenu(root, safe, tap.gameObject, runner, placement, hud, menu, menuRing);
             PrefabBuilder.Assign(menu, ("_bubble", bubble));
             BuildHeroes(root, safe, runner, placement, hud, menu, bubble, heroRing);
+            var rally = root.GetComponent<RallyController>();
+            PrefabBuilder.Assign(rally, ("_runner", runner), ("_placement", placement), ("_hud", hud), ("_menu", menu), ("_heroes", root.GetComponent<HeroController>()),
+                ("_camera", Camera.main), ("_ring", rallyRings[0]), ("_point", rallyRings[1]));
+            PrefabBuilder.Assign(menu, ("_rally", rally));
             foreach (TowerCard card in tray.GetComponentsInChildren<TowerCard>(true)) PrefabBuilder.Assign(card, ("_heroes", root.GetComponent<HeroController>()));
             BuildScreens(root, hudScreen, runner, placement, menu);
 
@@ -211,12 +221,13 @@ namespace MiniKingdom.EditorTools
                 ("_speed", speed), ("_speedText", speedText), ("_speedIcon", speedIcon), ("_speedOne", UiArt.SpeedOne()), ("_speedTwo", UiArt.SpeedTwo()),
                 ("_pause", pause),
                 ("_next", next), ("_startFace", startFace.gameObject), ("_countdownFace", countdownFace.gameObject), ("_startPulse", startFace), ("_glow", glow),
-                ("_seconds", seconds), ("_bonus", bonus), ("_hint", hint.gameObject), ("_limitNote", limit));
+                ("_seconds", seconds), ("_bonus", bonus), ("_hint", hint.gameObject), ("_limitNote", limit), ("_limitText", limitText));
             foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = UiLayer;
             hud.Refresh(0f);
         }
 
-        const float CardTrayX = -88f, CardPitch = 144f;
+        // 카드 칸(누르는 폭 144 = 48dp)과 판 가장자리에서 첫 카드까지. 다음 웨이브 버튼은 그 오른쪽에 남는 폭에 맞춘다.
+        const float CardTrayX = -22f, CardPitch = 144f, CardInset = 8f, NextWaveWidth = 210f, NextWaveMargin = 16f;
 
         // 그림과 값만 있는 작은 카드. 누르는 영역은 위아래로 넓혀 48dp(144)를 채우고, 옆 카드와는 겹치지 않는다.
         static void Card(RectTransform tray, TowerKind kind, float x, BattleRunner runner, PlacementController placement, Hud hud)
@@ -256,6 +267,16 @@ namespace MiniKingdom.EditorTools
             Label(priority.transform, "Label", Strings.Priority, 28f, new Color(1f, .86f, .66f), TextAlignmentOptions.Left, Centre, new Vector2(40f, 24f), new Vector2(220f, 36f), middle: true);
             TMP_Text priorityText = Label(priority.transform, "Value", "", 40f, Cream, TextAlignmentOptions.Left, Centre, new Vector2(40f, -12f), new Vector2(220f, 52f), middle: true);
 
+            // 훈련소에는 우선순위가 없어 그 자리에 집합 장소 버튼이 온다. 고르는 동안에는 금빛 테가 두른다.
+            UiButton rally = Button(panel, "Rally Button", Vector2.zero, new Vector2(22f, 22f), new Vector2(340f, 100f), UiArt.Plaque("button_rally", 340, 100, 24, 0xA4652E, 0x5E3314), rowTouch);
+            Image rallyFrame = Draw(Stretch(rally.transform, "Aiming", -UiArt.Margin).gameObject, UiArt.RallyFrame(340, 100, 24));
+            rallyFrame.gameObject.SetActive(false);
+            Picture(rally.transform, "Icon", UiArt.RallyFlag(), new Vector2(0f, .5f), new Vector2(58f, 5f), 72f);
+            TMP_Text rallyLabel = Label(rally.transform, "Label", Strings.RallyLabel, 28f, new Color(1f, .86f, .66f), TextAlignmentOptions.Left, Centre, new Vector2(40f, 24f), new Vector2(220f, 36f), middle: true);
+            Shrink(rallyLabel, 24f);
+            TMP_Text rallyValue = Label(rally.transform, "Value", Strings.Rally, 40f, Cream, TextAlignmentOptions.Left, Centre, new Vector2(40f, -12f), new Vector2(220f, 52f), middle: true);
+            rally.gameObject.SetActive(false);
+
             UiButton sell = Button(panel, "Sell", BottomRight, new Vector2(-22f, 22f), new Vector2(216f, 100f), UiArt.Plaque("button_sell", 216, 100, 24, 0xB8402C, 0x661A10), rowTouch);
             Picture(sell.transform, "Icon", UiArt.Bag(), new Vector2(0f, .5f), new Vector2(54f, 5f), 68f);
             Label(sell.transform, "Label", Strings.Sell, 28f, new Color(1f, .86f, .78f), TextAlignmentOptions.Left, Centre, new Vector2(48f, 24f), new Vector2(110f, 36f), middle: true);
@@ -265,6 +286,7 @@ namespace MiniKingdom.EditorTools
                 ("_root", (RectTransform)root.transform), ("_safeArea", safe), ("_panel", panel), ("_title", title), ("_pips", pips),
                 ("_single", single), ("_branchA", branchA), ("_branchB", branchB), ("_priority", priority), ("_priorityText", priorityText),
                 ("_priorityIcon", priorityIcon), ("_priorityIcons", icons), ("_sell", sell), ("_refund", refund),
+                ("_rallyButton", rally), ("_rallyLabel", rallyLabel), ("_rallyValue", rallyValue), ("_rallyFrame", rallyFrame.gameObject),
                 ("_portraits", TowerCatalog.Kinds.SelectMany(k => Enum.GetValues(typeof(Tier)).Cast<Tier>().Select(t => Portrait(k, t))).ToArray()));
             panel.gameObject.SetActive(false);
         }
