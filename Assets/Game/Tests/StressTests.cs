@@ -69,8 +69,8 @@ namespace MiniKingdom.Game.Tests
             Assert.That(stress.Config.Map.Id, Is.EqualTo(RiverBridge.Id));
             Assert.That(stress.Enemies, Is.GreaterThanOrEqualTo(85));
             Assert.That(battle.Towers.Count, Is.EqualTo(25));
-            // 훈련소는 v0.4 마무리(Task 6)에서 부하 판에 들어간다. 그때까지 v0.3의 다섯 종류를 지킨다.
-            TowerKind[] kinds = TowerCatalog.Kinds.Where(k => k != TowerKind.Barracks).ToArray();
+            TowerKind[] kinds = TowerCatalog.Kinds.ToArray();
+            Assert.That(battle.Towers.Count(t => t.Kind == TowerKind.Barracks), Is.EqualTo(TowerCatalog.MaxBarracks));
             Assert.That(battle.Towers.Select(t => t.Kind).Distinct(), Is.EquivalentTo(kinds));
             Assert.That(battle.Towers.Count(t => TowerCatalog.Style(t.Kind, t.Tier) == AttackStyle.Beam), Is.EqualTo(4));
             Assert.That(battle.Towers.Count(t => t.Kind == TowerKind.Frost), Is.EqualTo(4));
@@ -122,6 +122,36 @@ namespace MiniKingdom.Game.Tests
             Assert.That(burning, Is.GreaterThan(0f));
             Assert.That(Count(BattleEventType.FrostPulse), Is.GreaterThan(0));
             Assert.That(battle.State, Is.EqualTo(BattleState.Fighting));
+        }
+
+        // 가장 붐비는 판에서 훈련소 3채의 병사 9명이 쓰러지지 않고 계속 싸운다.
+        [Test]
+        public void Stress_battle_fields_nine_soldiers()
+        {
+            var stress = new StressBattle();
+            var battle = new Battle(stress.Config);
+            stress.Prepare(battle);
+            Assert.That(battle.Soldiers.Count, Is.EqualTo(TowerCatalog.MaxBarracks * SoldierCatalog.Count));
+
+            var fought = battle.Soldiers.ToDictionary(s => s.Id, s => 0);
+            int fewest = int.MaxValue;
+            const int ticks = 180 * 60;
+            for (int i = 0; i < ticks; i++)
+            {
+                stress.Feed(battle, BattleClock.Step, 1);
+                battle.Tick(BattleClock.Step);
+                fewest = Mathf.Min(fewest, battle.Enemies.Count);
+                foreach (Soldier s in battle.Soldiers)
+                {
+                    Assert.That(s.State, Is.Not.EqualTo(SoldierState.Dead), "병사가 쓰러지면 재는 동안 무게가 달라진다");
+                    if (s.TargetId != 0) fought[s.Id]++;
+                }
+            }
+            float average = fought.Values.Sum() / (float)ticks;
+            TestContext.WriteLine($"병사가 싸운 시간 비율: {string.Join(", ", fought.Values.Select(v => (v / (float)ticks).ToString("0.00")))}, 평균 {average:0.0}명, 가장 적을 때 적 {fewest}");
+            Assert.That(fought.Values.Min(), Is.GreaterThan(ticks / 4), "병사마다 시간의 4분의 1 넘게 싸운다");
+            Assert.That(average, Is.GreaterThan(4.5f), "아홉 명 가운데 절반 넘게 늘 싸운다");
+            Assert.That(fewest, Is.GreaterThanOrEqualTo(StressBattle.FewestAllowed));
         }
 
         // 부하 시험의 모든 재는 구간에 영웅의 특수 공격이 들어가야 한다.

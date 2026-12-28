@@ -54,18 +54,27 @@ namespace MiniKingdom.Game.PlayTests
             stress.WarmUpSeconds = 0.5f;
             stress.MeasureSeconds = 1f;
             bool sawShadowless = false, sawHero = false;
+            int mostSoldiers = 0, mostSwinging = 0;
             var views = Object.FindAnyObjectByType<BattleViews>();
             var progress = new[] { new HashSet<string>(), new HashSet<string>(), new HashSet<string>() };
             while (!stress.Done)
             {
                 if (stress.Measuring) progress[stress.Results.Count].Add(stress.GetComponentInChildren<TMP_Text>().text);
                 if (stress.Measuring && views.Hero != null && views.Hero.gameObject.activeInHierarchy && views.Hero.BodyShown) sawHero = true;
+                if (stress.Measuring)
+                {
+                    SoldierView[] shownSoldiers = Object.FindObjectsByType<SoldierView>().Where(v => v.BodyShown).ToArray(); // 풀에서 쉬는 것은 꺼져 있어 빠진다
+                    mostSoldiers = Mathf.Max(mostSoldiers, shownSoldiers.Length);
+                    mostSwinging = Mathf.Max(mostSwinging, shownSoldiers.Count(v => v.Pose == SoldierPose.Attack));
+                }
                 if (stress.Results.Count == 2 && Object.FindObjectsByType<EnemyView>().All(e => e.GetComponentInChildren<SkinnedMeshRenderer>().shadowCastingMode == ShadowCastingMode.Off)) sawShadowless = true;
                 yield return null;
             }
             Assert.That(stress.Results.Select(r => r.LogName), Is.EqualTo(new[] { "high", "low", "high_no_enemy_shadows" }));
             Assert.That(sawShadowless, Is.True);
             Assert.That(sawHero, Is.True, "재는 동안 영웅이 보인다");
+            Assert.That(mostSoldiers, Is.EqualTo(TowerCatalog.MaxBarracks * SoldierCatalog.Count), "재는 동안 병사 아홉 명이 보인다");
+            Assert.That(mostSwinging, Is.GreaterThan(0), "재는 동안 병사가 휘두른다");
             Assert.That(progress.Select(p => p.Count), Is.EqualTo(new[] { 1, 1, 1 }), "재는 동안 글이 바뀌지 않는다");
             foreach (StressMode.Result r in stress.Results)
             {
