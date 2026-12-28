@@ -658,6 +658,49 @@ namespace MiniKingdom.Core.Tests
             Assert.AreEqual(RallyResult.NotNow, lost.TrySetRally(u.Id, new Vec2(6, 0)));
         }
 
+        [Test]
+        public void Walking_soldiers_do_not_hold_a_passing_enemy()
+        {
+            var b = Wave(groups: Minions(1));
+            Tower t = Build(b, new Vec2(7, 2));
+            Enemy e = null;
+            RunUntil(b, new List<BattleEvent>(), () => (e = b.Enemies.FirstOrDefault()) != null && e.Distance >= 4.5f);
+            Assert.IsTrue(b.SoldiersOf(t.Id).All(s => s.State == SoldierState.Standing));
+            Assert.AreEqual(0, e.SoldierHolder);
+
+            // 병사들이 (5, 0)으로 걸어가는 동안 마주 오던 적과 엇갈린다.
+            Assert.AreEqual(RallyResult.Ok, b.TrySetRally(t.Id, Rally5));
+            var ev = new List<BattleEvent>();
+            Run(b, 1.3f, ev);
+            Assert.IsTrue(b.SoldiersOf(t.Id).All(s => s.State == SoldierState.Standing), "다 걸어갔다");
+            Assert.Greater(e.Distance, 5.35f + 0.1f, "적은 걷는 병사들을 지나쳤다");
+            Run(b, 2f, ev);
+            Assert.AreEqual(0, Count(ev, BattleEventType.EnemyHeld), "걷는 동안은 막지 않는다");
+            Assert.AreEqual(0, e.SoldierHolder);
+        }
+
+        // ---- 다른 탑과 함께 ----
+
+        [Test]
+        public void Catapult_hits_soldier_held_enemy()
+        {
+            // 빠른 도적(속도 2)이 붙잡혀 서 있으면 돌은 앞질러 겨누지 않고 그 자리를 겨눈다.
+            var b = Wave(groups: new SpawnGroup(EnemyKind.Rogue, 1, 0f, 0f));
+            Build(b, TowerSpot);
+            RunUntil(b, new List<BattleEvent>(), () => HeldBySoldiers(b).Count() == 1);
+            Enemy rogue = b.Enemies[0];
+            Assert.AreEqual(EnemyKind.Rogue, rogue.Def.Kind);
+            var held = new Vec2(rogue.Distance, 0);
+
+            Assert.IsTrue(b.TryPlace(TowerKind.Catapult, new Vec2(rogue.Distance, -2.5f), out _));
+            var ev = new List<BattleEvent>();
+            RunUntil(b, ev, () => b.Projectiles.Count > 0, 1f);
+            Assert.AreEqual(0f, Vec2.Distance(held, b.Projectiles[0].To), 0.01f, "붙잡힌 적이 선 곳을 겨눈다");
+            RunUntil(b, ev, () => Count(ev, BattleEventType.ProjectileImpact) > 0, 2f);
+            BattleEvent impact = ev.First(x => x.Type == BattleEventType.ProjectileImpact);
+            Assert.LessOrEqual(Vec2.Distance(held, impact.Position), 0.01f, "돌이 그 적에게 떨어진다");
+        }
+
         // ---- 창병 ----
 
         [Test]

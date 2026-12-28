@@ -110,6 +110,7 @@ namespace MiniKingdom.Core
                 SoldierStats stats = s.Stats;
                 s.Hp = stats.MaxHp;
                 s.AttackCooldown = Math.Min(s.AttackCooldown, stats.Interval);
+                // 지금 단계표에서는 올려도 막는 수가 줄지 않아 돌지 않는다. 표를 바꿔 줄어들게 되면 넘치는 적을 놓는다.
                 while (s.HoldingList.Count > stats.HoldCount) Release(s, s.HoldingList[s.HoldingList.Count - 1]);
             }
         }
@@ -210,6 +211,7 @@ namespace MiniKingdom.Core
             Hit(target, stats.Damage * (1f - armor), true);
         }
 
+        // 돕는 병사는 거리를 보지 않는다. 같은 훈련소의 세 병사는 한 집합 장소 둘레(±StandSpacing)에 서므로 늘 가깝다.
         Enemy SoldierTarget(Soldier s)
         {
             Enemy own = FirstHeld(s);
