@@ -72,14 +72,15 @@ namespace MiniKingdom.Core
                 {
                     Kind = t.Kind, Tier = t.Tier, X = t.Position.X, Y = t.Position.Y, Priority = t.Priority, Invested = t.Invested,
                 });
+            save.Barracks = SnapshotBarracks();
             save.Hero = SnapshotHero();
             return save;
         }
 
         /// <summary>
-        /// 저장한 웨이브 사이에서 이어 한다. 타워의 쿨다운은 0부터다.
+        /// 저장한 웨이브 사이에서 이어 한다. 타워의 쿨다운은 0부터다. 이벤트는 내지 않는다.
         /// 지도나 웨이브 수가 맞지 않거나, 이미 진 판이거나, 지금 규칙으로 놓을 수 없는 타워가 하나라도 있거나,
-        /// 영웅의 값이 지금 규칙에 맞지 않으면 null.
+        /// 영웅이나 훈련소의 값이 지금 규칙에 맞지 않으면 null.
         /// </summary>
         public static Battle Resume(BattleConfig config, BattleSave save)
         {
@@ -104,8 +105,8 @@ namespace MiniKingdom.Core
                     Priority = saved.Priority,
                 };
                 battle._towers.Add(tower);
-                if (tower.Kind == TowerKind.Barracks) battle.AddSoldiers(tower); // 병사 상태 저장은 아직 없다: 새로 내보낸다.
             }
+            if (!battle.ResumeBarracks(save.Barracks)) return null;
             if (!battle.ResumeHero(save.Hero)) return null;
             return battle;
         }

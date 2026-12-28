@@ -124,6 +124,80 @@ namespace MiniKingdom.Core
             _rally.Remove(t.Id);
         }
 
+        // ---- 저장 ----
+
+        List<SavedBarracks> SnapshotBarracks()
+        {
+            var list = new List<SavedBarracks>();
+            for (int i = 0; i < _towers.Count; i++)
+            {
+                if (_towers[i].Kind != TowerKind.Barracks) continue;
+                var saved = new SavedBarracks { TowerIndex = i, Rally = RallyOf(_towers[i].Id) };
+                foreach (Soldier s in SoldiersOf(_towers[i].Id))
+                    saved.Soldiers.Add(new SavedSoldier { Slot = s.Slot, Hp = s.Hp, State = s.State, RespawnLeft = s.RespawnLeft });
+                list.Add(saved);
+            }
+            return list;
+        }
+
+        // 저장한 훈련소의 병사를 세운다. 타워를 모두 세운 뒤에 부른다. 지금 규칙에 맞지 않는 값이면 false.
+        // 저장은 웨이브 사이뿐이라 살아 있는 병사는 걷던 중이었어도 설 곳에 서 있게 둔다. 공격 쿨다운은 0부터, 회복은 바로 시작한다.
+        // 되살리는 것은 새로 내보내는 것이 아니라서 이벤트를 내지 않는다. 줄이 없는 훈련소는 가까운 길에 새 병사를 세운다.
+        // 체력과 부활 시간이 지금 병사 값보다 크면(값을 줄인 뒤의 예전 저장) 버리지 않고 최댓값으로 자른다.
+        bool ResumeBarracks(List<SavedBarracks> saved)
+        {
+            var byTower = new SavedBarracks[_towers.Count];
+            foreach (SavedBarracks b in saved)
+            {
+                int i = b.TowerIndex;
+                if (i < 0 || i >= _towers.Count || _towers[i].Kind != TowerKind.Barracks || byTower[i] != null) return false;
+                // 집합 범위는 보지 않는다. 누른 곳을 길 위로 옮긴 점이라 범위를 조금 넘을 수 있다.
+                if (_config.Map.Path.DistanceTo(b.Rally) > _config.Map.PathHalfWidth) return false;
+                if (!ValidSoldiers(b.Soldiers)) return false;
+                byTower[i] = b;
+            }
+
+            for (int i = 0; i < _towers.Count; i++)
+            {
+                Tower t = _towers[i];
+                if (t.Kind != TowerKind.Barracks) continue;
+                SavedBarracks b = byTower[i];
+                float rally = _config.Map.Path.Project(b != null ? b.Rally : t.Position);
+                _rally[t.Id] = rally;
+                for (int slot = 0; slot < SoldierCatalog.Count; slot++)
+                {
+                    var s = new Soldier(_nextSoldierId++, t.Id, slot, t.Tier) { Destination = StandSpot(rally, slot) };
+                    s.PathDistance = s.Destination;
+                    s.Position = _config.Map.Path.PointAt(s.Destination);
+                    s.State = SoldierState.Standing;
+                    SavedSoldier was = b?.Soldiers.Find(x => x.Slot == slot);
+                    if (was != null)
+                    {
+                        s.Hp = Math.Min(was.Hp, s.MaxHp);
+                        s.RespawnLeft = Math.Min(was.RespawnLeft, s.Stats.RespawnSeconds);
+                        if (was.State == SoldierState.Dead) s.State = SoldierState.Dead;
+                    }
+                    _soldiers.Add(s);
+                }
+            }
+            return true;
+        }
+
+        // 자리 0~2가 하나씩이고, 쓰러진 병사는 체력 0에 남은 시간이 있고, 살아 있는 병사는 체력이 있고 남은 시간이 없다.
+        static bool ValidSoldiers(List<SavedSoldier> soldiers)
+        {
+            if (soldiers.Count != SoldierCatalog.Count) return false;
+            var taken = new bool[SoldierCatalog.Count];
+            foreach (SavedSoldier s in soldiers)
+            {
+                if (s.Slot < 0 || s.Slot >= SoldierCatalog.Count || taken[s.Slot]) return false;
+                taken[s.Slot] = true;
+                bool dead = s.State == SoldierState.Dead;
+                if (dead ? s.Hp != 0f || s.RespawnLeft <= 0f : s.Hp <= 0f || s.RespawnLeft != 0f) return false;
+            }
+            return true;
+        }
+
         // ---- Tick 단계 ----
 
         // 영웅 다음에 부른다(같은 틱에 닿으면 영웅이 먼저 막는다).
