@@ -442,6 +442,19 @@ namespace MiniKingdom.Core.Tests
             throw new System.ArgumentException($"{kind} {nth}번째가 없다");
         }
 
+        /// <summary>orders에서 towerIndex번째로 놓는 타워를 지은 바로 뒤에 집합 장소 지시를 끼운다.</summary>
+        public static BotOrder[] WithRally(BotOrder[] orders, int towerIndex, Vec2 rally)
+        {
+            var all = new List<BotOrder>();
+            int placed = 0;
+            foreach (BotOrder o in orders)
+            {
+                all.Add(o);
+                if (o.What == BotOrder.Action.Place && placed++ == towerIndex) all.Add(BotOrder.Rally(towerIndex, rally));
+            }
+            return all.ToArray();
+        }
+
         /// <summary>
         /// 공격하는 네 타워와 훈련소 가운데 훈련소가 하나라도 든 두 기 조합 36가지(끝 단계 A, B). 이름은 AllTwoTowers와 같은 방식이다.
         /// 훈련소의 집합 장소는 지을 때 정해지는 가장 가까운 길 위다.
@@ -458,8 +471,11 @@ namespace MiniKingdom.Core.Tests
                     yield return ($"{a}{af}+{b}{bf}", TwoTowers(a, af, spots.First, b, bf, spots.Second));
         }
 
-        // 기준 배치에서 타워 하나를 훈련소로 바꾼 것. 훈련소로 이기는 길이 있음을 보인다(BarracksBalanceTests).
-        public static readonly BotOrder[] MeadowWithBarracks = Replaced(Meadow, TowerKind.Archer, 0, TowerKind.Barracks);
+        // 기준 배치에서 첫 궁수를 훈련소로 바꾼 것. 훈련소로 이기는 길이 있음을 보인다(BarracksBalanceTests).
+        // 초원은 집합 장소를 가운뎃길 왼쪽 굽이(-0.8, 0)로 옮긴다. 지을 때의 가까운 길에 두면 병사가 아무것도 하지 않아도 이겨서
+        // 훈련소가 판을 가르지 않는다.
+        public static readonly BotOrder[] MeadowWithBarracks =
+            WithRally(Replaced(Meadow, TowerKind.Archer, 0, TowerKind.Barracks), 0, new Vec2(-0.8f, 0.0f));
         public static readonly BotOrder[] RiverWithBarracks = Replaced(River, TowerKind.Archer, 0, TowerKind.Barracks);
     }
 }

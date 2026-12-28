@@ -95,13 +95,48 @@ namespace MiniKingdom.Core.Tests
                 .Select(b => (b.Name, BalanceBuilds.WithHero(b.Orders, 2, hero, HeroSpot(map)))), true, $"훈련소가 든 두 기+{hero}");
 
         // 훈련소를 넣은 구성으로 이기는 길이 두 지도에 하나씩 있다(훈련소가 쓸모없는 탑이 아니다).
+        // 대조군: 같은 지시에서 병사가 아무것도 하지 않으면(붙잡지도 치지도 않음, 값은 그대로 냄) 지거나 목숨이 뚜렷이 적다.
         [Test]
         public void Some_build_with_barracks_wins([Values(Meadow, River)] string map, [Values] bool early)
         {
             BotOrder[] orders = map == Meadow ? BalanceBuilds.MeadowWithBarracks : BalanceBuilds.RiverWithBarracks;
             Assert.IsTrue(orders.Any(o => o.What == BotOrder.Action.Place && o.Kind == TowerKind.Barracks));
-            BattleResult r = BalanceRuns.Play(Map(map), "with-barracks", orders, early).Result;
-            Assert.AreEqual(BattleState.Won, r.State, r.ToString());
+            BattleResult real = BalanceRuns.Play(Map(map), "with-barracks", orders, early).Result;
+            Assert.AreEqual(BattleState.Won, real.State, real.ToString());
+
+            BattleResult idle = WithIdleSoldiers(() => Play(map, orders, early));
+            TestContext.WriteLine($"{map} 병사가 아무것도 하지 않으면: {idle}");
+            Assert.IsTrue(idle.State == BattleState.Lost || idle.LivesLeft + ClearlyFewerLives <= real.LivesLeft,
+                $"병사 없이도 거의 같다: 진짜 {real}, 대조군 {idle}");
+        }
+
+        /// <summary>대조군이 진짜보다 이만큼 이상 목숨이 적으면 훈련소가 판을 가른 것으로 본다.</summary>
+        const int ClearlyFewerLives = 5;
+
+        // 병사 수치표를 잠시 '붙잡지 않고(막는 수 0) 치지 않는(피해 0)' 병사로 바꿔 run을 돌리고 되돌린다.
+        // 표는 SoldierCatalog의 비공개 배열이라 반사로 바꾼다. 이 어셈블리의 시험은 한 번에 하나씩 돌므로
+        // 다른 시험에 새지 않지만, run 안의 나란한 판들은 모두 바뀐 표를 본다.
+        static T WithIdleSoldiers<T>(System.Func<T> run)
+        {
+            var field = typeof(SoldierCatalog).GetField("All",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.IsNotNull(field, "SoldierCatalog.All을 찾을 수 없다");
+            var table = (SoldierStats[])field.GetValue(null);
+            var saved = (SoldierStats[])table.Clone();
+            try
+            {
+                for (int i = 0; i < table.Length; i++)
+                {
+                    SoldierStats s = saved[i];
+                    table[i] = new SoldierStats(s.MaxHp, 0f, s.Interval, 0, s.ArmorPierce, s.RespawnSeconds,
+                        s.RegenPerSecond, s.MoveSpeed, s.HoldRange);
+                }
+                return run();
+            }
+            finally
+            {
+                saved.CopyTo(table, 0);
+            }
         }
     }
 }
