@@ -1,4 +1,4 @@
-"""영웅 특수 공격 소리 4개를 이미 구운 효과음(Assets/Audio/Sfx, 모두 CC0)에서 만든다. 표준 라이브러리만 쓴다.
+"""영웅 특수 공격 소리 4개와 훈련소 병사의 칼 소리 2개를 이미 구운 효과음(Assets/Audio/Sfx, 모두 CC0)에서 만든다. 표준 라이브러리만 쓴다.
 
 사용법: python3 -I tools/audio/hero_sfx.py <Sfx 폴더> <나갈 폴더>
 예)     python3 -I tools/audio/hero_sfx.py Assets/Audio/Sfx Assets/Audio/Sfx
@@ -79,6 +79,18 @@ def save(path, sound):
     print(f"{path.name}: {len(scaled) / RATE:.2f}초, 크기 {loudness(scaled):.1f} dB")
 
 
+def short(sound, seconds):
+    return sound[:int(seconds * RATE)]
+
+
+def soldier_sfx(s, target):
+    """훈련소 병사의 칼 부딪는 소리 둘. 유리 소리를 낮춰 쇳소리처럼 + 짧은 타격음."""
+    save(target / "SwordClash_1.wav", faded(mix((short(pitched(s("MagicHit_2"), 1.25), 0.22), 0.0, 1.0), (short(pitched(s("Freeze_2"), 1.6), 0.18), 0.0, 0.45),
+                                                 (short(s("ArrowHit_1"), 0.15), 0.0, 0.5)), fade_out=0.08))
+    save(target / "SwordClash_2.wav", faded(mix((short(pitched(s("MagicHit_3"), 1.1), 0.22), 0.0, 1.0), (short(pitched(s("Freeze_1"), 1.45), 0.18), 0.01, 0.4),
+                                                 (short(s("ArrowHit_2"), 0.15), 0.0, 0.5)), fade_out=0.08))
+
+
 def main(source, target):
     s = lambda name: load(source, name)
     # 도발의 함성: 해골 왕의 낮춘 울음을 다시 높여 사람의 고함처럼 + 짧은 징
@@ -92,7 +104,8 @@ def main(source, target):
     # 유성 떨어짐: 낮춘 돌 소리 + 징과 쾅 + 불길
     save(target / "MeteorImpact_1.wav", faded(mix((pitched(s("BoulderHit_1"), 0.75), 0.0, 1.0), (s("KingSummon_1"), 0.0, 0.55),
                                                    (pitched(s("FireBurn_2"), 0.9), 0.04, 0.5)), fade_out=0.2))
-    for name in ["KingRoar_1", "BoulderHit_1", "Revive_1", "FrostPulse_1"]:
+    soldier_sfx(s, target)
+    for name in ["KingRoar_1", "BoulderHit_1", "Revive_1", "FrostPulse_1", "ArrowHit_1"]:
         print(f"(참고) {name}: 크기 {loudness(s(name)):.1f} dB")
 
 

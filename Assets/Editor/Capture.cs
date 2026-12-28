@@ -63,7 +63,7 @@ namespace MiniKingdom.EditorTools
             BattleConfig slice = MeadowVillage.CreateBattle();
             var enemies = slice.Enemies.ToDictionary(e => e.Key,
                 e => new EnemyDef(e.Key, e.Value.Hp * toughness, e.Value.Speed, e.Value.Reward, e.Value.LeakDamage,
-                    e.Value.HeroDamage, e.Value.HeroInterval));
+                    e.Value.HeroDamage, e.Value.HeroInterval, e.Value.SoldierDamage, e.Value.SoldierInterval));
             runner.Begin(new BattleConfig(slice.Map, slice.Waves, enemies, 9999, 999));
             Core.Battle battle = runner.Battle;
             foreach (var plan in towers)
@@ -423,6 +423,7 @@ namespace MiniKingdom.EditorTools
                 Menu.Refresh();
                 Object.FindAnyObjectByType<TowerInfoBubble>(FindObjectsInactive.Include).Refresh();
                 Heroes.Refresh();
+                Object.FindAnyObjectByType<RallyController>().Refresh();
                 Object.FindAnyObjectByType<HeroPanel>().Refresh();
                 foreach (TowerCard card in Object.FindObjectsByType<TowerCard>()) card.Refresh();
                 foreach (UiScreen screen in Object.FindObjectsByType<UiScreen>()) if (screen.IsOpen) screen.Show(true, true);
@@ -539,6 +540,126 @@ namespace MiniKingdom.EditorTools
             }
             FinalHeroes(size);
             FinalHeroControls(size);
+            FinalBarracks(size);
+        }
+
+        /// <summary>
+        /// barracks.png: 훈련소 여섯 단계와, 단계마다 병사의 서기, 달리기, 치기, 쓰러짐 자세. 왼쪽 끝에 크기를 견줄 영웅 기사를 세운다.
+        /// 그리고 1920x1080의 final_barracks_*.png.
+        /// </summary>
+        [MenuItem("MiniKingdom/Capture Barracks")]
+        public static void Barracks()
+        {
+            OpenStudio(out Transform stage);
+            TowerView[] towers = PrefabBuilder.Towers().Where(t => t.Kind == TowerKind.Barracks).ToArray();
+            for (int i = 0; i < towers.Length; i++) Stand(stage, towers[i].gameObject, new Vector3((i - 2.5f) * 1.9f, 0f, 2.6f), 0f);
+            SoldierView[] soldiers = BarracksPrefabs.Soldiers();
+            string[] states = { "Idle", "Move", "Attack", "Death" };
+            for (int row = 0; row < soldiers.Length; row++)
+            {
+                float z = 1.2f - (row % 3) * 1.1f, x = row < 3 ? -4.6f : 0.6f;
+                for (int i = 0; i < states.Length; i++)
+                    Pose(Stand(stage, soldiers[row].gameObject, new Vector3(x + i * 0.95f, 0f, z), i == 1 ? 90f : 160f), states[i], i == 3 ? 0.7f : 0.35f);
+            }
+            Pose(Stand(stage, HeroPrefabs.Heroes()[0].gameObject, new Vector3(-6.0f, 0f, 0.1f), 160f), "Idle", 0.35f);
+            SaveStudio("barracks", new Vector3(-0.3f, 0.5f, 0.6f), 11.5f, new Vector2Int(1920, 1080));
+
+            GameSettings.UseKeys("capture.");
+            SaveSlot.UseKeys("capture.");
+            try
+            {
+                FinalBarracks(Sizes[0]);
+            }
+            finally
+            {
+                GameSettings.UseKeys(GameSettings.DefaultKeys);
+                SaveSlot.UseKeys(SaveSlot.DefaultKeys);
+            }
+            Debug.Log("[MK] Capture.Barracks 완료");
+        }
+
+        /// <summary>
+        /// final_barracks_*.png. 기본 훈련소의 병사가 집합 장소에 선 모습, 방패병과 창병이 붙잡은 적과 싸우는 모습,
+        /// 훈련소 세 채(병사 아홉)와 영웅이 함께 싸우는 모습, 그리고 화면: 여섯 장의 카드 판(웨이브 시작 버튼과 함께),
+        /// 3채를 다 지은 훈련소 카드와 말풍선, 훈련소 메뉴, 집합 장소 고르기.
+        /// </summary>
+        static void FinalBarracks(Vector2Int size)
+        {
+            string at = $"_{size.x}x{size.y}";
+            using (var ui = new HudStage(size, gold: 3000))
+            {
+                ui.Flow.StartBattle();
+                ui.Flow.Sync(true);
+                ui.Save("final_barracks_tray" + at);
+                ui.TapCard(TowerKind.Barracks);
+                ui.Save("final_barracks_bubble" + at);
+                ui.TapCard(TowerKind.Barracks);
+                Tower barracks = null;
+                foreach (Vec2 spot in new[] { new Vec2(-3.4f, 1.7f), new Vec2(0.9f, 1.7f), new Vec2(2.2f, -1.0f) })
+                {
+                    ui.Build(TowerKind.Barracks, spot, Tier.Base);
+                    barracks ??= ui.Runner.Battle.Towers[ui.Runner.Battle.Towers.Count - 1];
+                }
+                ui.Run(4f);
+                ui.TapCard(TowerKind.Barracks);
+                ui.Save("final_barracks_limit" + at);
+                ui.TapCard(TowerKind.Barracks);
+                ui.Menu.Open(barracks);
+                ui.Save("final_barracks_menu" + at);
+                var rally = Object.FindAnyObjectByType<RallyController>();
+                rally.Press(barracks);
+                if (!rally.Active) throw new InvalidOperationException("[MK] 집합 장소 고르기를 시작하지 못했다");
+                ui.Save("final_barracks_rally" + at);
+            }
+            using (var ui = new HudStage(size))
+            {
+                BarracksBattle(ui);
+                ui.Build(TowerKind.Barracks, new Vec2(-3.4f, 1.7f), Tier.Base);
+                ui.Run(4f);
+                ui.Save("final_barracks_base" + at);
+            }
+            foreach ((string name, Tier tier) in new[] { ("guard", Tier.BranchA), ("spear", Tier.BranchB) })
+            {
+                using (var ui = new HudStage(size))
+                {
+                    BarracksBattle(ui);
+                    ui.Build(TowerKind.Barracks, new Vec2(-3.4f, 1.7f), tier);
+                    ui.Run(4f);
+                    ui.Runner.Battle.StartNextWave();
+                    ui.RunUntil(e => e.Type == BattleEventType.EnemyHeld);
+                    ui.Run(1.6f);
+                    ui.Save($"final_barracks_{name}{at}");
+                }
+            }
+            using (var ui = new HudStage(size))
+            {
+                BarracksBattle(ui);
+                ui.Build(TowerKind.Barracks, new Vec2(-3.4f, 1.7f), Tier.Reinforced);
+                ui.Build(TowerKind.Barracks, new Vec2(0.9f, 1.7f), Tier.FinalA);
+                ui.Build(TowerKind.Barracks, new Vec2(2.2f, -1.0f), Tier.FinalB);
+                MapPath path = MeadowVillage.Map.Path;
+                if (ui.Runner.Battle.TryHireHero(HeroKind.Knight, path.PointAt(path.Length * 0.62f)) != HeroResult.Ok) throw new InvalidOperationException("[MK] 영웅을 부르지 못했다");
+                ui.Run(4f);
+                ui.Runner.Battle.StartNextWave();
+                ui.RunUntil(e => e.Type == BattleEventType.EnemyHeld);
+                ui.Run(3.5f);
+                ui.Save("final_barracks_fight" + at);
+            }
+        }
+
+        // 초원 마을 웨이브 그대로에 궁수 탑 하나. 적은 질겨서 병사와 오래 싸운다.
+        static void BarracksBattle(HudStage ui)
+        {
+            BattleConfig slice = MeadowVillage.CreateBattle();
+            var enemies = slice.Enemies.ToDictionary(p => p.Key, p =>
+            {
+                EnemyDef d = p.Value;
+                return new EnemyDef(d.Kind, d.Hp * 3f, d.Speed, d.Reward, d.LeakDamage, d.HeroDamage, d.HeroInterval, d.SoldierDamage, d.SoldierInterval, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
+            });
+            ui.Flow.StartBattle();
+            ui.Runner.Begin(new BattleConfig(slice.Map, slice.Waves, enemies, 3000, 999));
+            ui.Flow.Sync(true);
+            ui.Build(TowerKind.Archer, new Vec2(-0.5f, 1.6f), Tier.Reinforced);
         }
 
         /// <summary>
@@ -636,7 +757,7 @@ namespace MiniKingdom.EditorTools
             var enemies = slice.Enemies.ToDictionary(p => p.Key, p =>
             {
                 EnemyDef d = p.Value;
-                return new EnemyDef(d.Kind, d.Hp * 3f, d.Speed, d.Reward, d.LeakDamage, d.HeroDamage * heroHit, d.HeroInterval, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
+                return new EnemyDef(d.Kind, d.Hp * 3f, d.Speed, d.Reward, d.LeakDamage, d.HeroDamage * heroHit, d.HeroInterval, d.SoldierDamage, d.SoldierInterval, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
             });
             ui.Flow.StartBattle();
             ui.Runner.Begin(new BattleConfig(slice.Map, slice.Waves, enemies, 3000, 999));
@@ -783,7 +904,7 @@ namespace MiniKingdom.EditorTools
             var defs = EnemyCatalog.All.ToDictionary(p => p.Key, p =>
             {
                 EnemyDef d = p.Value;
-                return new EnemyDef(d.Kind, d.Hp * hp, d.Speed * speed, d.Reward, d.LeakDamage, d.HeroDamage, d.HeroInterval, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
+                return new EnemyDef(d.Kind, d.Hp * hp, d.Speed * speed, d.Reward, d.LeakDamage, d.HeroDamage, d.HeroInterval, d.SoldierDamage, d.SoldierInterval, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
             });
             var wave = new WaveDef(groups.Select(g => new SpawnGroup(g.kind, g.count, g.interval, 0f)).ToArray());
             ui.Runner.Begin(new BattleConfig(MeadowVillage.Map, new[] { wave, wave }, defs, 9000, 999));

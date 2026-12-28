@@ -102,7 +102,7 @@ namespace MiniKingdom.EditorTools
             Volume = Volume(sfx),
             // 자주 나는 소리만 조금씩 다르게 낸다.
             PitchSpread = sfx == Sfx.ArrowFire || sfx == Sfx.ArrowHit ? 0.08f
-                : sfx == Sfx.CatapultFire || sfx == Sfx.FireBurn || sfx == Sfx.MagicFire || sfx == Sfx.MagicHit ? 0.05f : 0f,
+                : sfx == Sfx.CatapultFire || sfx == Sfx.FireBurn || sfx == Sfx.MagicFire || sfx == Sfx.MagicHit || sfx == Sfx.SwordClash ? 0.05f : 0f,
         };
 
         // 파일은 낼 수 있는 만큼 크게 만들어 두었다. tools/audio/bake.py가 적어 준 크기에서 아래 목표(dB)까지 낮춘 배율이다.
@@ -139,6 +139,7 @@ namespace MiniKingdom.EditorTools
                 case Sfx.HeroWhirl: return 0.53f;
                 case Sfx.MeteorCall: return 0.49f;
                 case Sfx.MeteorImpact: return 0.73f; // 돌이 떨어지는 소리보다 조금 크게
+                case Sfx.SwordClash: return 0.15f;   // -30, 병사 아홉이 번갈아 쳐서 자주 난다. 화살 명중만큼 작게
                 default: return 1f;                  // Lose: 낮은 음이라 작게 들린다
             }
         }

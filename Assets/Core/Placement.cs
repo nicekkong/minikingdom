@@ -2,7 +2,8 @@ using System.Collections.Generic;
 
 namespace MiniKingdom.Core
 {
-    public enum PlacementResult { Ok, OutOfBounds, OnPath, Blocked, OverlapsTower, MineLimit, InWater }
+    /// <summary>순서는 바꾸지 않고 새 값은 끝에 붙인다. MineLimit과 BarracksLimit은 자리가 아니라 채 수 때문에 거절한 것이다.</summary>
+    public enum PlacementResult { Ok, OutOfBounds, OnPath, Blocked, OverlapsTower, MineLimit, InWater, BarracksLimit }
 
     /// <summary>타워 배치 규칙. 검사 순서는 enum 순서와 같고, 나중에 더한 InWater만 OnPath와 Blocked 사이에서 본다. 딱 맞닿는 것은 허용한다.</summary>
     public static class Placement

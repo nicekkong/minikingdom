@@ -175,7 +175,7 @@ namespace MiniKingdom.Core.Tests
             Assert.AreEqual(BattleState.Won, b.State);
 
             int gold = b.Gold;
-            var stranger = new Enemy(99, new EnemyDef(EnemyKind.Minion, 30f, 1f, 6, 1, TestBattles.HeroDamage, TestBattles.HeroInterval));
+            var stranger = new Enemy(99, new EnemyDef(EnemyKind.Minion, 30f, 1f, 6, 1, TestBattles.HeroDamage, TestBattles.HeroInterval, TestBattles.SoldierDamage, TestBattles.SoldierInterval));
             b.Damage(stranger, 10f);
             Assert.AreEqual(30f, stranger.Hp);
             Assert.IsFalse(b.TryPlace(TowerKind.Archer, Beside5, out Tower t));

@@ -3,8 +3,8 @@ using System.Collections.Generic;
 
 namespace MiniKingdom.Core
 {
-    /// <summary>순서는 저장 형식이 쓰므로 바꾸지 않는다.</summary>
-    public enum TowerKind { Archer, Catapult, Magic, Frost, Mine }
+    /// <summary>순서는 저장 형식이 쓰므로 바꾸지 않고, 새 종류는 끝에 붙인다. Barracks는 '훈련소'다.</summary>
+    public enum TowerKind { Archer, Catapult, Magic, Frost, Mine, Barracks }
 
     /// <summary>공격이 적에게 닿는 방식. None은 공격하지 않는다.</summary>
     public enum AttackStyle { Arrow, Boulder, Bolt, Beam, Pulse, None }
@@ -92,6 +92,8 @@ namespace MiniKingdom.Core
         const float CatapultMinRange = 1.0f;
         /// <summary>한 번에 서 있을 수 있는 금광 수.</summary>
         public const int MaxMines = 3;
+        /// <summary>한 판에 서 있을 수 있는 훈련소 수.</summary>
+        public const int MaxBarracks = 3;
 
         static readonly int[] ArcherCost = { 100, 80, 150, 160, 260, 280 };
         static readonly int[] CatapultCost = { 150, 110, 190, 180, 320, 300 };
@@ -99,6 +101,7 @@ namespace MiniKingdom.Core
 
         static readonly int[] FrostCost = { 110, 90, 170, 160, 280, 260 };
         static readonly int[] MineCost = { 150, 120, 200, 200, 320, 320 };
+        static readonly int[] BarracksCost = { 130, 100, 180, 190, 300, 320 }; // 기본 130은 의뢰인이 정했다. 나머지는 BarracksBalanceTests가 지키는 값이다.
 
         // Tier enum 순서: Base, Reinforced, BranchA, BranchB, FinalA, FinalB
         static readonly TowerStats[] Archer =
@@ -152,9 +155,20 @@ namespace MiniKingdom.Core
             new TowerStats(range: 3.2f, damage: 0f, interval: 0f, income: 60, bounty: 4),
         };
 
-        /// <summary>모든 타워, 카드 순서.</summary>
+        // 훈련소는 스스로 공격하지 않는다. 병사의 능력치는 SoldierCatalog에 따로 있다.
+        static readonly TowerStats[] Barracks =
+        {
+            new TowerStats(range: 0f, damage: 0f, interval: 0f),
+            new TowerStats(range: 0f, damage: 0f, interval: 0f),
+            new TowerStats(range: 0f, damage: 0f, interval: 0f),
+            new TowerStats(range: 0f, damage: 0f, interval: 0f),
+            new TowerStats(range: 0f, damage: 0f, interval: 0f),
+            new TowerStats(range: 0f, damage: 0f, interval: 0f),
+        };
+
+        /// <summary>모든 타워, 카드 순서(TowerKind 순서와 같다).</summary>
         public static readonly IReadOnlyList<TowerKind> Kinds =
-            new[] { TowerKind.Archer, TowerKind.Catapult, TowerKind.Magic, TowerKind.Frost, TowerKind.Mine };
+            new[] { TowerKind.Archer, TowerKind.Catapult, TowerKind.Magic, TowerKind.Frost, TowerKind.Mine, TowerKind.Barracks };
 
         public static TowerStats Stats(TowerKind kind, Tier tier)
         {
@@ -172,6 +186,7 @@ namespace MiniKingdom.Core
                 case TowerKind.Magic: return MagicCost[i];
                 case TowerKind.Frost: return FrostCost[i];
                 case TowerKind.Mine: return MineCost[i];
+                case TowerKind.Barracks: return BarracksCost[i];
                 default: throw new ArgumentOutOfRangeException(nameof(kind));
             }
         }
@@ -220,6 +235,7 @@ namespace MiniKingdom.Core
                 case TowerKind.Magic: return Magic;
                 case TowerKind.Frost: return Frost;
                 case TowerKind.Mine: return Mine;
+                case TowerKind.Barracks: return Barracks;
                 default: throw new ArgumentOutOfRangeException(nameof(kind));
             }
         }

@@ -27,6 +27,13 @@ namespace MiniKingdom.Game
                 case TowerKind.Mine:
                     rows.Add(new Row(Strings.Income, Strings.Stat(stats.Income)));
                     break;
+                case TowerKind.Barracks:
+                    // 훈련소는 스스로 치지 않는다. 병사 한 명의 능력치를 보인다.
+                    SoldierStats soldier = SoldierCatalog.Stats(Tier.Base);
+                    rows.Add(new Row(Strings.SoldierHp, Strings.Stat(soldier.MaxHp)));
+                    rows.Add(new Row(Strings.Damage, Strings.Stat(soldier.Damage)));
+                    rows.Add(new Row(Strings.AttackRate, Strings.PerSecond(1f / soldier.Interval)));
+                    break;
                 case TowerKind.Frost:
                     rows.Add(new Row(Strings.Slow, Strings.Ratio(stats.Slow)));
                     rows.Add(new Row(Strings.Range, Strings.Stat(stats.Range)));

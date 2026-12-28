@@ -316,5 +316,136 @@ namespace MiniKingdom.Core.Tests
             }, "길 위");
             Refuse(s => { foreach (SavedTower t in s.Towers) t.Kind = TowerKind.Mine; }, "금광이 너무 많다");
         }
+
+        // ---- 훈련소 ----
+
+        // 길은 y=0 직선(x 0~10). 훈련소 둘(둘째는 업그레이드)을 짓고 첫 웨이브를 막은 뒤,
+        // 둘째의 집합 장소를 옮겨(병사가 걷는 중) 병사 하나를 쓰러뜨리고 하나는 다치게 한다.
+        static Battle AfterWaveWithBarracks()
+        {
+            Battle battle = TestBattles.Make(TwoWaves, 20, 5f, 1000);
+            Assert.IsTrue(battle.TryPlace(TowerKind.Archer, new Vec2(1, 2), out _));
+            Place(battle, TowerKind.Barracks, 3f, -2f);
+            Place(battle, TowerKind.Barracks, 6f, 2f, Tier.Reinforced, Tier.BranchA);
+            battle.StartNextWave();
+            RunToIntermission(battle, 1);
+
+            int id = battle.Towers[2].Id;
+            Assert.That(battle.TrySetRally(id, new Vec2(7.5f, 0.4f)), Is.EqualTo(RallyResult.Ok));
+            Soldier fallen = battle.SoldiersOf(id)[1];
+            fallen.State = SoldierState.Dead;
+            fallen.Hp = 0f;
+            fallen.RespawnLeft = 4.25f;
+            battle.SoldiersOf(id)[2].Hp = 123.456f;
+            Assert.That(battle.SoldiersOf(id)[0].State, Is.EqualTo(SoldierState.Walking));
+            return battle;
+        }
+
+        static Battle ResumeBarracks(BattleSave save) => ResumeTest(save, 5f);
+
+        [Test]
+        public void Save_round_trips_barracks_with_dead_soldier()
+        {
+            Battle battle = AfterWaveWithBarracks();
+            BattleSave save = battle.Snapshot("test");
+            string text = save.Write();
+            Assert.That(text, Does.Contain("\nbarracks 1 "));
+            Assert.That(text, Does.Contain("\nbarracks 2 7.5 0\nsoldier 0 "));
+            Assert.That(text, Does.Contain("\nsoldier 1 0 2 4.25\n"));
+
+            Battle resumed = ResumeBarracks(save);
+            Assert.That(resumed, Is.Not.Null);
+            var events = new System.Collections.Generic.List<BattleEvent>();
+            resumed.DrainEvents(events);
+            Assert.That(events, Is.Empty, "되살린 병사는 새로 나온 것이 아니다");
+            Assert.That(resumed.Soldiers.Count, Is.EqualTo(6));
+            Assert.That(resumed.Soldiers.Select(s => s.Id), Is.Unique);
+
+            for (int t = 1; t <= 2; t++)
+            {
+                int wasId = battle.Towers[t].Id, nowId = resumed.Towers[t].Id;
+                Assert.That(resumed.RallyOf(nowId).X, Is.EqualTo(battle.RallyOf(wasId).X));
+                Assert.That(resumed.RallyOf(nowId).Y, Is.EqualTo(battle.RallyOf(wasId).Y));
+                for (int slot = 0; slot < SoldierCatalog.Count; slot++)
+                {
+                    Soldier was = battle.SoldiersOf(wasId)[slot], now = resumed.SoldiersOf(nowId)[slot];
+                    Assert.That(now.Slot, Is.EqualTo(was.Slot));
+                    Assert.That(now.Tier, Is.EqualTo(was.Tier));
+                    Assert.That(now.Hp, Is.EqualTo(was.Hp));
+                    Assert.That(now.RespawnLeft, Is.EqualTo(was.RespawnLeft));
+                    Assert.That(now.Destination, Is.EqualTo(was.Destination));
+                    Assert.That(now.PathDistance, Is.EqualTo(now.Destination));
+                    Assert.That(now.Position.X, Is.EqualTo(now.Destination).Within(1e-4f));
+                    Assert.That(now.Position.Y, Is.EqualTo(0f));
+                    // 걷던 병사는 집합 장소 자리에 서 있다.
+                    Assert.That(now.State, Is.EqualTo(was.State == SoldierState.Dead ? SoldierState.Dead : SoldierState.Standing));
+                }
+            }
+
+            // 쓰러진 병사는 남은 시간이 지나면 탑에서 다시 나온다.
+            Soldier dead = resumed.SoldiersOf(resumed.Towers[2].Id)[1];
+            TestBattles.Run(resumed, 4.35f);
+            Assert.That(dead.State, Is.Not.EqualTo(SoldierState.Dead));
+        }
+
+        [Test]
+        public void Old_save_without_barracks_still_loads()
+        {
+            const string old = "mk-save 1\nmap test\nwave 1\ngold 300\nlives 20\nkills 3\ntowers 1\ntower 0 0 1 2 0 70\n" +
+                "hero 0 5 5 100 0 0\nend\n";
+            Assert.IsTrue(BattleSave.TryRead(old, out BattleSave save));
+            Assert.That(save.Barracks, Is.Empty);
+            Assert.That(save.Write(), Is.EqualTo(old), "훈련소가 없으면 줄을 쓰지 않는다");
+
+            Battle resumed = Battle.Resume(TestBattles.Config(TwoWaves, 20, 5f, 1000), save);
+            Assert.That(resumed, Is.Not.Null);
+            Assert.That(resumed.Towers.Count, Is.EqualTo(1));
+            Assert.That(resumed.Soldiers, Is.Empty);
+        }
+
+        [Test]
+        public void Barracks_values_over_the_limit_are_clamped()
+        {
+            BattleSave save = AfterWaveWithBarracks().Snapshot("test");
+            save.Barracks[1].Soldiers[0].Hp = 1e6f;
+            save.Barracks[1].Soldiers[1].RespawnLeft = 1e3f;
+
+            Battle resumed = ResumeBarracks(save);
+            Assert.That(resumed, Is.Not.Null);
+            var soldiers = resumed.SoldiersOf(resumed.Towers[2].Id);
+            SoldierStats s = SoldierCatalog.Stats(Tier.BranchA);
+            Assert.That(soldiers[0].Hp, Is.EqualTo(s.MaxHp));
+            Assert.That(soldiers[1].RespawnLeft, Is.EqualTo(s.RespawnSeconds));
+        }
+
+        [Test]
+        public void Barracks_line_for_missing_tower_is_refused()
+        {
+            BattleSave good = AfterWaveWithBarracks().Snapshot("test");
+            void Refuse(System.Action<BattleSave> spoil, string why)
+            {
+                BattleSave save = Reread(good);
+                spoil(save);
+                Assert.That(ResumeBarracks(save), Is.Null, why);
+            }
+            Assert.That(ResumeBarracks(good), Is.Not.Null);
+            Refuse(s => s.Barracks[0].TowerIndex = 99, "없는 탑");
+            Refuse(s => s.Barracks[0].TowerIndex = 0, "훈련소가 아닌 탑");
+            Refuse(s => s.Barracks[1].TowerIndex = s.Barracks[0].TowerIndex, "같은 훈련소가 두 번");
+            Refuse(s => s.Barracks[0].Rally = new Vec2(5f, 3f), "길 밖의 집합 장소");
+            Refuse(s => s.Barracks[0].Soldiers.RemoveAt(2), "병사가 모자란다");
+            Refuse(s => s.Barracks[0].Soldiers[1].Slot = 0, "같은 자리");
+            Refuse(s => s.Barracks[0].Soldiers[1].Slot = 3, "없는 자리");
+            Refuse(s => s.Barracks[0].Soldiers[0].Hp = 0f, "체력 없이 살아 있다");
+            Refuse(s => s.Barracks[0].Soldiers[0].RespawnLeft = 1f, "살아 있는데 부활을 기다린다");
+            Refuse(s => s.Barracks[1].Soldiers[1].Hp = 1f, "체력이 있는데 쓰러져 있다");
+            Refuse(s => s.Barracks[1].Soldiers[1].RespawnLeft = 0f, "남은 시간 없이 쓰러져 있다");
+
+            string text = good.Write();
+            Refused(text.Replace("\nbarracks 1 ", "\nbarracks -1 "));
+            Refused(text.Replace("\nbarracks 1 ", "\nbarracks 1 NaN "));
+            Refused(text.Replace("\nsoldier 1 0 2 ", "\nsoldier 1 0 9 "));
+            Refused(text.Replace("\nsoldier 1 0 2 ", "\nsoldier 1 NaN 2 "));
+        }
     }
 }

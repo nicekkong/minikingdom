@@ -6,6 +6,7 @@ namespace MiniKingdom.Game
 {
     /// <summary>
     /// 전투에서 일어난 일을 보고 먼지, 파편, 번개 줄, 숫자, 흔들림, 소리, 진동으로 바꾼다. 영웅의 함성 고리, 도끼 회오리, 유성 낙하도 여기서 그린다.
+    /// 훈련소 병사는 아홉 명이 한꺼번에 싸울 수 있어 효과를 작게 아낀다(칠 때 불꽃 하나와 칼 소리, 쓰러질 때와 나올 때 먼지 조금).
     /// 규칙은 하나도 바꾸지 않는다.
     /// 전투 효과는 배속을 따르고, 멈추면 함께 멈춘다.
     /// </summary>
@@ -90,10 +91,12 @@ namespace MiniKingdom.Game
         static readonly Color32 MeteorMark = new Color32(255, 90, 40, 200), BlastRing = new Color32(255, 170, 70, 235);
         static readonly Color32[] Blast = { new Color32(255, 120, 30, 255), new Color32(255, 210, 90, 255), new Color32(255, 70, 30, 255) };
         static readonly Color32[] Stars = { new Color32(255, 240, 120, 255) };
+        static readonly Color32 Clash = new Color32(255, 236, 190, 255); // 칼끼리 부딪힌 흰 불꽃. 탑의 명중(짙은 주황)과 구별된다
 
         readonly List<Cue> _cues = new List<Cue>(32);
         readonly Zap[] _zapList = new Zap[MaxZaps];
         readonly AttackStyle[] _shotStyles = new AttackStyle[ShotMemory];
+        readonly Color32[] _soldierColors = new Color32[2]; // 쓰러진 병사의 주색. 알림마다 새로 잡지 않는다
         ParticleSystem[] _systems;
         Battle _battle;
         bool _connected;
@@ -347,6 +350,16 @@ namespace MiniKingdom.Game
                 case BattleEventType.MeteorImpact:
                     MeteorLanded(at, e.Amount);
                     break;
+                case BattleEventType.SoldierAttacked:
+                    SoldierStruck(_views.TryGetEnemy(e.Id, out EnemyView foe) ? foe.transform.position : at);
+                    break;
+                case BattleEventType.SoldierDied:
+                    SoldierFell(e.Id, at);
+                    break;
+                case BattleEventType.SoldierSpawned:
+                    // 탑 문 앞(화면 쪽)에 먼지가 조금 인다.
+                    DustRing(at + Vector3.back * 0.35f, 6, 0.2f, 0.8f, Earth);
+                    break;
                 case BattleEventType.Won:
                     _sound.Play(Sfx.Win);
                     break;
@@ -482,6 +495,27 @@ namespace MiniKingdom.Game
                 Emit(_dust, centre + outward * (reach * 0.6f) + Vector3.up * 0.15f, along * 3.2f, Random(0.3f, 0.45f), 0.3f, Wind[1]);
                 Emit(_sparks, centre + outward * (reach * 0.8f) + Vector3.up * 0.55f, along * 3.6f, 0.22f, 0.25f, WhirlRing);
             }
+        }
+
+        // ---- 훈련소 병사 ----
+
+        // 칼이 맞은 적의 가슴에서 흰 불꽃이 한 번 튀고 칼 부딪는 소리가 난다. 잦은 일이라 입자는 셋뿐이다.
+        void SoldierStruck(Vector3 enemy)
+        {
+            Vector3 at = InFront(enemy + Vector3.up * ChestHeight, 0.8f);
+            Emit(_sparks, at, Vector3.zero, 0.9f, 0.1f, Clash);
+            Burst(_sparks, at, 3, 2.4f, 1.0f, 0.3f, 0.18f, Sparks);
+            _sound.Play(Sfx.SwordClash, at);
+        }
+
+        void SoldierFell(int soldierId, Vector3 at)
+        {
+            DustRing(at, 8, 0.2f, 1.0f, Soil);
+            if (!_views.TryGetSoldier(soldierId, out SoldierView view)) return;
+            Color32 main = view.MainColor;
+            _soldierColors[0] = main;
+            _soldierColors[1] = Color32.Lerp(main, new Color32(255, 255, 255, 255), 0.5f);
+            Burst(_sparks, InFront(at + Vector3.up * 0.4f, 0.8f), 5, 0.9f, 1.2f, 0.28f, 0.4f, _soldierColors);
         }
 
         // 쏜 타워에서 방금 나온 투사체를 찾아 공격 방식을 기억한다. 맞을 때의 효과가 이것을 따른다.

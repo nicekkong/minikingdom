@@ -23,10 +23,13 @@ namespace MiniKingdom.Core
         /// <summary>막혀 있을 때 HeroInterval초마다 영웅에게 주는 피해.</summary>
         public readonly float HeroDamage;
         public readonly float HeroInterval;
+        /// <summary>훈련소 병사에게 붙잡혀 있을 때 SoldierInterval초마다 그 병사에게 주는 피해. 영웅 값과 따로 둔다.</summary>
+        public readonly float SoldierDamage;
+        public readonly float SoldierInterval;
 
-        /// <summary>영웅을 치는 피해와 간격은 기본값이 없다. 모든 적이 제 값을 적어야 한다.</summary>
+        /// <summary>영웅과 병사를 치는 피해와 간격은 기본값이 없다. 모든 적이 제 값을 적어야 한다.</summary>
         public EnemyDef(EnemyKind kind, float hp, float speed, int reward, int leakDamage,
-            float heroDamage, float heroInterval,
+            float heroDamage, float heroInterval, float soldierDamage, float soldierInterval,
             float armor = 0f, float controlResist = 0f,
             float reviveEvery = 0f, float reviveRange = 0f, int reviveCount = 0, int summonCount = 0)
         {
@@ -43,6 +46,8 @@ namespace MiniKingdom.Core
             SummonCount = summonCount;
             HeroDamage = heroDamage;
             HeroInterval = heroInterval;
+            SoldierDamage = soldierDamage;
+            SoldierInterval = soldierInterval;
         }
     }
 
@@ -67,6 +72,8 @@ namespace MiniKingdom.Core
         public bool Revived { get; internal set; }
         /// <summary>영웅에게 막혀 멈춰 있다.</summary>
         public bool Blocked { get; internal set; }
+        /// <summary>붙잡고 있는 훈련소 병사의 Id. 붙잡히지 않았으면 0. 영웅의 막기(Blocked)와는 따로이며 둘이 함께 서지 않는다.</summary>
+        public int SoldierHolder { get; internal set; }
         /// <summary>기사의 도발로 멈춰서 기사를 공격하는 남은 시간.</summary>
         public float TauntLeft { get; internal set; }
 
@@ -78,6 +85,7 @@ namespace MiniKingdom.Core
         internal float BurnAccum; // 아직 EnemyHit로 알리지 않은 불 피해
         internal float BurnClock; // 마지막 알림 뒤 불에 탄 시간
         internal float HeroCooldown; // 막힌 뒤 다음에 영웅을 칠 때까지 남은 시간
+        internal float SoldierCooldown; // 붙잡힌 뒤 다음에 병사를 칠 때까지 남은 시간
 
         internal Enemy(int id, EnemyDef def)
         {

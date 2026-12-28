@@ -330,5 +330,152 @@ namespace MiniKingdom.Core.Tests
                 Up(0, R), Up(1, R), Up(0, Branch(firstFinal)), Up(1, Branch(secondFinal)), Up(0, firstFinal), Up(1, secondFinal),
             };
         }
+
+        // ---- 훈련소 ----
+
+        /// <summary>훈련소 하나와 그 병사들의 집합 장소.</summary>
+        public readonly struct BarracksPost
+        {
+            public readonly Vec2 Spot;
+            public readonly Vec2 Rally;
+
+            public BarracksPost(Vec2 spot, Vec2 rally)
+            {
+                Spot = spot;
+                Rally = rally;
+            }
+        }
+
+        /// <summary>
+        /// 길 시작부터 every마다 고른 길목마다 훈련소 count채의 자리. k번째 훈련소의 집합 장소는 길목에서 길을 따라
+        /// (k - (count-1)/2) * gap만큼 떨어진 점이고(gap이 0이면 모두 같은 점), 자리는 그 점에서 가장 가까운 놓을 수 있는 곳이다
+        /// (0.1 간격 격자, 이미 고른 자리와 겹치지 않게). 집합 범위 안에 자리가 없는 길목은 뺀다.
+        /// </summary>
+        public static List<BarracksPost[]> BarracksPosts(MapInfo info, float every, int count, float gap)
+        {
+            BattleConfig config = info.Create();
+            MapPath path = config.Map.Path;
+            var battle = new Battle(config);
+            var all = new List<BarracksPost[]>();
+            for (float d = every / 2f; d < path.Length - 0.5f; d += every)
+            {
+                var posts = new List<BarracksPost>();
+                for (int k = 0; k < count; k++)
+                {
+                    float along = d + (k - (count - 1) / 2f) * gap;
+                    if (along < 0f || along > path.Length) break;
+                    Vec2 rally = path.PointAt(along);
+                    Vec2? spot = NearestFreeSpot(battle, rally, posts);
+                    if (spot == null) break;
+                    posts.Add(new BarracksPost(spot.Value, rally));
+                }
+                if (posts.Count == count) all.Add(posts.ToArray());
+            }
+            return all;
+        }
+
+        static Vec2? NearestFreeSpot(Battle battle, Vec2 rally, List<BarracksPost> taken)
+        {
+            const float Step = 0.1f;
+            float reach = SoldierCatalog.RallyRange - 0.05f;
+            Vec2? best = null;
+            float bestDistance = float.MaxValue;
+            for (float x = -reach; x <= reach; x += Step)
+            for (float y = -reach; y <= reach; y += Step)
+            {
+                var p = new Vec2((float)System.Math.Round(rally.X + x, 1), (float)System.Math.Round(rally.Y + y, 1));
+                float distance = Vec2.Distance(p, rally);
+                if (distance > reach || distance >= bestDistance) continue;
+                if (battle.CheckPlacement(TowerKind.Barracks, p) != PlacementResult.Ok) continue;
+                bool overlaps = false;
+                foreach (BarracksPost t in taken)
+                    if (Vec2.Distance(t.Spot, p) < 2f * TowerCatalog.Radius) overlaps = true;
+                if (overlaps) continue;
+                best = p;
+                bestDistance = distance;
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// 훈련소만 짓는 지시. 짓자마자 집합 장소를 정한다. upgradeFirst면 한 채를 final까지 올린 뒤 다음 채를 짓고,
+        /// 아니면 모두 지은 뒤 단계마다 모두 올린다. 그 뒤로는 아무것도 하지 않는다(훈련소는 3채까지다).
+        /// </summary>
+        public static BotOrder[] BarracksOnly(BarracksPost[] posts, Tier final, bool upgradeFirst)
+        {
+            Tier branch = final == FA ? A : B;
+            var orders = new List<BotOrder>();
+            void Build(int i)
+            {
+                orders.Add(BotOrder.Place(TowerKind.Barracks, posts[i].Spot.X, posts[i].Spot.Y));
+                orders.Add(BotOrder.Rally(i, posts[i].Rally));
+            }
+            if (upgradeFirst)
+            {
+                for (int i = 0; i < posts.Length; i++)
+                {
+                    Build(i);
+                    orders.Add(Up(i, R));
+                    orders.Add(Up(i, branch));
+                    orders.Add(Up(i, final));
+                }
+                return orders.ToArray();
+            }
+            for (int i = 0; i < posts.Length; i++) Build(i);
+            foreach (Tier tier in new[] { R, branch, final })
+                for (int i = 0; i < posts.Length; i++) orders.Add(Up(i, tier));
+            return orders.ToArray();
+        }
+
+        /// <summary>기준 배치에서 nth번째(0부터)로 놓는 kind 타워를 with로 바꾼다. 자리와 순서, 업그레이드는 그대로다.</summary>
+        public static BotOrder[] Replaced(BotOrder[] reference, TowerKind kind, int nth, TowerKind with)
+        {
+            var orders = (BotOrder[])reference.Clone();
+            int seen = 0;
+            for (int i = 0; i < orders.Length; i++)
+            {
+                BotOrder o = orders[i];
+                if (o.What != BotOrder.Action.Place || o.Kind != kind || seen++ != nth) continue;
+                orders[i] = BotOrder.Place(with, o.Position.X, o.Position.Y);
+                return orders;
+            }
+            throw new System.ArgumentException($"{kind} {nth}번째가 없다");
+        }
+
+        /// <summary>orders에서 towerIndex번째로 놓는 타워를 지은 바로 뒤에 집합 장소 지시를 끼운다.</summary>
+        public static BotOrder[] WithRally(BotOrder[] orders, int towerIndex, Vec2 rally)
+        {
+            var all = new List<BotOrder>();
+            int placed = 0;
+            foreach (BotOrder o in orders)
+            {
+                all.Add(o);
+                if (o.What == BotOrder.Action.Place && placed++ == towerIndex) all.Add(BotOrder.Rally(towerIndex, rally));
+            }
+            return all.ToArray();
+        }
+
+        /// <summary>
+        /// 공격하는 네 타워와 훈련소 가운데 훈련소가 하나라도 든 두 기 조합 36가지(끝 단계 A, B). 이름은 AllTwoTowers와 같은 방식이다.
+        /// 훈련소의 집합 장소는 지을 때 정해지는 가장 가까운 길 위다.
+        /// </summary>
+        public static IEnumerable<(string Name, BotOrder[] Orders)> AllTwoTowersWithBarracks((Vec2 First, Vec2 Second) spots)
+        {
+            var kinds = new[] { TowerKind.Archer, TowerKind.Catapult, TowerKind.Magic, TowerKind.Frost, TowerKind.Barracks };
+            var finals = new[] { FA, FB };
+            foreach (TowerKind a in kinds)
+            foreach (Tier af in finals)
+            foreach (TowerKind b in kinds)
+            foreach (Tier bf in finals)
+                if (a == TowerKind.Barracks || b == TowerKind.Barracks)
+                    yield return ($"{a}{af}+{b}{bf}", TwoTowers(a, af, spots.First, b, bf, spots.Second));
+        }
+
+        // 기준 배치에서 첫 궁수를 훈련소로 바꾼 것. 훈련소로 이기는 길이 있음을 보인다(BarracksBalanceTests).
+        // 초원은 집합 장소를 가운뎃길 왼쪽 굽이(-0.8, 0)로 옮긴다. 지을 때의 가까운 길에 두면 병사가 아무것도 하지 않아도 이겨서
+        // 훈련소가 판을 가르지 않는다.
+        public static readonly BotOrder[] MeadowWithBarracks =
+            WithRally(Replaced(Meadow, TowerKind.Archer, 0, TowerKind.Barracks), 0, new Vec2(-0.8f, 0.0f));
+        public static readonly BotOrder[] RiverWithBarracks = Replaced(River, TowerKind.Archer, 0, TowerKind.Barracks);
     }
 }

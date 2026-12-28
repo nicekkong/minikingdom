@@ -6,7 +6,7 @@ namespace MiniKingdom.Core.Tests
     /// <summary>봇이 순서대로 하려는 일 하나.</summary>
     public class BotOrder
     {
-        internal enum Action { Place, Upgrade, KeepCountdown, Hire }
+        internal enum Action { Place, Upgrade, KeepCountdown, Hire, Rally }
 
         internal readonly Action What;
         internal readonly TowerKind Kind;
@@ -39,6 +39,10 @@ namespace MiniKingdom.Core.Tests
         /// <summary>금화가 모이면 (x, y)의 길 위에 영웅을 부른다.</summary>
         public static BotOrder Hire(HeroKind kind, float x, float y) =>
             new BotOrder(Action.Hire, position: new Vec2(x, y), hero: kind);
+
+        /// <summary>towerIndex번째로 놓은 훈련소(0부터)의 집합 장소를 point로 옮긴다. 금화는 들지 않는다.</summary>
+        public static BotOrder Rally(int towerIndex, Vec2 point) =>
+            new BotOrder(Action.Rally, position: point, towerIndex: towerIndex);
     }
 
     public class BattleResult
@@ -136,6 +140,13 @@ namespace MiniKingdom.Core.Tests
                     HeroResult hired = battle.TryHireHero(order.Hero, order.Position);
                     if (hired != HeroResult.Ok) Assert.Fail($"{index}번 지시: 영웅을 부를 수 없다: {hired}");
                     break;
+
+                case BotOrder.Action.Rally:
+                    Assert.Less(order.TowerIndex, placed.Count, $"{index}번 지시: 아직 놓지 않은 훈련소다.");
+                    RallyResult rally = battle.TrySetRally(placed[order.TowerIndex].Id, order.Position);
+                    if (rally != RallyResult.Ok)
+                        Assert.Fail($"{index}번 지시: ({order.Position.X}, {order.Position.Y})를 집합 장소로 정할 수 없다: {rally}");
+                    return true;
 
                 default:
                     callEarly = false;

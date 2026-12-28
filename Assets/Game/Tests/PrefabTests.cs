@@ -202,5 +202,80 @@ namespace MiniKingdom.Game.Tests
                 Object.DestroyImmediate(enemy);
             }
         }
+
+        // ---- 훈련소와 병사 ----
+
+        static IEnumerable<Tier> Tiers => Enum.GetValues(typeof(Tier)).Cast<Tier>();
+
+        // 훈련소의 여섯 단계 프리팹은 다른 타워와 같은 규칙(받침 크기, 높이, 단계마다 다른 모습)을 지킨다.
+        [Test]
+        public void Barracks_prefabs_exist_for_every_tier()
+        {
+            var shapes = new HashSet<int>();
+            foreach (Tier tier in Tiers)
+            {
+                GameObject prefab = Load((TowerKind.Barracks, tier));
+                var view = prefab.GetComponent<TowerView>();
+                Assert.That((view.Kind, view.Tier), Is.EqualTo((TowerKind.Barracks, tier)));
+                MeshFilter body = prefab.transform.Find("Body").GetComponent<MeshFilter>();
+                Vector3[] low = body.sharedMesh.vertices.Where(v => v.y < 0.5f).ToArray();
+                float width = low.Max(v => v.x) - low.Min(v => v.x), depth = low.Max(v => v.z) - low.Min(v => v.z);
+                Assert.That(Mathf.Max(width, depth), Is.InRange(1f, 2f * TowerCatalog.Radius + 0.1f), tier + ": 받침 크기");
+                Assert.That(low.Min(v => v.y), Is.EqualTo(0f).Within(0.02f), tier + ": 땅에 닿아야 한다");
+                float top = prefab.GetComponentsInChildren<MeshFilter>().SelectMany(f => f.sharedMesh.vertices.Select(f.transform.TransformPoint)).Max(v => v.y);
+                Assert.That(top, Is.LessThan(2.05f), tier + ": 뒤의 길을 가리지 않는다");
+                shapes.Add(prefab.GetComponentsInChildren<MeshFilter>().Sum(f => f.sharedMesh.vertexCount));
+                foreach (Renderer renderer in prefab.GetComponentsInChildren<Renderer>(true))
+                    Assert.That(renderer.sharedMaterials.All(m => m != null && m.shader.name.StartsWith("Universal Render Pipeline/")), Is.True, $"{tier}/{renderer.name}");
+            }
+            Assert.That(shapes.Count, Is.EqualTo(6), "단계마다 모습이 다르다");
+        }
+
+        // 병사는 기사 모델을 작게 줄이고 단계마다 색표(주색)나 무장(메시)을 바꾼다. 영웅의 금빛 고리는 없다.
+        // 두 갈래는 실루엣이 달라야 한다(방패병은 큰 방패로 넓고, 창병은 긴 창으로 높다).
+        // 방패병 갈래(방패병, 왕실 근위대)는 칼 없이 방패로 친다. 키는 v0.4 첫 모습(0.76~0.82)보다 15%쯤 작다.
+        [Test]
+        public void Soldier_prefabs_differ_by_branch()
+        {
+            float hero = Load("Hero_Knight").GetComponent<HeroView>().Height;
+            var soldiers = Tiers.Select(tier => (tier, view: Load("Soldier_" + tier).GetComponent<SoldierView>())).ToArray();
+            foreach ((Tier tier, SoldierView view) in soldiers)
+            {
+                Assert.That(view != null && view.Tier == tier, Is.True, tier.ToString());
+                Assert.That(view.Height, Is.LessThan(hero * 0.8f), tier + ": 영웅보다 분명히 작다");
+                Assert.That(view.Height, Is.GreaterThan(0.6f), tier + ": 휴대폰 1배 화면에서 보인다");
+                Assert.That(view.Height, Is.LessThanOrEqualTo(0.70f), tier + ": 첫 모습보다 작다");
+                Assert.That(view.transform.Find("Halo"), Is.Null, tier + ": 금빛 고리가 없다");
+                var skin = view.GetComponentsInChildren<Renderer>(true).Single() as SkinnedMeshRenderer;
+                Assert.That(skin != null && skin.bones.All(b => b != null), Is.True, tier + ": 피부 메시 하나");
+                Assert.That(skin.sharedMesh.vertexCount, Is.LessThan(3000), tier + ": 아홉 명이 있어도 가볍다");
+                Assert.That(view.GetComponentInChildren<Animator>().cullingMode, Is.Not.EqualTo(AnimatorCullingMode.AlwaysAnimate));
+                var controller = (UnityEditor.Animations.AnimatorController)view.GetComponentInChildren<Animator>().runtimeAnimatorController;
+                Assert.That(controller.layers[0].stateMachine.states.Select(s => s.state.name), Is.EquivalentTo(new[] { "Idle", "Move", "Attack", "Death" }), tier.ToString());
+                Assert.That(controller.layers[0].stateMachine.states.All(s => s.state.motion != null), Is.True, tier.ToString());
+                bool shieldOnly = tier == Tier.BranchA || tier == Tier.FinalA;
+                Motion attack = controller.layers[0].stateMachine.states.Single(s => s.state.name == "Attack").state.motion;
+                Assert.That(attack.name, Is.EqualTo(shieldOnly ? "Block_Attack" : "1H_Melee_Attack_Chop"), tier + (shieldOnly ? ": 방패로 친다" : ": 무기로 친다"));
+            }
+            for (int i = 0; i < soldiers.Length; i++)
+            for (int j = i + 1; j < soldiers.Length; j++)
+            {
+                SkinnedMeshRenderer a = soldiers[i].view.GetComponentInChildren<SkinnedMeshRenderer>(true), b = soldiers[j].view.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                bool colour = a.sharedMaterial.GetTexture("_BaseMap") != b.sharedMaterial.GetTexture("_BaseMap");
+                bool arms = a.sharedMesh.vertexCount != b.sharedMesh.vertexCount;
+                Assert.That(colour || arms, Is.True, $"{soldiers[i].tier}, {soldiers[j].tier}: 주색이나 무장이 달라야 한다");
+            }
+            Vector3 Silhouette(Tier tier)
+            {
+                var skin = soldiers[(int)tier].view.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                return Vector3.Scale(skin.sharedMesh.bounds.size, skin.transform.lossyScale);
+            }
+            foreach ((Tier shield, Tier spear) in new[] { (Tier.BranchA, Tier.BranchB), (Tier.FinalA, Tier.FinalB) })
+            {
+                Vector3 heavy = Silhouette(shield), pike = Silhouette(spear), basic = Silhouette(Tier.Base);
+                Assert.That(Mathf.Max(heavy.x, heavy.z), Is.GreaterThan(Mathf.Max(basic.x, basic.z) + 0.04f), shield + ": 큰 방패로 넓다");
+                Assert.That(Mathf.Max(pike.x, pike.y, pike.z), Is.GreaterThan(Mathf.Max(heavy.x, heavy.y, heavy.z) + 0.1f), spear + ": 긴 창");
+            }
+        }
     }
 }

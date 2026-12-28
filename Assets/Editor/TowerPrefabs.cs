@@ -10,11 +10,11 @@ using Ring = MiniKingdom.EditorTools.BoardGeometry.Ring;
 
 namespace MiniKingdom.EditorTools
 {
-    /// <summary>타워 다섯 종류 × 여섯 단계의 모습. 움직이지 않는 부분은 메시 하나로 합치고, 도는 부분만 따로 둔다.</summary>
+    /// <summary>타워 다섯 종류 × 여섯 단계의 모습(훈련소는 <see cref="BarracksPrefabs"/>). 움직이지 않는 부분은 메시 하나로 합치고, 도는 부분만 따로 둔다.</summary>
     static class TowerPrefabs
     {
         const string Folder = PrefabBuilder.Dir + "/Towers";
-        const float DeckHeight = 1.40f;   // building_tower_base의 윗바닥
+        internal const float DeckHeight = 1.40f;   // building_tower_base의 윗바닥
         const float ArcherModelHeight = 2.25f;
         const int ArcherTriangles = 1500;
 
@@ -499,7 +499,7 @@ namespace MiniKingdom.EditorTools
         // ---- 부품 ----
 
         /// <summary>모든 타워의 받침. 배치 반지름과 같은 크기이고, 최종 단계는 금테 두른 두 단이다. 윗면 높이를 돌려준다.</summary>
-        static float Plinth(Transform parent, bool final)
+        internal static float Plinth(Transform parent, bool final)
         {
             float r = TowerCatalog.Radius;
             var buffer = new BoardGeometry.MeshBuffer();
@@ -529,12 +529,12 @@ namespace MiniKingdom.EditorTools
             }
         }
 
-        static void Flag(GameObject parts, string color, float height, float reach, float angle, float size) =>
+        internal static void Flag(GameObject parts, string color, float height, float reach, float angle, float size) =>
             Part(parts, "flag_" + color, Around(reach, angle, height), 90f, Vector3.one * size);
 
-        static Vector3 Around(float radius, float angle, float height) => Quaternion.Euler(0f, angle, 0f) * new Vector3(0f, 0f, radius) + Vector3.up * height;
+        internal static Vector3 Around(float radius, float angle, float height) => Quaternion.Euler(0f, angle, 0f) * new Vector3(0f, 0f, radius) + Vector3.up * height;
 
-        static GameObject Part(GameObject parts, string model, Vector3 at, float yaw, Vector3 scale)
+        internal static GameObject Part(GameObject parts, string model, Vector3 at, float yaw, Vector3 scale)
         {
             GameObject go = PrefabBuilder.Spawn(model, parts.transform);
             go.transform.localPosition = at;
@@ -543,7 +543,7 @@ namespace MiniKingdom.EditorTools
             return go;
         }
 
-        static Transform Child(Transform parent, string name, Vector3 at)
+        internal static Transform Child(Transform parent, string name, Vector3 at)
         {
             Transform child = new GameObject(name).transform;
             child.SetParent(parent, false);

@@ -25,8 +25,14 @@ namespace MiniKingdom.Game
 
         int Cost => TowerCatalog.Cost(_kind, Tier.Base);
         bool Affordable => _runner.Battle.Gold >= Cost;
-        /// <summary>금광은 서 있는 수가 한도에 닿으면 더 지을 수 없다. 팔면 다시 된다.</summary>
-        bool Available => _kind != TowerKind.Mine || _runner.Battle.MinesLeft > 0;
+        bool Available => !AtLimit(_runner.Battle, _kind);
+
+        /// <summary>금광과 훈련소는 서 있는 수가 한도에 닿으면 더 지을 수 없다. 팔면 다시 된다.</summary>
+        public static bool AtLimit(Battle battle, TowerKind kind) =>
+            (kind == TowerKind.Mine && battle.MinesLeft <= 0) || (kind == TowerKind.Barracks && battle.BarracksLeft <= 0);
+
+        /// <summary>한도가 있는 종류를 더 지을 수 없을 때의 까닭.</summary>
+        public static PlacementResult LimitOf(TowerKind kind) => kind == TowerKind.Barracks ? PlacementResult.BarracksLimit : PlacementResult.MineLimit;
 
         void Awake() => _price.text = Strings.Number(Cost);
 
@@ -46,7 +52,7 @@ namespace MiniKingdom.Game
             _bubble.Close();
             _heroes.Dismiss();
             if (_placement.Active) return; // 둘째 손가락
-            if (!Available) _hud.DenyMineLimit();
+            if (!Available) _hud.DenyLimit(_kind);
             else if (!Affordable) _hud.DenyGold();
             else _placement.BeginDrag(_kind, pointer);
         }
@@ -61,7 +67,7 @@ namespace MiniKingdom.Game
             _heroes.Dismiss(); // 영웅 카드나 조준은 닫는다
             // 지을 수 없을 때도 무엇인지는 보여 준다.
             _bubble.Toggle(_kind, (RectTransform)transform);
-            if (!Available) _hud.DenyMineLimit();
+            if (!Available) _hud.DenyLimit(_kind);
             else if (!Affordable) _hud.DenyGold();
         }
     }

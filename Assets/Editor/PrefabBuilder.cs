@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 
 namespace MiniKingdom.EditorTools
 {
-    /// <summary>적, 투사체, 효과 프리팹을 KayKit 모델로 만든다. 타워는 <see cref="TowerPrefabs"/>, 영웅은 <see cref="HeroPrefabs"/>가 맡는다.</summary>
+    /// <summary>적, 투사체, 효과 프리팹을 KayKit 모델로 만든다. 타워는 <see cref="TowerPrefabs"/>, 영웅은 <see cref="HeroPrefabs"/>, 훈련소와 병사는 <see cref="BarracksPrefabs"/>가 맡는다.</summary>
     public static class PrefabBuilder
     {
         public const string Dir = "Assets/Prefabs";
@@ -68,6 +68,7 @@ namespace MiniKingdom.EditorTools
             BuildBoneBurst();
             TowerPrefabs.Build();
             HeroPrefabs.Build();
+            BarracksPrefabs.Build();
             AssetDatabase.SaveAssets();
             Debug.Log("[MK] PrefabBuilder.Build 완료");
         }
@@ -448,6 +449,7 @@ namespace MiniKingdom.EditorTools
                 else if (value is bool flag) property.boolValue = flag;
                 else if (value is float number) property.floatValue = number;
                 else if (value is Color color) property.colorValue = color;
+                else if (value is Vector2 vector) property.vector2Value = vector;
                 else if (value is Enum choice) property.enumValueIndex = Convert.ToInt32(choice);
                 else throw new ArgumentException($"[MK] {field}: 다룰 수 없는 값이다.");
             }

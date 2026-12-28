@@ -213,8 +213,11 @@ namespace MiniKingdom.Core
                     p = new Projectile(_nextProjectileId++, t.Id, t.Kind, t.Tier, t.Position, PositionOf(target)) { Target = target };
                     break;
                 case AttackStyle.Boulder:
-                    // 돌이 떨어질 때까지 적이 걸을 곳을 겨눈다.
-                    Vec2 aim = _config.Map.Path.PointAt(target.Distance + WalkDistance(target, TowerCatalog.BoulderFlightTime));
+                    // 돌이 떨어질 때까지 적이 걸을 곳을 겨눈다. 병사에게 붙잡히거나 영웅에게 막히거나 도발된 적은
+                    // 걷지 않으므로(MoveEnemies) 선 곳을 겨눈다.
+                    bool held = target.SoldierHolder != 0 || target.Blocked || target.TauntLeft > 0f;
+                    float lead = held ? 0f : WalkDistance(target, TowerCatalog.BoulderFlightTime);
+                    Vec2 aim = _config.Map.Path.PointAt(target.Distance + lead);
                     p = new Projectile(_nextProjectileId++, t.Id, t.Kind, t.Tier, t.Position, aim);
                     break;
                 default:

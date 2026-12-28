@@ -79,6 +79,18 @@ namespace MiniKingdom.Game
         public const string Income = "웨이브 금화";
         public const string Bounty = "현상금";
         public const string ReleaseToCancel = "놓으면 취소돼요";
+        public const string SoldierHp = "병사 체력";
+        public const string HoldCount = "막는 수";
+        public const string ArmorPierce = "방패 뚫기";
+
+        // ---- 훈련소 집합 장소 ----
+
+        /// <summary>타워 메뉴의 집합 장소 버튼. 위 작은 줄과 아래 큰 줄.</summary>
+        public const string RallyLabel = "병사";
+        public const string Rally = "집합 장소";
+        /// <summary>집합 장소를 고르는 동안 버튼에 바뀌어 나오는 글. 같은 버튼을 다시 누르면 그만둔다.</summary>
+        public const string TapPathInRing = "원 안의 길을 눌러요";
+        public const string StopRally = "그만두기";
 
         public const string GoodAgainstLabel = "좋은 상대";
         public const string DragToPlace = "끌어서 판 위에 놓으세요";
@@ -105,6 +117,7 @@ namespace MiniKingdom.Game
         static readonly string[] MagicNames = { "마법 탑", "강화 마법 탑", "연쇄 번개", "파멸 광선", "천둥 폭풍", "별빛 파멸" };
         static readonly string[] FrostNames = { "서리 탑", "강화 서리 탑", "빙결 탑", "한파 탑", "만년설 탑", "혹한 탑" };
         static readonly string[] MineNames = { "금광", "강화 금광", "깊은 갱도", "현상금 금광", "황금 광맥", "현상금 길드" };
+        static readonly string[] BarracksNames = { "훈련소", "훈련소 강화", "방패병", "창병", "왕실 근위대", "장창 부대" };
 
         static readonly string[] ArcherLines =
         {
@@ -132,16 +145,21 @@ namespace MiniKingdom.Game
             "웨이브마다 금화를 캔다", "금화를 더 캔다", "금화를 훨씬 많이 캔다",
             "근처 적이 금화를 더 준다", "금화가 쏟아진다", "현상금이 두 배가 된다",
         };
+        static readonly string[] BarracksLines =
+        {
+            "병사 셋이 길을 막는다", "사슬 갑옷으로 더 버틴다", "방패로 둘을 막고 친다",
+            "긴 창으로 방패를 뚫는다", "금빛 방패로 가장 질기다", "가장 길고 세게 찌른다",
+        };
 
-        // TowerKind 순서: Archer, Catapult, Magic, Frost, Mine
+        // TowerKind 순서: Archer, Catapult, Magic, Frost, Mine, Barracks
         static readonly string[] Roles =
         {
             "적을 하나씩 빠르게 쏘아요", "돌을 던져 여럿을 한꺼번에 쳐요", "번개로 방패를 꿰뚫어요",
-            "주위의 적을 모두 느리게 해요", "공격 대신 웨이브마다 금화를 캐요",
+            "주위의 적을 모두 느리게 해요", "공격 대신 웨이브마다 금화를 캐요", "병사 셋이 길을 막고 싸워요",
         };
         static readonly string[] GoodTargets =
         {
-            "빠른 도적", "몰려오는 병사", "방패병", "해골 왕과 빠른 적", "공격하지 않아요. 일찍 지을수록 이득",
+            "빠른 도적", "몰려오는 병사", "해골 방패병", "해골 왕과 빠른 적", "공격하지 않아요. 일찍 지을수록 이득", "달려오는 적을 붙잡아요",
         };
 
         /// <summary>카드를 눌렀을 때 말풍선에 나오는, 하는 일 한 문장.</summary>
@@ -149,11 +167,11 @@ namespace MiniKingdom.Game
 
         public static string GoodAgainst(TowerKind kind) => GoodTargets[(int)kind];
 
-        public static string TowerName(TowerKind kind, Tier tier) => Pick(kind, ArcherNames, CatapultNames, MagicNames, FrostNames, MineNames)[(int)tier];
+        public static string TowerName(TowerKind kind, Tier tier) => Pick(kind, ArcherNames, CatapultNames, MagicNames, FrostNames, MineNames, BarracksNames)[(int)tier];
 
-        public static string TowerLine(TowerKind kind, Tier tier) => Pick(kind, ArcherLines, CatapultLines, MagicLines, FrostLines, MineLines)[(int)tier];
+        public static string TowerLine(TowerKind kind, Tier tier) => Pick(kind, ArcherLines, CatapultLines, MagicLines, FrostLines, MineLines, BarracksLines)[(int)tier];
 
-        static string[] Pick(TowerKind kind, string[] archer, string[] catapult, string[] magic, string[] frost, string[] mine)
+        static string[] Pick(TowerKind kind, string[] archer, string[] catapult, string[] magic, string[] frost, string[] mine, string[] barracks)
         {
             switch (kind)
             {
@@ -161,6 +179,7 @@ namespace MiniKingdom.Game
                 case TowerKind.Catapult: return catapult;
                 case TowerKind.Magic: return magic;
                 case TowerKind.Frost: return frost;
+                case TowerKind.Barracks: return barracks;
                 default: return mine;
             }
         }
@@ -224,6 +243,7 @@ namespace MiniKingdom.Game
                 case PlacementResult.Blocked: return "자리가 막혔어요";
                 case PlacementResult.InWater: return "물 위예요";
                 case PlacementResult.MineLimit: return "금광은 3개까지예요";
+                case PlacementResult.BarracksLimit: return "훈련소는 3개까지예요";
                 default: return "타워와 겹쳐요";
             }
         }

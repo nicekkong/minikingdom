@@ -9,6 +9,7 @@ namespace MiniKingdom.Game
     /// <summary>
     /// 강과 다리에서 20웨이브(해골 왕)만큼의 적과 타워 25개, 영웅 하나가 끝없이 싸우는 전투. 규칙은 게임과 같고, 빠진 적만 바로 채운다.
     /// 영웅은 쿨타임이 찰 때마다 특수 공격을 쓴다. 쓰러지면 그 효과를 잴 수 없으므로 적은 영웅에게 피해를 주지 못한다.
+    /// 훈련소 3채의 병사 9명은 길목에서 싸우며, 같은 까닭으로 적은 병사에게도 피해를 주지 못한다.
     /// </summary>
     public class StressBattle
     {
@@ -32,15 +33,16 @@ namespace MiniKingdom.Game
             (EnemyKind.King, 1, 0.6f, 4f),
         };
 
-        // 다섯 종류 25기. 길 가까운 자리부터 차례로 세우므로 광선과 서리를 앞에 둔다.
+        // 여섯 종류 25기. 길 가까운 자리부터 차례로 세우므로 광선과 서리를 앞에 둔다. 훈련소는 지으면 병사가 가장 가까운 길에 서므로
+        // 서로 다른 길목 세 곳의 자리(5, 11, 21번째)에 둔다. 한곳에 몰면 영웅의 유성이 떨어질 때 적이 흩어져 있는 일이 생긴다.
         static readonly (TowerKind kind, Tier tier)[] Plans =
         {
             (TowerKind.Magic, Tier.FinalB), (TowerKind.Frost, Tier.FinalA), (TowerKind.Magic, Tier.BranchB), (TowerKind.Frost, Tier.FinalB),
-            (TowerKind.Magic, Tier.FinalB), (TowerKind.Frost, Tier.BranchA), (TowerKind.Magic, Tier.BranchB), (TowerKind.Frost, Tier.BranchB),
-            (TowerKind.Magic, Tier.FinalA), (TowerKind.Magic, Tier.BranchA), (TowerKind.Magic, Tier.FinalA), (TowerKind.Magic, Tier.Reinforced),
-            (TowerKind.Archer, Tier.FinalA), (TowerKind.Catapult, Tier.FinalA), (TowerKind.Archer, Tier.FinalB), (TowerKind.Catapult, Tier.FinalB),
-            (TowerKind.Archer, Tier.BranchA), (TowerKind.Catapult, Tier.BranchA), (TowerKind.Archer, Tier.BranchB), (TowerKind.Catapult, Tier.BranchB),
-            (TowerKind.Archer, Tier.Reinforced), (TowerKind.Catapult, Tier.Reinforced),
+            (TowerKind.Magic, Tier.FinalB), (TowerKind.Barracks, Tier.FinalA), (TowerKind.Frost, Tier.BranchA), (TowerKind.Magic, Tier.BranchB),
+            (TowerKind.Frost, Tier.BranchB), (TowerKind.Magic, Tier.FinalA), (TowerKind.Magic, Tier.BranchA), (TowerKind.Barracks, Tier.FinalB),
+            (TowerKind.Magic, Tier.FinalA), (TowerKind.Archer, Tier.FinalA), (TowerKind.Catapult, Tier.FinalA), (TowerKind.Archer, Tier.FinalB),
+            (TowerKind.Catapult, Tier.FinalB), (TowerKind.Archer, Tier.BranchA), (TowerKind.Catapult, Tier.BranchA), (TowerKind.Archer, Tier.BranchB),
+            (TowerKind.Catapult, Tier.BranchB), (TowerKind.Barracks, Tier.BranchA),
             (TowerKind.Mine, Tier.FinalA), (TowerKind.Mine, Tier.FinalB), (TowerKind.Mine, Tier.BranchB),
         };
 
@@ -74,7 +76,7 @@ namespace MiniKingdom.Game
             var tough = Crowd.ToDictionary(c => c.kind, c =>
             {
                 EnemyDef e = river.Enemies[c.kind];
-                return new EnemyDef(c.kind, e.Hp * c.toughness, c.speed, e.Reward, e.LeakDamage, 0f, e.HeroInterval, e.Armor, e.ControlResist,
+                return new EnemyDef(c.kind, e.Hp * c.toughness, c.speed, e.Reward, e.LeakDamage, 0f, e.HeroInterval, 0f, e.SoldierInterval, e.Armor, e.ControlResist,
                     e.ReviveEvery, e.ReviveRange, e.ReviveCount, e.SummonCount);
             });
             int gold = Plans.Sum(p => Path(p.tier).Sum(t => TowerCatalog.Cost(p.kind, t))) + HeroCatalog.Cost(StressHero);

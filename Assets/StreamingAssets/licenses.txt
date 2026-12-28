@@ -101,7 +101,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 출처를 적을 의무는 없지만 고마운 마음으로 적습니다.
 http://creativecommons.org/publicdomain/zero/1.0/
 
-Kay Lousberg (kaylousberg.com) - 건물, 광산, 다리, 물가, 자연, 해골, 궁수, 영웅(기사, 바바리안, 마법사) 모델
+Kay Lousberg (kaylousberg.com) - 건물, 광산, 다리, 물가, 자연, 해골, 궁수, 영웅(기사, 바바리안, 마법사), 훈련소 병사(기사, 칼, 방패) 모델
 Kenney (kenney.nl) - 화면 판과 테두리 그림, 효과음
 RandomMind - 음악
 rubberduck - 효과음(마법, 서리, 금화, 해골 왕 소리 포함)
