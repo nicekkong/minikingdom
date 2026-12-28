@@ -187,6 +187,42 @@ namespace MiniKingdom.Core.Tests
             Assert.IsTrue(b.Enemies.Any(e => e.SoldierHolder == 0 && e.Distance > 6f), "다 차면 나머지는 지나간다");
         }
 
+#if NET5_0_OR_GREATER
+        // 컴퓨터의 Core 시험에서만 잰다. Unity(Mono)에서는 할당량을 믿을 만하게 읽을 수 없다.
+        // 9: 아홉 명이 하나씩 붙잡는다. 4: 둘째 훈련소의 두 명이 돕는다(동료가 붙잡은 적을 찾는 길).
+        [TestCase(9)]
+        [TestCase(4)]
+        public void Tick_with_fighting_soldiers_allocates_nothing(int enemies)
+        {
+            var b = Wave(soldierDamage: 0.01f, groups: Minions(enemies, 0.3f));
+            foreach (float x in new[] { 3f, 5.5f, 8f }) Build(b, new Vec2(x, 2));
+            var ev = new List<BattleEvent>(1024);
+            RunUntil(b, ev, () => HeldBySoldiers(b).Count() == enemies);
+            Run(b, 3f, ev); // 걷기를 마치고 목록 크기가 자리 잡게 한다.
+
+            int attacks = 0, hurts = 0;
+            long allocated = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                ev.Clear();
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                b.Tick(Dt);
+                b.DrainEvents(ev);
+                allocated += GC.GetAllocatedBytesForCurrentThread() - before;
+                foreach (BattleEvent e in ev)
+                {
+                    if (e.Type == BattleEventType.SoldierAttacked) attacks++;
+                    if (e.Type == BattleEventType.SoldierHurt) hurts++;
+                }
+            }
+
+            Assert.Greater(attacks, 0, "병사가 싸우는 중이어야 한다");
+            Assert.Greater(hurts, 0, "적도 병사를 치는 중이어야 한다");
+            Assert.AreEqual(enemies, HeldBySoldiers(b).Count());
+            Assert.AreEqual(0L, allocated);
+        }
+#endif
+
         [Test]
         public void Idle_soldiers_help_against_held_enemy()
         {

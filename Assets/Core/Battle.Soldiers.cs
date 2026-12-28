@@ -246,11 +246,12 @@ namespace MiniKingdom.Core
         // 쓰러지거나 통과해 목록에서 빠진 적은 붙잡기 자리를 비운다.
         void ForgetGoneEnemies(Soldier s)
         {
-            s.HoldingList.RemoveAll(id =>
+            // 병사마다 틱마다 돌아서 람다와 RemoveAll을 쓰지 않는다(할당 없음).
+            for (int i = s.HoldingList.Count - 1; i >= 0; i--)
             {
-                Enemy e = FindEnemy(id);
-                return e == null || !e.Alive;
-            });
+                Enemy e = FindEnemy(s.HoldingList[i]);
+                if (e == null || !e.Alive) s.HoldingList.RemoveAt(i);
+            }
         }
 
         // 병사 바로 앞 HoldRange 안에 든 적을 자리가 남는 만큼 붙잡는다. 영웅이 막았거나 다른 병사가 붙잡은 적은 건너뛴다.
@@ -301,9 +302,10 @@ namespace MiniKingdom.Core
 
         Enemy FirstHeld(Soldier s)
         {
-            foreach (int id in s.Holding)
+            // IReadOnlyList를 foreach로 돌면 열거자가 할당되므로 번호로 돈다.
+            for (int i = 0; i < s.HoldingList.Count; i++)
             {
-                Enemy e = FindEnemy(id);
+                Enemy e = FindEnemy(s.HoldingList[i]);
                 if (e != null && e.Alive) return e;
             }
             return null;

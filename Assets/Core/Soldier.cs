@@ -2,6 +2,7 @@ using System.Collections.Generic;
 
 namespace MiniKingdom.Core
 {
+    // append only — values are saved as numbers (저장 파일이 숫자로 쓴다. 새 값은 끝에만 붙인다).
     public enum SoldierState { Walking, Standing, Dead }
 
     /// <summary>집합 장소 명령(CheckRally, TrySetRally)의 결과. Ok가 아니면 아무것도 바뀌지 않는다.</summary>
