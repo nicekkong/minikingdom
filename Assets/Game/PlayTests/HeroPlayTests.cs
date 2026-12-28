@@ -31,7 +31,7 @@ namespace MiniKingdom.Game.PlayTests
             _sound = Object.FindAnyObjectByType<SoundDirector>();
             var defs = new Dictionary<EnemyKind, EnemyDef>
             {
-                { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, 100000f, 1.1f, 4, 1, heroDamage: heroDamage, heroInterval: 0.5f) },
+                { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, 100000f, 1.1f, 4, 1, heroDamage: heroDamage, heroInterval: 0.5f, soldierDamage: heroDamage, soldierInterval: 0.5f) },
             };
             var waves = new[] { new WaveDef(new SpawnGroup(EnemyKind.Minion, minions, 0.6f, 0f)), new WaveDef(new SpawnGroup(EnemyKind.Minion, 1, 1f, 0f)) };
             _runner.Begin(new BattleConfig(MeadowVillage.Map, waves, defs, 5000, 999));
@@ -131,7 +131,7 @@ namespace MiniKingdom.Game.PlayTests
             yield return null;
             yield return null;
             Assert.That(hero.Pose, Is.EqualTo(HeroPose.Walk));
-            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, 1f, 1.1f, 4, 1, heroDamage: 1f, heroInterval: 0.5f) } };
+            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, 1f, 1.1f, 4, 1, heroDamage: 1f, heroInterval: 0.5f, soldierDamage: 1f, soldierInterval: 0.5f) } };
             var waves = new[] { new WaveDef(new SpawnGroup(EnemyKind.Minion, 1, 1f, 0f)), new WaveDef(new SpawnGroup(EnemyKind.Minion, 1, 1f, 0f)) };
             var config = new BattleConfig(MeadowVillage.Map, waves, defs, 5000, 20);
             var saved = new Battle(config);
@@ -257,7 +257,7 @@ namespace MiniKingdom.Game.PlayTests
             yield return Wait(AfterFade);
             var defs = new Dictionary<EnemyKind, EnemyDef>
             {
-                { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, 100000f, 1.1f, 4, 1, heroDamage: heroDamage, heroInterval: 0.5f) },
+                { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, 100000f, 1.1f, 4, 1, heroDamage: heroDamage, heroInterval: 0.5f, soldierDamage: heroDamage, soldierInterval: 0.5f) },
             };
             var waves = new[] { new WaveDef(new SpawnGroup(EnemyKind.Minion, minions, 0.6f, 0f)), new WaveDef(new SpawnGroup(EnemyKind.Minion, 1, 1f, 0f)) };
             _runner.Begin(new BattleConfig(MeadowVillage.Map, waves, defs, gold, 999));
@@ -688,7 +688,7 @@ namespace MiniKingdom.Game.PlayTests
         {
             var defs = new Dictionary<EnemyKind, EnemyDef>
             {
-                { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, 60f, 1.1f, 4, 1, heroDamage: 30f, heroInterval: 0.5f) },
+                { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, 60f, 1.1f, 4, 1, heroDamage: 30f, heroInterval: 0.5f, soldierDamage: 30f, soldierInterval: 0.5f) },
             };
             var waves = new[] { new WaveDef(new SpawnGroup(EnemyKind.Minion, 2, 0.6f, 0f)), new WaveDef(new SpawnGroup(EnemyKind.Minion, 1, 1f, 0f)) };
             var battle = new Battle(new BattleConfig(MeadowVillage.Map, waves, defs, 5000, 20));

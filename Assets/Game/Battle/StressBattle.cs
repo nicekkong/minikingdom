@@ -74,7 +74,7 @@ namespace MiniKingdom.Game
             var tough = Crowd.ToDictionary(c => c.kind, c =>
             {
                 EnemyDef e = river.Enemies[c.kind];
-                return new EnemyDef(c.kind, e.Hp * c.toughness, c.speed, e.Reward, e.LeakDamage, 0f, e.HeroInterval, e.Armor, e.ControlResist,
+                return new EnemyDef(c.kind, e.Hp * c.toughness, c.speed, e.Reward, e.LeakDamage, 0f, e.HeroInterval, 0f, e.SoldierInterval, e.Armor, e.ControlResist,
                     e.ReviveEvery, e.ReviveRange, e.ReviveCount, e.SummonCount);
             });
             int gold = Plans.Sum(p => Path(p.tier).Sum(t => TowerCatalog.Cost(p.kind, t))) + HeroCatalog.Cost(StressHero);

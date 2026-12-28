@@ -98,11 +98,13 @@ namespace MiniKingdom.Core
             {
                 var pos = new Vec2(saved.X, saved.Y);
                 if (battle.CheckPlacement(saved.Kind, pos) != PlacementResult.Ok) return null;
-                battle._towers.Add(new Tower(battle._nextTowerId++, saved.Kind, pos, saved.Invested)
+                var tower = new Tower(battle._nextTowerId++, saved.Kind, pos, saved.Invested)
                 {
                     Tier = saved.Tier,
                     Priority = saved.Priority,
-                });
+                };
+                battle._towers.Add(tower);
+                if (tower.Kind == TowerKind.Barracks) battle.AddSoldiers(tower); // 병사 상태 저장은 아직 없다: 새로 내보낸다.
             }
             if (!battle.ResumeHero(save.Hero)) return null;
             return battle;
@@ -127,7 +129,12 @@ namespace MiniKingdom.Core
         public void Tick(float dt)
         {
             if (State == BattleState.Won || State == BattleState.Lost) return;
-            if (State == BattleState.Preparing) UpdateHero(dt); // 첫 웨이브 전에도 부른 영웅은 걷는다.
+            if (State == BattleState.Preparing)
+            {
+                // 첫 웨이브 전에도 부른 영웅과 병사는 걷는다.
+                UpdateHero(dt);
+                UpdateSoldiers(dt);
+            }
             if (State == BattleState.Intermission) CountDownIntermission(dt);
             if (State == BattleState.Fighting)
             {
@@ -135,6 +142,7 @@ namespace MiniKingdom.Core
                 MoveEnemies(dt);
                 SpawnDueEnemies();
                 UpdateHero(dt);
+                UpdateSoldiers(dt);
                 UpdateTowers(dt);
                 UpdateProjectiles(dt);
                 UpdateFires(dt);
@@ -145,8 +153,9 @@ namespace MiniKingdom.Core
             }
             else if (State == BattleState.Intermission)
             {
-                // 타워 쿨다운과 남은 돌, 불, 영웅(걷기, 회복, 부활)은 웨이브 사이에도 계속 간다.
+                // 타워 쿨다운과 남은 돌, 불, 영웅과 병사(걷기, 회복, 부활)는 웨이브 사이에도 계속 간다.
                 UpdateHero(dt);
+                UpdateSoldiers(dt);
                 UpdateTowers(dt);
                 UpdateProjectiles(dt);
                 UpdateFires(dt);
@@ -160,11 +169,12 @@ namespace MiniKingdom.Core
             return Placement.Check(_config.Map, pos, TowerCatalog.Radius, circles);
         }
 
-        /// <summary>그 종류의 타워를 놓을 수 있는지. 자리가 되어도 금광이 이미 다 서 있으면 MineLimit.</summary>
+        /// <summary>그 종류의 타워를 놓을 수 있는지. 자리가 되어도 금광이 이미 다 서 있으면 MineLimit, 훈련소가 다 서 있으면 BarracksLimit.</summary>
         public PlacementResult CheckPlacement(TowerKind kind, Vec2 pos)
         {
             PlacementResult result = CheckPlacement(pos);
             if (result == PlacementResult.Ok && kind == TowerKind.Mine && MinesLeft <= 0) return PlacementResult.MineLimit;
+            if (result == PlacementResult.Ok && kind == TowerKind.Barracks && BarracksLeft <= 0) return PlacementResult.BarracksLimit;
             return result;
         }
 
@@ -181,6 +191,7 @@ namespace MiniKingdom.Core
             tower = new Tower(_nextTowerId++, kind, pos, cost);
             _towers.Add(tower);
             Raise(BattleEventType.TowerPlaced, tower.Id, pos, cost);
+            if (kind == TowerKind.Barracks) AddSoldiers(tower);
             return true;
         }
 
@@ -203,6 +214,7 @@ namespace MiniKingdom.Core
             t.Tier = to;
             t.Cooldown = Math.Min(t.Cooldown, t.Stats.Interval);
             t.BurstLeft = 0;
+            if (t.Kind == TowerKind.Barracks) RefitSoldiers(t);
             Raise(BattleEventType.TowerUpgraded, t.Id, t.Position, (int)to);
             return true;
         }
@@ -218,6 +230,7 @@ namespace MiniKingdom.Core
             refund = RefundFor(t);
             Gold += refund;
             _towers.Remove(t);
+            if (t.Kind == TowerKind.Barracks) RemoveSoldiers(t);
             Raise(BattleEventType.TowerSold, t.Id, t.Position, refund);
             return true;
         }
@@ -276,6 +289,7 @@ namespace MiniKingdom.Core
             FlushBurn(e);
             e.Alive = false;
             if (e.Blocked) Unblock(e);
+            if (e.SoldierHolder != 0) ReleaseHeld(e);
             RememberFallen(e);
             Gold += e.Reward;
             Raise(BattleEventType.EnemyDied, e.Id, PositionOf(e), e.Reward);
@@ -324,8 +338,8 @@ namespace MiniKingdom.Core
                 Enemy e = _enemies[i];
                 if (!e.Alive) continue;
 
-                // 막히거나 도발된 적은 걷지 않지만 상태 시간은 간다.
-                if (!e.Blocked && e.TauntLeft <= 0f) e.Distance += WalkDistance(e, dt);
+                // 영웅에게 막히거나, 병사에게 붙잡히거나, 도발된 적은 걷지 않지만 상태 시간은 간다.
+                if (!e.Blocked && e.SoldierHolder == 0 && e.TauntLeft <= 0f) e.Distance += WalkDistance(e, dt);
                 CountDownStatus(e, dt);
                 if (e.Distance >= length) Leak(e);
             }

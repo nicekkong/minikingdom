@@ -171,7 +171,7 @@ namespace MiniKingdom.Core
             for (int i = 0; i < _enemies.Count && h.Blocking.Count < s.BlockCount; i++)
             {
                 Enemy e = _enemies[i];
-                if (!e.Alive || e.Blocked) continue;
+                if (!e.Alive || e.Blocked || e.SoldierHolder != 0) continue; // 병사가 붙잡은 적은 막지 않는다.
                 if (e.Distance > h.PathDistance + RangeEpsilon || e.Distance < h.PathDistance - s.BlockRange - RangeEpsilon) continue;
                 e.Blocked = true;
                 e.HeroCooldown = e.Def.HeroInterval;

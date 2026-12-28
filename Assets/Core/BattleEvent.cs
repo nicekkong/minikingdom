@@ -36,7 +36,19 @@ namespace MiniKingdom.Core
         /// <summary>영웅이 특수 공격을 씀. Id=(int)HeroKind, Position=중심(유성은 떨어질 곳), Amount=반경.</summary>
         HeroSpecial,
         /// <summary>유성이 땅에 떨어짐. Id=0, Position=떨어진 곳, Amount=반경.</summary>
-        MeteorImpact
+        MeteorImpact,
+        /// <summary>훈련소 병사가 탑에서 나옴(지을 때와 부활할 때). Id=병사, Position=탑, Amount=체력.</summary>
+        SoldierSpawned,
+        /// <summary>병사의 공격(칠 때마다 한 번). Id=맞은 적, Position=적 위치, Amount=갑옷을 빼기 전 피해.</summary>
+        SoldierAttacked,
+        /// <summary>붙잡힌 적이 병사를 침. Id=친 적, Position=병사, Amount=피해.</summary>
+        SoldierHurt,
+        /// <summary>병사가 쓰러짐. Id=병사, Position=병사, Amount=부활까지 남은 시간.</summary>
+        SoldierDied,
+        /// <summary>훈련소의 집합 장소가 바뀜. Id=탑, Position=새 집합 장소(길 위), Amount=0.</summary>
+        RallyMoved,
+        /// <summary>적이 병사에게 붙잡혀 멈춤. Id=적, Position=적 위치, Amount=병사 Id.</summary>
+        EnemyHeld
     }
 
     /// <summary>화면과 소리가 읽어 가는 전투 사건. Amount의 뜻은 종류마다 다르다(피해량, 보상, 누수 피해 등).</summary>

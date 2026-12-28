@@ -31,7 +31,7 @@ namespace MiniKingdom.Game.Tests
 
         void Begin(int minions, float interval, float hp = 1000f, int gold = 5000, int lives = 20)
         {
-            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, hp, 1.1f, 4, 1, heroDamage: MinionHeroDamage, heroInterval: MinionHeroInterval) } };
+            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, hp, 1.1f, 4, 1, heroDamage: MinionHeroDamage, heroInterval: MinionHeroInterval, soldierDamage: MinionHeroDamage, soldierInterval: MinionHeroInterval) } };
             var waves = new[] { new WaveDef(new SpawnGroup(EnemyKind.Minion, minions, interval, 0f)), new WaveDef(new SpawnGroup(EnemyKind.Minion, 1, 1f, 0f)) };
             _runner.Begin(new BattleConfig(MeadowVillage.Map, waves, defs, gold, lives));
         }
@@ -270,7 +270,7 @@ namespace MiniKingdom.Game.Tests
         // 두 번째 웨이브 없이 끝나는 전투로 바꾼다.
         void SkipSecondWave()
         {
-            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, 1e6f, 1.1f, 4, 1, heroDamage: MinionHeroDamage, heroInterval: MinionHeroInterval) } };
+            var defs = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.Minion, new EnemyDef(EnemyKind.Minion, 1e6f, 1.1f, 4, 1, heroDamage: MinionHeroDamage, heroInterval: MinionHeroInterval, soldierDamage: MinionHeroDamage, soldierInterval: MinionHeroInterval) } };
             _runner.Begin(new BattleConfig(MeadowVillage.Map, new[] { new WaveDef(new SpawnGroup(EnemyKind.Minion, 1, 1f, 0f)) }, defs, 5000, 20));
         }
 
@@ -430,7 +430,7 @@ namespace MiniKingdom.Game.Tests
             foreach (EnemyKind kind in groups.Select(g => g.kind).Append(EnemyKind.Minion))
             {
                 EnemyDef d = EnemyCatalog.All[kind];
-                defs[kind] = new EnemyDef(kind, hp, d.Speed, d.Reward, d.LeakDamage, d.HeroDamage, d.HeroInterval, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
+                defs[kind] = new EnemyDef(kind, hp, d.Speed, d.Reward, d.LeakDamage, d.HeroDamage, d.HeroInterval, d.SoldierDamage, d.SoldierInterval, d.Armor, d.ControlResist, d.ReviveEvery, d.ReviveRange, d.ReviveCount, d.SummonCount);
             }
             var wave = new WaveDef(groups.Select(g => new SpawnGroup(g.kind, g.count, 0.4f, 0f)).ToArray());
             _runner.Begin(new BattleConfig(MeadowVillage.Map, new[] { wave, wave }, defs, 50000, 999));

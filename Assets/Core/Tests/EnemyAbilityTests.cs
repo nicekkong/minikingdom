@@ -256,7 +256,7 @@ namespace MiniKingdom.Core.Tests
             var map = new MapDef("loop", new MapPath(points), 0.5f, new Vec2(-6, -6), new Vec2(6, 6), new List<Circle>());
             EnemyDef real = Def(EnemyKind.King);
             var king = new EnemyDef(EnemyKind.King, 1e9f, real.Speed, real.Reward, real.LeakDamage,
-                real.HeroDamage, real.HeroInterval, real.Armor, real.ControlResist, summonCount: real.SummonCount);
+                real.HeroDamage, real.HeroInterval, real.SoldierDamage, real.SoldierInterval, real.Armor, real.ControlResist, summonCount: real.SummonCount);
             var enemies = new Dictionary<EnemyKind, EnemyDef> { { EnemyKind.King, king } };
             var b = new Battle(new BattleConfig(map, new[] { new WaveDef(Group(EnemyKind.King, 1)) }, enemies, 100000, 20));
 
