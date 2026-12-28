@@ -737,6 +737,61 @@ namespace MiniKingdom.Core.Tests
             Assert.LessOrEqual(Vec2.Distance(held, impact.Position), 0.01f, "돌이 그 적에게 떨어진다");
         }
 
+        [Test]
+        public void Catapult_hits_hero_blocked_enemy()
+        {
+            // 빠른 도적(속도 2)이 영웅에게 막혀 서 있으면 돌은 그 자리를 겨눈다.
+            var b = ToughRogue();
+            Stand(b, Side.Hero, 5f);
+            RunUntil(b, new List<BattleEvent>(), () => Held(b, Side.Hero).Count == 1);
+            AssertBoulderHitsStandingRogue(b);
+        }
+
+        [Test]
+        public void Catapult_hits_taunted_enemy()
+        {
+            // 기사의 함성에 멈춘 적은 막히지 않았어도 걷지 않는다. 돌은 그 자리를 겨눈다.
+            var b = ToughRogue();
+            Assert.AreEqual(HeroResult.Ok, b.TryHireHero(HeroKind.Knight, Rally5));
+            // 영웅보다 앞선 적은 막지 않으므로, 영웅을 지나친 곳에서 함성을 지르면 도발만 걸린다.
+            RunUntil(b, new List<BattleEvent>(), () =>
+            {
+                Enemy e = b.Enemies.FirstOrDefault();
+                if (e != null && !e.Blocked && e.Distance > 5.2f) return true;
+                if (e != null && e.Blocked) Assert.AreEqual(HeroResult.Ok, b.TryMoveHero(new Vec2(3, 0)));
+                return false;
+            });
+            Assert.AreEqual(HeroResult.Ok, b.TrySpecial(b.Hero.Position));
+            Enemy rogue = b.Enemies[0];
+            Assert.IsFalse(rogue.Blocked);
+            Assert.Greater(rogue.TauntLeft, TowerCatalog.BoulderFlightTime);
+            AssertBoulderHitsStandingRogue(b);
+        }
+
+        // 기사가 쳐도 쓰러지지 않는 빠른 도적 하나(돌이 떨어지기 전에 판이 끝나지 않게).
+        static Battle ToughRogue()
+        {
+            var b = Make(new[] { new WaveDef(new SpawnGroup(EnemyKind.Rogue, 1, 0f, 0f)) }, startGold: 5000, rogueHp: 1e6f);
+            b.StartNextWave();
+            return b;
+        }
+
+        // 지금 서 있는 도적 옆에 투석기를 놓고, 첫 돌이 그 자리를 겨눠 맞히는지 본다.
+        static void AssertBoulderHitsStandingRogue(Battle b)
+        {
+            Enemy rogue = b.Enemies[0];
+            var stood = new Vec2(rogue.Distance, 0);
+
+            Assert.IsTrue(b.TryPlace(TowerKind.Catapult, new Vec2(rogue.Distance, -2.5f), out _));
+            var ev = new List<BattleEvent>();
+            RunUntil(b, ev, () => b.Projectiles.Count > 0, 1f);
+            Assert.AreEqual(0f, Vec2.Distance(stood, b.Projectiles[0].To), 0.01f, "서 있는 적의 자리를 겨눈다");
+            RunUntil(b, ev, () => Count(ev, BattleEventType.ProjectileImpact) > 0, 2f);
+            BattleEvent impact = ev.First(x => x.Type == BattleEventType.ProjectileImpact);
+            Assert.LessOrEqual(Vec2.Distance(stood, impact.Position), 0.01f, "돌이 그 적에게 떨어진다");
+            Assert.IsTrue(ev.Any(x => x.Type == BattleEventType.EnemyHit && x.Id == rogue.Id && x.Amount >= 18f), "돌에 맞는다");
+        }
+
         // ---- 창병 ----
 
         [Test]
