@@ -101,7 +101,7 @@ namespace MiniKingdom.Core
 
         static readonly int[] FrostCost = { 110, 90, 170, 160, 280, 260 };
         static readonly int[] MineCost = { 150, 120, 200, 200, 320, 320 };
-        static readonly int[] BarracksCost = { 130, 100, 170, 180, 280, 300 }; // 기본 130은 의뢰인이 정했다. 나머지는 임시값(Task 3에서 맞춤).
+        static readonly int[] BarracksCost = { 130, 100, 180, 190, 300, 320 }; // 기본 130은 의뢰인이 정했다. 나머지는 BarracksBalanceTests가 지키는 값이다.
 
         // Tier enum 순서: Base, Reinforced, BranchA, BranchB, FinalA, FinalB
         static readonly TowerStats[] Archer =

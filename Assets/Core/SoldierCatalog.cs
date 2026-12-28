@@ -36,7 +36,7 @@ namespace MiniKingdom.Core
 
     /// <summary>
     /// 훈련소 병사 수치표. 3명, 막는 수(중갑병 갈래 2), 창병 갈래의 갑옷 뚫기, 부활 10초 안쪽은 의뢰인이 정했다.
-    /// 나머지 숫자는 임시값이다(Task 3에서 맞춤).
+    /// 나머지 숫자는 BarracksBalanceTests가 지키는 값이다. 부활 시간을 줄이면 병사가 적을 더 오래 붙잡아 판이 길어진다(봇 시간 상한).
     /// </summary>
     public static class SoldierCatalog
     {
@@ -52,18 +52,18 @@ namespace MiniKingdom.Core
         // Tier enum 순서: Base, Reinforced, BranchA(중갑병), BranchB(창병), FinalA(왕실 근위대), FinalB(장창 부대)
         static readonly SoldierStats[] All =
         {
-            new SoldierStats(maxHp: 60f, damage: 4f, interval: 1.0f, holdCount: 1, armorPierce: 0f,
-                respawnSeconds: 8f, regenPerSecond: 5f, moveSpeed: 1.6f, holdRange: 0.5f),
-            new SoldierStats(maxHp: 100f, damage: 7f, interval: 1.0f, holdCount: 1, armorPierce: 0f,
-                respawnSeconds: 8f, regenPerSecond: 7f, moveSpeed: 1.6f, holdRange: 0.5f),
-            new SoldierStats(maxHp: 180f, damage: 7f, interval: 1.0f, holdCount: 2, armorPierce: 0f,
-                respawnSeconds: 9f, regenPerSecond: 10f, moveSpeed: 1.4f, holdRange: 0.5f),
-            new SoldierStats(maxHp: 110f, damage: 14f, interval: 1.1f, holdCount: 1, armorPierce: 0.5f,
-                respawnSeconds: 8f, regenPerSecond: 7f, moveSpeed: 1.6f, holdRange: 0.6f),
-            new SoldierStats(maxHp: 300f, damage: 10f, interval: 1.0f, holdCount: 2, armorPierce: 0f,
-                respawnSeconds: 9f, regenPerSecond: 14f, moveSpeed: 1.4f, holdRange: 0.5f),
-            new SoldierStats(maxHp: 150f, damage: 24f, interval: 1.1f, holdCount: 1, armorPierce: 0.6f,
-                respawnSeconds: 8f, regenPerSecond: 9f, moveSpeed: 1.6f, holdRange: 0.6f),
+            new SoldierStats(maxHp: 50f, damage: 4f, interval: 1.0f, holdCount: 1, armorPierce: 0f,
+                respawnSeconds: 9.5f, regenPerSecond: 5f, moveSpeed: 1.6f, holdRange: 0.5f),
+            new SoldierStats(maxHp: 90f, damage: 7f, interval: 1.0f, holdCount: 1, armorPierce: 0f,
+                respawnSeconds: 9.5f, regenPerSecond: 7f, moveSpeed: 1.6f, holdRange: 0.5f),
+            new SoldierStats(maxHp: 150f, damage: 6f, interval: 1.0f, holdCount: 2, armorPierce: 0f,
+                respawnSeconds: 9.5f, regenPerSecond: 10f, moveSpeed: 1.4f, holdRange: 0.5f),
+            new SoldierStats(maxHp: 100f, damage: 12f, interval: 1.1f, holdCount: 1, armorPierce: 0.5f,
+                respawnSeconds: 9.5f, regenPerSecond: 7f, moveSpeed: 1.6f, holdRange: 0.6f),
+            new SoldierStats(maxHp: 200f, damage: 8f, interval: 1.0f, holdCount: 2, armorPierce: 0f,
+                respawnSeconds: 9.5f, regenPerSecond: 12f, moveSpeed: 1.4f, holdRange: 0.5f),
+            new SoldierStats(maxHp: 130f, damage: 20f, interval: 1.1f, holdCount: 1, armorPierce: 0.6f,
+                respawnSeconds: 9.5f, regenPerSecond: 9f, moveSpeed: 1.6f, holdRange: 0.6f),
         };
 
         public static SoldierStats Stats(Tier tier)
