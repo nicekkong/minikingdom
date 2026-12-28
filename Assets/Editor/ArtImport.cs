@@ -78,6 +78,13 @@ namespace MiniKingdom.EditorTools
                 }
                 EnsureLit(hero, texture);
             }
+            // 훈련소 병사: 기사 색표를 단계의 옷 색으로 바꾼 사본.
+            foreach ((string soldier, Func<Color, Color> change) in BarracksPrefabs.Palettes)
+            {
+                string texture = GeneratedTextures.BuildRecoloredPalette(HeroTexture("Knight"), soldier.ToLowerInvariant() + "_palette", change);
+                ImportPalette(texture);
+                EnsureLit(soldier, texture);
+            }
             for (int i = 0; i < GrassTints.Length; i++)
                 EnsureLit($"Grass_{i + 1}", MedievalTexture).SetColor("_BaseColor", GrassTints[i]);
             Material flash = EnsureLit("EnemyFlash", null);
@@ -118,6 +125,11 @@ namespace MiniKingdom.EditorTools
                     ImportCharacter(path, _ => hero, HeroPrefabs.ClipsOf(name));
                 }
                 else if (IsCharacter(path)) ImportCharacter(path, _ => adventurer);
+                else if (name == BarracksPrefabs.SwordModel || name == BarracksPrefabs.ShieldModel)
+                {
+                    Material knight = LoadMaterial("Knight"); // 병사의 칼과 방패는 기사 색표를 쓴다
+                    ImportStaticModel(path, _ => knight);
+                }
                 else ImportStaticModel(path, _ => adventurer);
             }
             foreach (string path in ModelPaths(KayKitDir + "/Skeletons"))

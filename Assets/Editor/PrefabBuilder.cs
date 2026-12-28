@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 
 namespace MiniKingdom.EditorTools
 {
-    /// <summary>적, 투사체, 효과 프리팹을 KayKit 모델로 만든다. 타워는 <see cref="TowerPrefabs"/>, 영웅은 <see cref="HeroPrefabs"/>가 맡는다.</summary>
+    /// <summary>적, 투사체, 효과 프리팹을 KayKit 모델로 만든다. 타워는 <see cref="TowerPrefabs"/>, 영웅은 <see cref="HeroPrefabs"/>, 훈련소와 병사는 <see cref="BarracksPrefabs"/>가 맡는다.</summary>
     public static class PrefabBuilder
     {
         public const string Dir = "Assets/Prefabs";
@@ -68,6 +68,7 @@ namespace MiniKingdom.EditorTools
             BuildBoneBurst();
             TowerPrefabs.Build();
             HeroPrefabs.Build();
+            BarracksPrefabs.Build();
             AssetDatabase.SaveAssets();
             Debug.Log("[MK] PrefabBuilder.Build 완료");
         }
@@ -82,9 +83,12 @@ namespace MiniKingdom.EditorTools
 
         public static ProjectileView[] Projectiles() => new[] { Load<ProjectileView>("Arrow"), Load<ProjectileView>("Boulder"), Load<ProjectileView>("Bolt") };
 
-        /// <summary>모든 타워의 모든 단계. 카드 순서(<see cref="TowerCatalog.Kinds"/>), 단계 순서다.</summary>
+        /// <summary>
+        /// 모든 타워의 모든 단계. 카드 순서(<see cref="TowerCatalog.Kinds"/>), 단계 순서다.
+        /// 훈련소는 아직 카드에 없어도(Task 5에서 붙는다) 지을 수 있으므로 마지막에 함께 넣는다. 카드에 들어가도 한 번만 들어간다.
+        /// </summary>
         public static TowerView[] Towers() =>
-            (from kind in TowerCatalog.Kinds from tier in Enum.GetNames(typeof(Tier)) select Load<TowerView>($"Towers/{kind}_{tier}")).ToArray();
+            (from kind in TowerCatalog.Kinds.Append(TowerKind.Barracks).Distinct() from tier in Enum.GetNames(typeof(Tier)) select Load<TowerView>($"Towers/{kind}_{tier}")).ToArray();
 
         // ---- 적 ----
 

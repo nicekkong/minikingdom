@@ -36,7 +36,7 @@
   - Buildings: `building_mine_blue.fbx`, `building_mine_green.fbx`, `building_mine_red.fbx`, `building_mine_yellow.fbx`(금광 단계별 색), `building_watermill_red.fbx`(강 판 장식. 다른 색 물레방아와 높은 돌다리 `building_bridge_A/B`는 쓰지 않아 Task 11에서 지웠다), `building_castle_blue.fbx`, `building_grain.fbx`, `building_home_A_red.fbx`, `building_home_B_red.fbx`, `building_tower_A_blue.fbx`, `building_tower_A_green.fbx`, `building_tower_A_red.fbx`, `building_tower_A_yellow.fbx`, `building_tower_B_blue.fbx`, `building_tower_B_green.fbx`, `building_tower_B_red.fbx`, `building_tower_B_yellow.fbx`, `building_tower_base_blue.fbx`, `building_tower_base_green.fbx`, `building_tower_base_red.fbx`, `building_tower_base_yellow.fbx`, `building_tower_catapult_blue.fbx`, `building_tower_catapult_green.fbx`, `building_tower_catapult_red.fbx`, `building_tower_catapult_yellow.fbx`, `building_well_blue.fbx`, `building_windmill_red.fbx`, `fence_wood_straight.fbx`, `projectile_catapult.fbx`, `wall_straight_gate.fbx`
   - Props: `barrel.fbx`, `crate_A_big.fbx`, `bucket_arrows.fbx`, `flag_blue.fbx`, `flag_green.fbx`, `flag_red.fbx`, `flag_yellow.fbx`, `resource_lumber.fbx`, `sack.fbx`, `wheelbarrow.fbx`
 - Skeletons: `Skeleton_Axe.fbx`, `Skeleton_Blade.fbx`, `Skeleton_Crossbow.fbx`, `Skeleton_Mage.fbx`, `Skeleton_Minion.fbx`, `Skeleton_Rogue.fbx`, `Skeleton_Shield_Large_A.fbx`, `Skeleton_Shield_Large_B.fbx`, `Skeleton_Shield_Small_A.fbx`, `Skeleton_Shield_Small_B.fbx`, `Skeleton_Staff.fbx`, `Skeleton_Warrior.fbx`, `skeleton_texture.png`
-- Adventurers: `arrow.fbx`, `RogueHooded.fbx`(궁수 모습과 석궁), `rogue_texture.png`, `Knight.fbx`, `Barbarian.fbx`, `Mage.fbx`(영웅 셋. 쓰는 동작 여섯 개만 가져온다), `knight_texture.png`, `barbarian_texture.png`, `mage_texture.png` (2026-12-26 같은 묶음에서 받음. 무기는 모델 안에 들어 있어 따로 받은 `sword_1handed.fbx`, `shield_badge.fbx`, `axe_2handed.fbx`, `staff.fbx`는 넣지 않았다)
+- Adventurers: `arrow.fbx`, `RogueHooded.fbx`(궁수 모습과 석궁), `rogue_texture.png`, `Knight.fbx`, `Barbarian.fbx`, `Mage.fbx`(영웅 셋. 쓰는 동작 여섯 개만 가져온다), `knight_texture.png`, `barbarian_texture.png`, `mage_texture.png` (2026-12-26 같은 묶음에서 받음. 무기는 모델 안에 들어 있어 따로 받은 `axe_2handed.fbx`, `staff.fbx`는 넣지 않았다), `sword_1handed.fbx`, `shield_badge.fbx`(v0.4 훈련소 병사의 칼과 방패. 2026-12-26에 같은 묶음에서 받아 둔 것을 2026-12-28에 넣었다. 기사 색표를 쓴다. 병사의 창은 받지 않고 코드로 만든다)
 - Jua: `Jua-Regular.ttf`
 - Kenney Fantasy UI Borders: `panel-border-005.png`(PNG/Double/Border)
 - Kenney UI Pack RPG: `panel_beigeLight.png`, `arrowBrown_right.png`
@@ -77,6 +77,7 @@
 | `HeroWhirl_1.wav` | 위의 `ArrowFire_1.wav`~`ArrowFire_4.wav`를 0.62배로 낮춰 0.24초마다 이은 것 + `CatapultFire_1.wav` (`tools/audio/hero_sfx.py`) |
 | `MeteorCall_1.wav` | 위의 `MagicFire_1.wav` + `FireBurn_1.wav`를 0.72배로 낮춰 점점 키운 것 (`tools/audio/hero_sfx.py`) |
 | `MeteorImpact_1.wav` | 위의 `BoulderHit_1.wav`를 0.75배로 낮춘 것 + `KingSummon_1.wav` + `FireBurn_2.wav` (`tools/audio/hero_sfx.py`) |
+| `SwordClash_1.wav`, `SwordClash_2.wav` | 위의 `MagicHit_2.wav`, `MagicHit_3.wav`를 1.25배, 1.1배 높여 자른 것 + `Freeze_2.wav`, `Freeze_1.wav`를 높인 것 + `ArrowHit_1.wav`, `ArrowHit_2.wav`의 앞 0.15초 (`tools/audio/hero_sfx.py`, 훈련소 병사의 칼 소리) |
 | `Menu.flac` | Medieval: Minstrel Dance (120박에서 반복) |
 | `Battle.flac` | Medieval: Battle (120박에서 반복) |
 | `Win.flac` | Medieval: Victory Theme의 앞 6.7초 |

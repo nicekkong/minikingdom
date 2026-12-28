@@ -164,7 +164,7 @@ namespace MiniKingdom.EditorTools
         }
 
         // 피부를 지금 자세로 구워 가장 높은 점을 잰다. 발은 0에 있다.
-        static float ModelHeight(GameObject model)
+        internal static float ModelHeight(GameObject model)
         {
             float top = 0f;
             Matrix4x4 toRoot = model.transform.worldToLocalMatrix;

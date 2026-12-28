@@ -185,6 +185,12 @@ MonoBehaviour:
     - {fileID: 8300000, guid: d88e197dd7a90416f87d7188e692387e, type: 3}
     Volume: 0.73
     PitchSpread: 0
+  - Sfx: 30
+    Clips:
+    - {fileID: 8300000, guid: e2357fbbfdc6f464ba8f6cf47e5b601b, type: 3}
+    - {fileID: 8300000, guid: 9a62e785a0c304db5b8ae23357e017c9, type: 3}
+    Volume: 0.15
+    PitchSpread: 0.05
   _menuMusic: {fileID: 8300000, guid: ed92bf3283dde4f658dd07802cf88d8a, type: 3}
   _battleMusic: {fileID: 8300000, guid: fa2e71f3877e0411ab515e815b8e6095, type: 3}
   _fireLoop: {fileID: 8300000, guid: e6c13dd327d234a90ae8d02f1609f262, type: 3}

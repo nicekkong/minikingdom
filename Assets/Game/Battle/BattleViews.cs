@@ -25,6 +25,9 @@ namespace MiniKingdom.Game
             (AttackStyle.Arrow, 40), (AttackStyle.Boulder, 12), (AttackStyle.Bolt, 16),
         };
         const int FirePrewarm = 8, BurstPrewarm = 24;
+        // 훈련소 세 채의 병사. 새로 지으면 늘 기본 단계로 나온다. 올린 단계의 모습은 올릴 때 하나씩 만든다.
+        const int SoldierPrewarm = TowerCatalog.MaxBarracks * SoldierCatalog.Count;
+        const float SoldierBarGap = 0.12f;
 
         // 약한 광선은 옅은 보라 실, 센 광선은 짙은 보라 띠에 흰 심이다. 차이가 한눈에 보이게 양 끝을 멀리 둔다.
         static readonly Color32 BeamGlowLow = new Color32(140, 70, 230, 80), BeamGlowHigh = new Color32(115, 35, 225, 255);
@@ -41,6 +44,7 @@ namespace MiniKingdom.Game
         [SerializeField] Transform _projectileParent;
         [SerializeField] Transform _fxParent;
         [SerializeField] Transform _heroParent;
+        [SerializeField] Transform _soldierParent;
         [Header("프리팹")]
         [SerializeField] EnemyView[] _enemyPrefabs = new EnemyView[0];
         [SerializeField] TowerView[] _towerPrefabs = new TowerView[0];
@@ -49,10 +53,14 @@ namespace MiniKingdom.Game
         [SerializeField] BoneBurst _burstPrefab;
         [Tooltip("HeroKind 순서")]
         [SerializeField] HeroView[] _heroPrefabs = new HeroView[0];
+        [Tooltip("Tier 순서")]
+        [SerializeField] SoldierView[] _soldierPrefabs = new SoldierView[0];
 
         readonly Dictionary<EnemyKind, ViewPool<EnemyView>> _enemyPools = new Dictionary<EnemyKind, ViewPool<EnemyView>>();
         readonly Dictionary<AttackStyle, ViewPool<ProjectileView>> _projectilePools = new Dictionary<AttackStyle, ViewPool<ProjectileView>>();
         readonly Dictionary<(TowerKind, Tier), ViewPool<TowerView>> _towerPools = new Dictionary<(TowerKind, Tier), ViewPool<TowerView>>();
+        readonly Dictionary<Tier, ViewPool<SoldierView>> _soldierPools = new Dictionary<Tier, ViewPool<SoldierView>>();
+        readonly List<SoldierView> _towerSoldiers = new List<SoldierView>(SoldierCatalog.Count);
         readonly List<EnemyView> _finishing = new List<EnemyView>(64);
         readonly List<BoneBurst> _bursts = new List<BoneBurst>(64);
         readonly int[] _beamTowers = new int[MaxBeams];
@@ -66,6 +74,7 @@ namespace MiniKingdom.Game
         ViewSet<int, TowerView> _towers;
         ViewSet<int, ProjectileView> _projectiles;
         ViewSet<FirePatch, FireView> _fires;
+        ViewSet<int, SoldierView> _soldiers; // 병사 Id마다. 쓰러져 있는 동안에도 짝을 남긴다
         HeroView[] _heroes; // 종류마다 하나. 한 판에 하나만 보인다
         HeroView _hero;
         Battle _battle;
@@ -76,6 +85,8 @@ namespace MiniKingdom.Game
         public int BurstCount => _bursts.Count;
         public int ProjectileCount => _projectiles?.Count ?? 0;
         public int FireCount => _fires?.Count ?? 0;
+        /// <summary>쓰러져 사라진 병사까지 포함한 병사 화면의 수.</summary>
+        public int SoldierCount => _soldiers?.Count ?? 0;
         /// <summary>지금 그리고 있는 광선의 수.</summary>
         public int BeamCount => _beamCount;
 
@@ -117,6 +128,26 @@ namespace MiniKingdom.Game
             return _towers.TryGet(id, out view);
         }
 
+        /// <summary>
+        /// 그 훈련소의 병사 화면(쓰러져 사라진 병사 포함). 누른 곳이 병사인지는 <see cref="SoldierView.HitTest"/>로 본다.
+        /// 돌려주는 목록은 다음 부름에서 다시 채워 쓰므로 들고 있지 않는다. 메모리를 새로 잡지 않는다.
+        /// </summary>
+        public IReadOnlyList<SoldierView> SoldiersOf(int towerId)
+        {
+            Connect();
+            FollowRestart();
+            _towerSoldiers.Clear();
+            for (int i = 0; i < _soldiers.Count; i++)
+                if (_soldiers[i].TowerId == towerId) _towerSoldiers.Add(_soldiers[i]);
+            return _towerSoldiers;
+        }
+
+        public bool TryGetSoldier(int id, out SoldierView view)
+        {
+            Connect();
+            return _soldiers.TryGet(id, out view);
+        }
+
         void OnEnable() => Connect();
 
         void OnDisable() => Disconnect();
@@ -141,6 +172,7 @@ namespace MiniKingdom.Game
             _firePool.Prewarm(FirePrewarm);
             _burstPool.Prewarm(BurstPrewarm);
             for (int i = 0; i < _heroes.Length; i++) HeroOf((HeroKind)i);
+            if (_soldierPools.TryGetValue(Tier.Base, out ViewPool<SoldierView> recruits)) recruits.Prewarm(SoldierPrewarm);
         }
 
         void LateUpdate() => Refresh(Time.deltaTime);
@@ -165,6 +197,7 @@ namespace MiniKingdom.Game
             _bars.Begin(_camera.transform);
             RefreshEnemies(timeScale, elapsed);
             RefreshHero(timeScale, elapsed);
+            RefreshSoldiers(timeScale, elapsed);
             _bars.End();
             RefreshTowers(elapsed);
             if (_runner.Finished) WindDown(elapsed);
@@ -235,6 +268,19 @@ namespace MiniKingdom.Game
                 case BattleEventType.HeroRevived:
                     ShowHero()?.Revive();
                     break;
+                case BattleEventType.SoldierSpawned:
+                    SoldierSpawned(e.Id);
+                    break;
+                case BattleEventType.SoldierAttacked:
+                    SoldierAttacked(e.Id);
+                    break;
+                case BattleEventType.SoldierHurt:
+                    if (TryFindSoldierAt(e.Position, out SoldierView hurt)) hurt.Hurt();
+                    if (_enemies.TryGet(e.Id, out EnemyView hitter)) hitter.Swing();
+                    break;
+                case BattleEventType.SoldierDied:
+                    if (_soldiers.TryGet(e.Id, out SoldierView fallen)) fallen.Fall();
+                    break;
             }
         }
 
@@ -246,6 +292,7 @@ namespace MiniKingdom.Game
             _towers.Clear();
             _projectiles.Clear();
             _fires.Clear();
+            _soldiers.Clear();
             foreach (EnemyView view in _finishing) _enemyPools[view.Kind].Release(view);
             _finishing.Clear();
             foreach (BoneBurst burst in _bursts) _burstPool.Release(burst);
@@ -336,6 +383,119 @@ namespace MiniKingdom.Game
         static float HatGap(HeroKind kind) => kind == HeroKind.Mage ? MageHatGap : 0f;
 
         static Vector3 Ground(Vec2 p) => new Vector3(p.X, 0f, p.Y);
+
+        // ---- 훈련소 병사 ----
+
+        // 병사는 쓰러져도 같은 Id로 다시 나오므로 짝을 그대로 둔다. 단계가 바뀌면 새 무장의 모습으로 바꾼다.
+        // 이어 하기는 나오는 알림이 없으므로 전투 상태만 보고 세운다.
+        void RefreshSoldiers(float timeScale, float elapsed)
+        {
+            IReadOnlyList<Soldier> soldiers = _battle.Soldiers;
+            bool finished = _runner.Finished;
+            _soldiers.BeginRound();
+            for (int i = 0; i < soldiers.Count; i++)
+            {
+                Soldier soldier = soldiers[i];
+                if (!_soldiers.TryKeep(soldier.Id, out SoldierView view)) view = ShowSoldier(soldier);
+                else if (view.Tier != soldier.Tier)
+                {
+                    _soldiers.Detach(soldier.Id, out SoldierView old);
+                    view = ShowSoldier(soldier);
+                    view.Arrive(); // 새 무장으로 갈아입는다
+                    ReleaseSoldier(old);
+                }
+
+                Vector3? target = null;
+                bool helping = false;
+                if (soldier.TargetId != 0 && _enemies.TryGet(soldier.TargetId, out EnemyView enemy))
+                {
+                    target = enemy.transform.position;
+                    helping = !Holds(soldier, soldier.TargetId);
+                }
+                if (finished) view.Stand(timeScale, elapsed);
+                else view.Follow(soldier, target, helping, timeScale, elapsed);
+                // 다친 병사만 작은 막대를 띄운다. 아홉 명이 다 서 있어도 길이 막대로 덮이지 않는다.
+                if (soldier.State != SoldierState.Dead && soldier.Hp < soldier.MaxHp && view.BodyShown)
+                    _bars.AddSoldier(view.transform.position + Vector3.up * (view.Height + SoldierBarGap), soldier.Hp / soldier.MaxHp);
+            }
+            _soldiers.EndRound();
+        }
+
+        static bool Holds(Soldier soldier, int enemyId)
+        {
+            IReadOnlyList<int> holding = soldier.Holding;
+            for (int i = 0; i < holding.Count; i++)
+                if (holding[i] == enemyId) return true;
+            return false;
+        }
+
+        SoldierView ShowSoldier(Soldier soldier)
+        {
+            SoldierView view = _soldierPools[soldier.Tier].Get();
+            view.Show(soldier, _runner.Map.Path);
+            _soldiers.Add(soldier.Id, view);
+            return view;
+        }
+
+        void ReleaseSoldier(SoldierView view) => _soldierPools[view.Tier].Release(view);
+
+        // 탑에서 처음 나오거나 쓰러졌다가 다시 나왔다. 문 앞에서 작게 튀어 오른다.
+        void SoldierSpawned(int id)
+        {
+            Soldier soldier = FindSoldier(id);
+            if (soldier == null) return;
+            if (_soldiers.TryGet(id, out SoldierView view))
+            {
+                if (view.Tier != soldier.Tier)
+                {
+                    _soldiers.Detach(id, out SoldierView old);
+                    ReleaseSoldier(old);
+                    view = ShowSoldier(soldier);
+                }
+                else view.Show(soldier, _runner.Map.Path);
+            }
+            else view = ShowSoldier(soldier);
+            view.Arrive();
+        }
+
+        // 알림에는 맞은 적만 있다. 그 적을 치고 있는 병사 가운데 가장 오래 쉰 병사가 휘두른다.
+        void SoldierAttacked(int enemyId)
+        {
+            IReadOnlyList<Soldier> soldiers = _battle.Soldiers;
+            SoldierView swinger = null;
+            for (int i = 0; i < soldiers.Count; i++)
+            {
+                if (soldiers[i].TargetId != enemyId || !_soldiers.TryGet(soldiers[i].Id, out SoldierView view)) continue;
+                if (swinger == null || view.SinceSwing > swinger.SinceSwing) swinger = view;
+            }
+            if (swinger == null) return;
+            swinger.Attack(_enemies.TryGet(enemyId, out EnemyView struck) ? struck.transform.position : swinger.transform.position + swinger.transform.forward);
+        }
+
+        // 맞은 병사는 알림의 자리에 서 있다(쓰러져 붙잡기가 풀렸어도 자리는 남는다).
+        bool TryFindSoldierAt(Vec2 at, out SoldierView view)
+        {
+            IReadOnlyList<Soldier> soldiers = _battle.Soldiers;
+            float best = 0.05f * 0.05f;
+            view = null;
+            for (int i = 0; i < soldiers.Count; i++)
+            {
+                Vec2 gap = soldiers[i].Position - at;
+                float distance = gap.X * gap.X + gap.Y * gap.Y;
+                if (distance > best || !_soldiers.TryGet(soldiers[i].Id, out SoldierView found)) continue;
+                best = distance;
+                view = found;
+            }
+            return view != null;
+        }
+
+        Soldier FindSoldier(int id)
+        {
+            IReadOnlyList<Soldier> soldiers = _battle.Soldiers;
+            for (int i = 0; i < soldiers.Count; i++)
+                if (soldiers[i].Id == id) return soldiers[i];
+            return null;
+        }
 
         void RefreshTowers(float elapsed)
         {
@@ -491,6 +651,7 @@ namespace MiniKingdom.Game
             foreach (TowerView prefab in _towerPrefabs) _towerPools.Add((prefab.Kind, prefab.Tier), PoolOf(prefab, _towerParent));
             _firePool = PoolOf(_firePrefab, _fxParent);
             _heroes = new HeroView[_heroPrefabs.Length];
+            foreach (SoldierView prefab in _soldierPrefabs) _soldierPools.Add(prefab.Tier, PoolOf(prefab, _soldierParent));
             _burstPool = new ViewPool<BoneBurst>(() =>
             {
                 BoneBurst burst = Instantiate(_burstPrefab, _fxParent);
@@ -502,6 +663,7 @@ namespace MiniKingdom.Game
             _towers = new ViewSet<int, TowerView>(ReleaseTower);
             _projectiles = new ViewSet<int, ProjectileView>(view => _projectilePools[view.Style].Release(view));
             _fires = new ViewSet<FirePatch, FireView>(_firePool.Release);
+            _soldiers = new ViewSet<int, SoldierView>(ReleaseSoldier);
         }
 
         void ReleaseTower(TowerView view) => _towerPools[(view.Kind, view.Tier)].Release(view);

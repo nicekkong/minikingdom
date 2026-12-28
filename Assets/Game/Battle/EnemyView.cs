@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace MiniKingdom.Game
 {
-    /// <summary>적 한 마리의 겉모습: 걷기, 영웅과 싸우기, 맞을 때 번쩍임, 느려지면 푸른 빛, 얼면 얼음 덩어리, 땅에서 솟아오름, 쓰러짐, 성으로 사라짐.</summary>
+    /// <summary>적 한 마리의 겉모습: 걷기, 영웅이나 병사와 싸우기, 맞을 때 번쩍임, 느려지면 푸른 빛, 얼면 얼음 덩어리, 땅에서 솟아오름, 쓰러짐, 성으로 사라짐.</summary>
     public class EnemyView : MonoBehaviour
     {
         /// <summary>길 가운데에서 옆으로 벗어나는 최대 거리. 겉모습에만 쓴다.</summary>
@@ -21,7 +21,7 @@ namespace MiniKingdom.Game
         static readonly int IdleState = Animator.StringToHash("Idle");
         static readonly int AttackState = Animator.StringToHash("Attack");
 
-        // Fighting: 영웅에게 막히거나 도발당해 멈춰 서서 영웅을 친다.
+        // Fighting: 영웅에게 막히거나, 훈련소 병사에게 붙잡히거나, 도발당해 멈춰 서서 친다.
         enum Phase { Walking, Fighting, Standing, Collapsing, Leaving }
 
         [SerializeField] EnemyKind _kind;
@@ -42,7 +42,7 @@ namespace MiniKingdom.Game
         [Tooltip("체력 막대의 크기 배율. 왕은 크게 그린다.")]
         [SerializeField] float _barScale = 1f;
         [SerializeField] float _deathClipSeconds = 2f;
-        [Tooltip("영웅을 한 번 휘두르는 동작의 길이")]
+        [Tooltip("영웅이나 병사를 한 번 휘두르는 동작의 길이")]
         [SerializeField] float _attackSeconds = 1f;
 
         MapPath _path;
@@ -74,7 +74,7 @@ namespace MiniKingdom.Game
         public bool Frozen => _ice.activeSelf;
         /// <summary>땅에서 솟아오르는 중이다.</summary>
         public bool Rising => _rise >= 0f;
-        /// <summary>영웅 앞에 멈춰 서서 싸우고 있다(걷기 동작 대신 공격 동작).</summary>
+        /// <summary>영웅이나 병사 앞에 멈춰 서서 싸우고 있다(걷기 동작 대신 공격 동작).</summary>
         public bool Fighting => _phase == Phase.Fighting;
 
         /// <summary>번호마다 늘 같은, -1~1에 고르게 퍼진 값.</summary>
@@ -126,7 +126,7 @@ namespace MiniKingdom.Game
             bool frozen = enemy.FrozenLeft > 0f, stunned = enemy.StunLeft > 0f;
             _chilled = enemy.SlowLeft > 0f;
             SetFrozen(frozen);
-            Fight(enemy.Blocked || enemy.TauntLeft > 0f, deltaTime);
+            Fight(enemy.Blocked || enemy.SoldierHolder != 0 || enemy.TauntLeft > 0f, deltaTime);
             float pace = _phase == Phase.Fighting ? timeScale : timeScale * _speed * RoadShape.VisualPace(enemy.Distance) / _strideSpeed;
             SetPlaying(stunned ? 0f : pace);
             // 얼음에 갇힌 적은 흔들리지 않는다.
@@ -134,7 +134,7 @@ namespace MiniKingdom.Game
             if (_rise >= 0f) StepRise(deltaTime);
         }
 
-        // 막히거나 도발당하면 멈춰 서서 한 번 휘두르고, 그 뒤로는 칠 때마다(Swing) 휘두른다. 풀려나면 다시 걷는다.
+        // 막히거나 붙잡히거나 도발당하면 멈춰 서서 한 번 휘두르고, 그 뒤로는 칠 때마다(Swing) 휘두른다. 풀려나면 다시 걷는다.
         void Fight(bool fighting, float deltaTime)
         {
             if (fighting && _phase == Phase.Walking)
@@ -155,7 +155,7 @@ namespace MiniKingdom.Game
             _animator.CrossFadeInFixedTime(IdleState, 0.15f, 0);
         }
 
-        /// <summary>영웅을 친다. 싸우는 중이 아니면 무시한다.</summary>
+        /// <summary>영웅이나 병사를 친다. 싸우는 중이 아니면 무시한다.</summary>
         public void Swing()
         {
             if (_phase != Phase.Fighting) return;
