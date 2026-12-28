@@ -209,8 +209,10 @@ namespace MiniKingdom.EditorTools
             PrefabBuilder.Assign(menu, ("_bubble", bubble));
             BuildHeroes(root, safe, runner, placement, hud, menu, bubble, heroRing);
             var rally = root.GetComponent<RallyController>();
+            UiButton stop = BuildRallyStop(safe);
             PrefabBuilder.Assign(rally, ("_runner", runner), ("_placement", placement), ("_hud", hud), ("_menu", menu), ("_heroes", root.GetComponent<HeroController>()),
-                ("_camera", Camera.main), ("_ring", rallyRings[0]), ("_point", rallyRings[1]));
+                ("_camera", Camera.main), ("_ring", rallyRings[0]), ("_point", rallyRings[1]), ("_stop", stop), ("_root", (RectTransform)root.transform), ("_safeArea", safe),
+                ("_leftAt", RallyStopLeft), ("_rightAt", RallyStopRight));
             PrefabBuilder.Assign(menu, ("_rally", rally));
             foreach (TowerCard card in tray.GetComponentsInChildren<TowerCard>(true)) PrefabBuilder.Assign(card, ("_heroes", root.GetComponent<HeroController>()));
             BuildScreens(root, hudScreen, runner, placement, menu);
@@ -267,14 +269,11 @@ namespace MiniKingdom.EditorTools
             Label(priority.transform, "Label", Strings.Priority, 28f, new Color(1f, .86f, .66f), TextAlignmentOptions.Left, Centre, new Vector2(40f, 24f), new Vector2(220f, 36f), middle: true);
             TMP_Text priorityText = Label(priority.transform, "Value", "", 40f, Cream, TextAlignmentOptions.Left, Centre, new Vector2(40f, -12f), new Vector2(220f, 52f), middle: true);
 
-            // 훈련소에는 우선순위가 없어 그 자리에 집합 장소 버튼이 온다. 고르는 동안에는 금빛 테가 두른다.
+            // 훈련소에는 우선순위가 없어 그 자리에 집합 장소 버튼이 온다. 누르면 판은 숨고 화면 구석에 그만두기 버튼이 뜬다(BuildRallyStop).
             UiButton rally = Button(panel, "Rally Button", Vector2.zero, new Vector2(22f, 22f), new Vector2(340f, 100f), UiArt.Plaque("button_rally", 340, 100, 24, 0xA4652E, 0x5E3314), rowTouch);
-            Image rallyFrame = Draw(Stretch(rally.transform, "Aiming", -UiArt.Margin).gameObject, UiArt.RallyFrame(340, 100, 24));
-            rallyFrame.gameObject.SetActive(false);
             Picture(rally.transform, "Icon", UiArt.RallyFlag(), new Vector2(0f, .5f), new Vector2(58f, 5f), 72f);
-            TMP_Text rallyLabel = Label(rally.transform, "Label", Strings.RallyLabel, 28f, new Color(1f, .86f, .66f), TextAlignmentOptions.Left, Centre, new Vector2(40f, 24f), new Vector2(220f, 36f), middle: true);
-            Shrink(rallyLabel, 24f);
-            TMP_Text rallyValue = Label(rally.transform, "Value", Strings.Rally, 40f, Cream, TextAlignmentOptions.Left, Centre, new Vector2(40f, -12f), new Vector2(220f, 52f), middle: true);
+            Label(rally.transform, "Label", Strings.RallyLabel, 28f, new Color(1f, .86f, .66f), TextAlignmentOptions.Left, Centre, new Vector2(40f, 24f), new Vector2(220f, 36f), middle: true);
+            Label(rally.transform, "Value", Strings.Rally, 40f, Cream, TextAlignmentOptions.Left, Centre, new Vector2(40f, -12f), new Vector2(220f, 52f), middle: true);
             rally.gameObject.SetActive(false);
 
             UiButton sell = Button(panel, "Sell", BottomRight, new Vector2(-22f, 22f), new Vector2(216f, 100f), UiArt.Plaque("button_sell", 216, 100, 24, 0xB8402C, 0x661A10), rowTouch);
@@ -286,9 +285,31 @@ namespace MiniKingdom.EditorTools
                 ("_root", (RectTransform)root.transform), ("_safeArea", safe), ("_panel", panel), ("_title", title), ("_pips", pips),
                 ("_single", single), ("_branchA", branchA), ("_branchB", branchB), ("_priority", priority), ("_priorityText", priorityText),
                 ("_priorityIcon", priorityIcon), ("_priorityIcons", icons), ("_sell", sell), ("_refund", refund),
-                ("_rallyButton", rally), ("_rallyLabel", rallyLabel), ("_rallyValue", rallyValue), ("_rallyFrame", rallyFrame.gameObject),
+                ("_rallyButton", rally),
                 ("_portraits", TowerCatalog.Kinds.SelectMany(k => Enum.GetValues(typeof(Tier)).Cast<Tier>().Select(t => Portrait(k, t))).ToArray()));
             panel.gameObject.SetActive(false);
+        }
+
+        const float RallyStopWidth = 380f, RallyStopHeight = 110f;
+        // 왼쪽은 영웅 버튼과 특수 공격 버튼 위(영웅 안내 쪽지 자리. 영웅 조작이 시작되면 고르기가 끝나 함께 뜨지 않는다), 오른쪽은 웨이브 버튼 위.
+        static readonly Vector2 RallyStopLeft = new Vector2(HeroGap, 10f + (HeroButtonSize + HeroGap) * 2f + 17f), RallyStopRight = new Vector2(-NextWaveMargin, 22f + 150f + 30f);
+
+        /// <summary>
+        /// 집합 장소를 고르는 동안 메뉴 판 대신 뜨는 버튼. 무엇을 누를지(원 안의 길)와 '그만두기'를 쓰고 금빛 테를 두른다.
+        /// RallyController가 집합 범위 원을 가리지 않는 아래 구석(왼쪽 또는 오른쪽)으로 옮긴다. 누르는 영역은 위아래로 넓혀 48dp다.
+        /// </summary>
+        static UiButton BuildRallyStop(RectTransform safe)
+        {
+            var touch = new Vector4(0f, 17f, 0f, 17f);
+            UiButton stop = Button(safe, "Rally Stop", BottomLeft, RallyStopLeft, new Vector2(RallyStopWidth, RallyStopHeight),
+                UiArt.Plaque("button_rally_stop", (int)RallyStopWidth, (int)RallyStopHeight, 24, 0xA4652E, 0x5E3314), touch);
+            Image frame = Draw(Stretch(stop.transform, "Aiming", -UiArt.Margin).gameObject, UiArt.RallyFrame((int)RallyStopWidth, (int)RallyStopHeight, 24));
+            frame.raycastTarget = false;
+            Picture(stop.transform, "Icon", UiArt.RallyFlag(), new Vector2(0f, .5f), new Vector2(60f, 4f), 76f);
+            Shrink(Label(stop.transform, "Label", Strings.TapPathInRing, 30f, new Color(1f, .86f, .66f), TextAlignmentOptions.Left, Centre, new Vector2(52f, 26f), new Vector2(264f, 40f), middle: true), 24f);
+            Label(stop.transform, "Value", Strings.StopRally, 42f, Cream, TextAlignmentOptions.Left, Centre, new Vector2(52f, -14f), new Vector2(264f, 56f), middle: true);
+            stop.gameObject.SetActive(false);
+            return stop;
         }
 
         static UpgradeOption BranchOption(RectTransform panel, string name, float y, Sprite priceSkin)

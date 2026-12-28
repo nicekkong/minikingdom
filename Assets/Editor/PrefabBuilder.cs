@@ -449,6 +449,7 @@ namespace MiniKingdom.EditorTools
                 else if (value is bool flag) property.boolValue = flag;
                 else if (value is float number) property.floatValue = number;
                 else if (value is Color color) property.colorValue = color;
+                else if (value is Vector2 vector) property.vector2Value = vector;
                 else if (value is Enum choice) property.enumValueIndex = Convert.ToInt32(choice);
                 else throw new ArgumentException($"[MK] {field}: 다룰 수 없는 값이다.");
             }

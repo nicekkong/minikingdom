@@ -21,7 +21,8 @@ namespace MiniKingdom.EditorTools
     {
         const string Folder = PrefabBuilder.Dir + "/Towers";
         const string Model = "Knight";
-        // 영웅 기사에서 이미 가져온 동작만 쓴다(HeroPrefabs.ClipsOf). 새 동작을 가져오지 않는다.
+        // 칼과 창 병사는 영웅 기사에서 이미 가져온 동작(HeroPrefabs.ClipsOf)을 쓰고, 방패병 갈래의 치기만 아래의 RogueHooded 동작이다.
+        // 둘 다 프로젝트에 이미 있는 모델이라 새로 가져오는 파일은 없다.
         const string IdleClip = "Idle", RunClip = "Running_A", AttackClip = "1H_Melee_Attack_Chop", DeathClip = "Death_A";
         // 방패병 갈래는 칼 없이 방패를 내밀어 친다. 같은 KayKit 뼈대(Rig_Medium)의 두건 궁수 모델에 이미 들어 있는 동작이다(궁수 탑도 이 모델의 동작을 쓴다).
         const string ShieldBashModel = "RogueHooded", ShieldBashClip = "Block_Attack";

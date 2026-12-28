@@ -22,7 +22,8 @@ namespace MiniKingdom.Game.Tests
         {
             Assert.AreEqual("빠른 도적", Strings.GoodAgainst(TowerKind.Archer));
             Assert.AreEqual("몰려오는 병사", Strings.GoodAgainst(TowerKind.Catapult));
-            Assert.AreEqual("방패병", Strings.GoodAgainst(TowerKind.Magic));
+            Assert.AreEqual("해골 방패병", Strings.GoodAgainst(TowerKind.Magic)); // 적은 '해골 방패병', 훈련소 갈래 A는 '방패병'
+            Assert.AreEqual("달려오는 적을 붙잡아요", Strings.GoodAgainst(TowerKind.Barracks));
             Assert.AreEqual("해골 왕과 빠른 적", Strings.GoodAgainst(TowerKind.Frost));
             Assert.AreEqual("공격하지 않아요. 일찍 지을수록 이득", Strings.GoodAgainst(TowerKind.Mine));
             Assert.AreEqual("좋은 상대", Strings.GoodAgainstLabel);

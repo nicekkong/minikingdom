@@ -43,10 +43,6 @@ namespace MiniKingdom.Game
         [SerializeField] Sprite[] _priorityIcons = new Sprite[0];
         [Header("훈련소")]
         [SerializeField] UiButton _rallyButton;
-        [SerializeField] TMP_Text _rallyLabel;
-        [SerializeField] TMP_Text _rallyValue;
-        [Tooltip("집합 장소를 고르는 동안 버튼 둘레에 빛나는 테")]
-        [SerializeField] GameObject _rallyFrame;
         [SerializeField] UiButton _sell;
         [SerializeField] TMP_Text _refund;
         [Tooltip("TowerKind 순서로 종류마다 6단계")]
@@ -61,7 +57,6 @@ namespace MiniKingdom.Game
         float _acceptFrom;
         float _openedAt;
         float _pressedAt;
-        bool _shownAiming;
 
         public bool IsOpen => _tower != null;
         public Tower Tower => _tower;
@@ -157,7 +152,7 @@ namespace MiniKingdom.Game
         {
             if (!StillValid()) return;
             if (_shownTier != _tower.Tier) Fill();
-            ShowRally();
+            ShowPanel();
             foreach (UpgradeOption option in Options)
                 if (option.gameObject.activeSelf && option.Button.interactable) option.Button.Dimmed = _runner.Battle.Gold < option.Cost;
         }
@@ -208,8 +203,6 @@ namespace MiniKingdom.Game
             _priority.gameObject.SetActive(aims);
             if (aims) ShowPriority();
             _rallyButton.gameObject.SetActive(kind == TowerKind.Barracks);
-            _shownAiming = !_rally.Active; // 글을 다시 쓴다
-            ShowRally();
             _ring.Show(_tower.Position, _tower.Stats, RingLook.Selected);
         }
 
@@ -248,16 +241,12 @@ namespace MiniKingdom.Game
                 Mathf.Clamp(at.y, min.y + Margin + half.y, max.y - TopMargin - half.y));
         }
 
-        // 고르는 동안에는 테가 빛나고, 무엇을 누를지와 다시 누르면 그만둔다는 것을 쓴다.
-        void ShowRally()
+        /// <summary>집합 장소를 고르는 동안에는 판을 숨겨 집합 범위 원을 가리지 않는다(R9). 그만두면 다시 보인다.</summary>
+        public void ShowPanel()
         {
-            if (!_rallyButton.gameObject.activeSelf) return;
-            bool aiming = _rally.Active;
-            if (aiming == _shownAiming) return;
-            _shownAiming = aiming;
-            _rallyFrame.SetActive(aiming);
-            _rallyLabel.text = aiming ? Strings.TapPathInRing : Strings.RallyLabel;
-            _rallyValue.text = aiming ? Strings.StopRally : Strings.Rally;
+            if (!IsOpen) return;
+            bool shown = !_rally.Active;
+            if (_panel.gameObject.activeSelf != shown) _panel.gameObject.SetActive(shown);
         }
 
         // ---- 버튼 ----
@@ -266,7 +255,6 @@ namespace MiniKingdom.Game
         {
             if (!StillValid() || _tower.Kind != TowerKind.Barracks) return;
             _rally.Press(_tower);
-            ShowRally();
         }
 
         // 뗀 때가 아니라 누르기 시작한 때로 판단한다.

@@ -148,8 +148,8 @@ namespace MiniKingdom.Game.Tests
             Resize(aspect, Notch(aspect));
             Rect safe = InCanvas(Object.FindAnyObjectByType<SafeArea>());
             UiButton[] buttons = _root.GetComponentsInChildren<UiButton>(true);
-            // HUD 9(카드 6장), 영웅 5(버튼, 특수 공격, 영웅 카드 3장), 타워 메뉴 6(집합 장소 포함), 시작 3(이어 하기 포함), 지도 고르기 3, 일시정지 4, 설정 3, 확인 2, 결과 2
-            Assert.That(buttons.Length, Is.EqualTo(37));
+            // HUD 9(카드 6장), 영웅 5(버튼, 특수 공격, 영웅 카드 3장), 타워 메뉴 6(집합 장소 포함), 집합 장소 그만두기 1, 시작 3(이어 하기 포함), 지도 고르기 3, 일시정지 4, 설정 3, 확인 2, 결과 2
+            Assert.That(buttons.Length, Is.EqualTo(38));
             foreach (UiButton button in buttons)
             {
                 Rect touch = OnScreenTouch(button, safe);
@@ -265,6 +265,8 @@ namespace MiniKingdom.Game.Tests
                 for (int i = 0; i < buttons.Length; i++)
                 for (int j = 0; j < i; j++)
                 {
+                    // 집합 장소 그만두기와 영웅 카드는 함께 뜨지 않는다(고르기를 시작하면 영웅 카드를 닫고, 영웅 조작이 시작되면 고르기가 끝난다).
+                    if (Apart(buttons[i].name, buttons[j].name) || Apart(buttons[j].name, buttons[i].name)) continue;
                     Rect a = TouchArea(InCanvas(buttons[i]), buttons[i].targetGraphic.raycastPadding), b = TouchArea(InCanvas(buttons[j]), buttons[j].targetGraphic.raycastPadding);
                     float width = Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin), height = Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin);
                     Assert.That(width > 0.01f && height > 0.01f, Is.False, $"{buttons[i].name}, {buttons[j].name}");
@@ -282,6 +284,8 @@ namespace MiniKingdom.Game.Tests
             Assert.That(bubble.GetComponentsInChildren<UiButton>(true), Is.Empty);
             Assert.That(bubble.GetComponentsInChildren<Graphic>(true).Where(g => g.raycastTarget).Select(g => g.name), Is.Empty, "Tower Info");
         }
+
+        static bool Apart(string a, string b) => a == "Rally Stop" && b.EndsWith(" Hero");
 
         [Test]
         public void Title_spells_the_game_name()
@@ -914,7 +918,7 @@ namespace MiniKingdom.Game.Tests
             foreach (string part in new[] { "Label", "Value" })
             {
                 TMP_Text text = rally.transform.Find(part).GetComponent<TMP_Text>();
-                foreach (string content in part == "Label" ? new[] { Strings.RallyLabel, Strings.TapPathInRing } : new[] { Strings.Rally, Strings.StopRally })
+                foreach (string content in part == "Label" ? new[] { Strings.RallyLabel } : new[] { Strings.Rally })
                 {
                     text.text = content;
                     text.ForceMeshUpdate(true);
@@ -927,6 +931,69 @@ namespace MiniKingdom.Game.Tests
                 _menu.Open(Place(kind, kind == TowerKind.Archer ? new Vec2(0f, 1.7f) : kind == TowerKind.Mine ? new Vec2(2.2f, -1.0f) : new Vec2(-1.9f, 1.7f)));
                 Assert.That(rally.gameObject.activeInHierarchy, Is.False, kind.ToString());
             }
+        }
+
+        // R9: 집합 장소를 고르는 동안 메뉴 판은 숨는다. 안내와 그만두기 버튼은 집합 범위 원을 가리지 않는 아래 구석에 뜬다.
+        // 누르는 영역은 48dp이고 안전 영역 안이며 카드 판, 영웅 버튼, 웨이브 버튼, 위의 버튼과 겹치지 않는다. 그만두면 판이 돌아온다.
+        [Test]
+        public void Rally_stop_never_covers_the_ring([ValueSource(nameof(Aspects))] float aspect)
+        {
+            Resize(aspect, Notch(aspect));
+            Rich();
+            var rally = Object.FindAnyObjectByType<RallyController>();
+            var stop = Find<UiButton>("Rally Stop");
+            RectTransform panel = Find<RectTransform>("Tower Menu");
+            Rect safe = InCanvas(Object.FindAnyObjectByType<SafeArea>());
+            Rect Touch(UiButton button) => TouchArea(InCanvas(button), button.targetGraphic.raycastPadding);
+            Rect[] hud = new[] { "Hero Button", "Hero Special", "Next Wave", "Pause", "Speed" }.Select(n => Touch(Find<UiButton>(n)))
+                .Append(InCanvas(Find<RectTransform>("Card Tray"))).ToArray();
+            Battle battle = _runner.Battle;
+            List<Vec2> spots = OpenSpots(battle).Where(p => battle.CheckPlacement(TowerKind.Barracks, p) == PlacementResult.Ok).ToList();
+            Assert.That(spots.Count, Is.GreaterThan(100));
+            bool left = false, right = false;
+            for (int i = 0; i < spots.Count; i += 5)
+            {
+                Tower tower = Place(TowerKind.Barracks, spots[i]);
+                _menu.Open(tower);
+                rally.Press(tower);
+                Assert.That(rally.Active, Is.True);
+                rally.Refresh();
+                Assert.That(panel.gameObject.activeSelf, Is.False, "고르는 동안 메뉴 판은 숨는다");
+                Assert.That(stop.gameObject.activeInHierarchy, Is.True);
+                Rect bar = Touch(stop);
+                string at = $"{spots[i].X:0.00}, {spots[i].Y:0.00}";
+                Assert.That(bar.height, Is.GreaterThanOrEqualTo(UiButton.MinTouch - 0.01f), at);
+                Assert.That(bar.xMin >= safe.xMin - 0.01f && bar.xMax <= safe.xMax + 0.01f && bar.yMin >= safe.yMin - 0.01f && bar.yMax <= safe.yMax + 0.01f, Is.True, at + ": 안전 영역 안");
+                foreach (Rect other in hud) Assert.That(bar.Overlaps(other), Is.False, at + ": HUD 버튼과 겹친다");
+                // 원(땅 위의 원이 화면에 비친 모양)의 어느 점도 버튼 아래에 없고, 버튼이 원 안에 들지도 않는다.
+                var ring = new Vector2[64];
+                for (int k = 0; k < ring.Length; k++)
+                {
+                    float a = k * Mathf.PI * 2f / ring.Length;
+                    Vector3 view = _camera.WorldToViewportPoint(new Vector3(tower.Position.X + Mathf.Cos(a) * SoldierCatalog.RallyRange, 0f, tower.Position.Y + Mathf.Sin(a) * SoldierCatalog.RallyRange));
+                    ring[k] = new Vector2((view.x - 0.5f) * _size.x, (view.y - 0.5f) * _size.y);
+                    Assert.That(bar.Contains(ring[k]), Is.False, at + ": 그만두기 버튼이 원을 가린다");
+                }
+                Assert.That(Inside(ring, bar.center), Is.False, at + ": 그만두기 버튼이 원 안에 있다");
+                if (bar.center.x < 0f) left = true;
+                else right = true;
+                rally.Cancel();
+                Assert.That(panel.gameObject.activeSelf && !stop.gameObject.activeSelf, Is.True, "그만두면 메뉴 판이 돌아온다");
+                Assert.That(_menu.Tower, Is.SameAs(tower));
+                _menu.Close();
+                Assert.That(battle.TrySell(tower.Id, out _), Is.True);
+            }
+            Assert.That(left && right, Is.True, "탑의 반대쪽 구석을 쓴다");
+        }
+
+        static bool Inside(Vector2[] polygon, Vector2 point)
+        {
+            bool inside = false;
+            for (int i = 0, j = polygon.Length - 1; i < polygon.Length; j = i++)
+                if (polygon[i].y > point.y != polygon[j].y > point.y
+                    && point.x < (polygon[j].x - polygon[i].x) * (point.y - polygon[i].y) / (polygon[j].y - polygon[i].y) + polygon[i].x)
+                    inside = !inside;
+            return inside;
         }
 
         [Test]

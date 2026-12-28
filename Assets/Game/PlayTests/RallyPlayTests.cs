@@ -106,14 +106,14 @@ namespace MiniKingdom.Game.PlayTests
             yield return null;
         }
 
-        // 길 위의 점 가운데 조건에 맞고 판이 받는 곳. 메뉴 판 아래는 고르지 않는다.
+        // 길 위의 점 가운데 조건에 맞는 곳. 고르는 동안에는 메뉴 판이 숨으므로 원 안의 길 어디든 고를 수 있다(R9).
         Vec2 PathPoint(Func<Vec2, bool> wanted)
         {
             MapPath path = _runner.Map.Path;
             for (float d = 0f; d <= path.Length; d += 0.1f)
             {
                 Vec2 p = path.PointAt(d);
-                if (wanted(p) && OverBoard(OnScreen(p))) return p;
+                if (wanted(p)) return p;
             }
             Assert.Fail("알맞은 길 위의 점이 없다");
             return default;
@@ -155,9 +155,12 @@ namespace MiniKingdom.Game.PlayTests
             Assert.That(ring.Visible && point.Visible, Is.True, "집합 범위 원과 지금의 집합 장소가 보인다");
             Assert.That(Vector3.Distance(ring.transform.position, new Vector3(_barracks.Position.X, ring.transform.position.y, _barracks.Position.Y)), Is.LessThan(0.01f), "원은 탑 둘레");
             Assert.That(Vector3.Distance(point.transform.position, new Vector3(before.X, point.transform.position.y, before.Y)), Is.LessThan(0.01f));
-            TMP_Text value = GameObject.Find("Rally Button").transform.Find("Value").GetComponent<TMP_Text>();
-            Assert.That(value.text, Is.EqualTo(Strings.StopRally), "다시 누르면 그만둔다는 것을 보인다");
-            Assert.That(GameObject.Find("Rally Button").transform.Find("Aiming").gameObject.activeSelf, Is.True, "버튼에 금빛 테");
+            Assert.That(Named("Tower Menu").activeSelf, Is.False, "메뉴 판은 숨어 원을 가리지 않는다");
+            GameObject stop = Named("Rally Stop");
+            Assert.That(stop.activeInHierarchy, Is.True, "안내와 그만두기 버튼이 뜬다");
+            Assert.That(stop.transform.Find("Label").GetComponent<TMP_Text>().text, Is.EqualTo(Strings.TapPathInRing));
+            Assert.That(stop.transform.Find("Value").GetComponent<TMP_Text>().text, Is.EqualTo(Strings.StopRally));
+            Assert.That(stop.transform.Find("Aiming").gameObject.activeSelf, Is.True, "금빛 테");
 
             Vec2 target = InsideRing();
             yield return Tap(OnScreen(target));
@@ -205,26 +208,62 @@ namespace MiniKingdom.Game.PlayTests
             LogAssert.NoUnexpectedReceived();
         }
 
+        static GameObject Named(string name) =>
+            Object.FindObjectsByType<RectTransform>(FindObjectsInactive.Include, FindObjectsSortMode.None).Single(r => r.name == name).gameObject;
+
+        // 그만두기 버튼을 누르면 고르기만 그만두고 메뉴 판이 다시 나온다.
         [UnityTest, Timeout(60000)]
-        public IEnumerator Rally_button_again_cancels()
+        public IEnumerator Stop_button_cancels_and_brings_the_menu_back()
         {
             yield return Fight();
             Vec2 before = _runner.Battle.RallyOf(_barracks.Id);
             yield return Aim();
-            yield return Tap(Centre("Rally Button"));
-            Assert.That(_rally.Active, Is.False, "같은 버튼을 다시 누르면 그만둔다");
+            yield return Tap(Centre("Rally Stop"));
+            Assert.That(_rally.Active, Is.False, "그만두기 버튼을 누르면 그만둔다");
             Assert.That(_menu.Tower, Is.SameAs(_barracks), "메뉴는 그대로");
             yield return null;
             Assert.That(Ring("Rally Range").Visible, Is.False);
-            TMP_Text value = GameObject.Find("Rally Button").transform.Find("Value").GetComponent<TMP_Text>();
-            Assert.That(value.text, Is.EqualTo(Strings.Rally));
-            Assert.That(GameObject.Find("Rally Button").transform.Find("Aiming").gameObject.activeSelf, Is.False);
+            Assert.That(Named("Rally Stop").activeSelf, Is.False);
+            Assert.That(Named("Tower Menu").activeSelf, Is.True, "메뉴 판이 돌아온다");
             Assert.That(Vec2.Distance(_runner.Battle.RallyOf(_barracks.Id), before), Is.LessThan(0.001f));
 
             // 그만둔 뒤 판을 누르면 보통 누름이다(빈 곳은 메뉴를 닫는다).
             yield return Tap(OnScreen(InsideRing()));
             Assert.That(_menu.IsOpen, Is.False);
             Assert.That(Vec2.Distance(_runner.Battle.RallyOf(_barracks.Id), before), Is.LessThan(0.001f), "고르지 않을 때는 옮기지 않는다");
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        // R9: 예전에 메뉴 판이 가리던 원 안의 길도 이제 누를 수 있다. 고르는 동안 원 안의 길은 모두 판이 받는다.
+        [UnityTest, Timeout(60000)]
+        public IEnumerator Path_once_under_the_menu_is_accepted()
+        {
+            yield return Fight();
+            yield return Wait(AfterGuard);
+            yield return Tap(TowerOnScreen(_barracks));
+            Assert.That(_menu.Tower, Is.SameAs(_barracks));
+            yield return Wait(AfterGuard);
+            var panel = (RectTransform)Named("Tower Menu").transform;
+            var corners = new Vector3[4];
+            panel.GetWorldCorners(corners); // 화면 겹침 캔버스라 월드 모서리가 곧 화면 픽셀이다
+            Rect under = Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+            Vec2 covered = PathPoint(p => FromTower(p) < SoldierCatalog.RallyRange - 0.4f && under.Contains(OnScreen(p)));
+            Assert.That(OverBoard(OnScreen(covered)), Is.False, "메뉴 판이 열려 있으면 그 아래 길은 판이 받지 못한다");
+
+            yield return Aim(); // 메뉴가 열려 있으므로 집합 장소 버튼만 누른다
+            MapPath path = _runner.Map.Path;
+            int inRing = 0;
+            for (float d = 0f; d <= path.Length; d += 0.1f)
+            {
+                Vec2 p = path.PointAt(d);
+                if (FromTower(p) >= SoldierCatalog.RallyRange - 0.2f) continue;
+                inRing++;
+                Assert.That(OverBoard(OnScreen(p)), Is.True, $"{p.X:0.00}, {p.Y:0.00}: 원 안의 길을 판이 받는다");
+            }
+            Assert.That(inRing, Is.GreaterThan(10));
+            yield return Tap(OnScreen(covered));
+            Assert.That(Vec2.Distance(_runner.Battle.RallyOf(_barracks.Id), covered), Is.LessThan(0.3f), "예전에 가려진 길이 집합 장소가 된다");
+            Assert.That(_rally.Active, Is.False);
             LogAssert.NoUnexpectedReceived();
         }
 
@@ -334,6 +373,7 @@ namespace MiniKingdom.Game.PlayTests
             yield return Tap(Centre("Hero Button"));
             Assert.That(_rally.Active, Is.False);
             Assert.That(_menu.IsOpen, Is.False);
+            Assert.That(Named("Rally Stop").activeSelf, Is.False, "그만두기 버튼은 영웅 조작과 함께 뜨지 않는다");
             LogAssert.NoUnexpectedReceived();
         }
     }
